@@ -1,0 +1,32 @@
+{
+  "name": "guestrole",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:api": "turbo run dev --filter=@guestrole/api",
+    "dev:web": "turbo run dev --filter=@guestrole/web",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @guestrole/api migration:run",
+    "db:migration:generate": "pnpm --filter @guestrole/api migration:generate",
+    "api:generate": "pnpm --filter @guestrole/api openapi:export && pnpm --filter @guestrole/api-client generate",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@guestrole/config": "workspace:*",
+    "prettier": "^3.6.0",
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3"
+  },
+  "type": "module"
+}
