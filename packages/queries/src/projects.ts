@@ -1,7 +1,7 @@
 import { apiClient } from '@guestrole/api-client';
 import type { ProjectDetail, ProjectFieldsInput, PublishCheck } from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
+import { HOME_QUERY_KEY, PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
 import { uploadPublicImage } from './public-image';
 
 const projectKey = (projectId: string) => [...PROJECTS_QUERY_KEY, projectId] as const;
@@ -30,6 +30,7 @@ function useProjectSaved() {
     queryClient.setQueryData(projectKey(project.id), project);
     void queryClient.invalidateQueries({ queryKey: [...projectKey(project.id), 'publish-check'] });
     void queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
   };
 }
 
@@ -70,7 +71,11 @@ export function useDeleteDraft() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (projectId: string) => apiClient.delete<void>(`/projects/${projectId}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY }),
+      ]),
   });
 }
 

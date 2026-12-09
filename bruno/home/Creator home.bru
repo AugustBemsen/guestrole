@@ -1,0 +1,38 @@
+meta {
+  name: Creator home
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/creators/me/home
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns the variant, its actions and stats", function () {
+    expect([200, 401, 403]).to.include(res.status);
+    if (res.status === 200) {
+      expect(["empty", "draft", "casting_open", "sold_out", "in_production"]).to.include(res.body.variant);
+      expect(res.body.actions).to.be.an("array").that.is.not.empty;
+      if (res.body.variant === "empty") expect(res.body.stats).to.equal(null);
+    }
+  });
+}
+
+docs {
+  Variants and actions:
+  - `empty`: create_project.
+  - `draft`: continue_editing, publish, delete_draft.
+  - `casting_open` and `sold_out` (no spot available or reserved): share, edit, roles, materials, cast_update,
+    finish_casting, cancel.
+  - `in_production`: materials, cast_update, release, cancel.
+
+  Stats come from one query: per role paid orders over total spots, paid orders, gross (sum of paid orders, no
+  refund pending), outstanding materials. `share` (`path`, `url`, `title`, `artworkUrl`) appears once published.
+}
