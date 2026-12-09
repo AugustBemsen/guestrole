@@ -1,0 +1,268 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { PaymentStatus, ProjectStatus } from '@guestrole/shared';
+import { DataSource, type EntityManager } from 'typeorm';
+import { Creator } from '../creators/creator.entity';
+import { EMAIL_CONFIG, type EmailConfig } from '../emails/email.config';
+import { ParticipantEvent, recordEvent } from '../events/domain-events';
+import { Material } from '../materials/entities/material.entity';
+import { MediaService, mediaKindOf } from '../materials/media.service';
+import { Order } from '../orders/entities/order.entity';
+import { Participant } from '../orders/entities/participant.entity';
+import { ParticipantsService } from '../participants/participants.service';
+import { orderRef } from '../payments/order-status.service';
+import { Project } from '../projects/entities/project.entity';
+import { Role } from '../roles/entities/role.entity';
+import { Spot } from '../roles/entities/spot.entity';
+import { StorageService } from '../storage/storage.service';
+import type { CastUploadDto } from './cast.dto';
+
+/** Materials can change while the project is live and not yet released (GR-53). */
+const MATERIALS_OPEN: readonly ProjectStatus[] = [
+  ProjectStatus.CastingOpen,
+  ProjectStatus.InProduction,
+];
+/** Order states that make someone a cast member whose page can be viewed. */
+const VIEWABLE: readonly PaymentStatus[] = [
+  PaymentStatus.Paid,
+  PaymentStatus.Refunded,
+  PaymentStatus.Disputed,
+];
+/** At most this many link emails per cast member per hour, whatever the IP. */
+const LINK_REQUESTS_PER_HOUR = 3;
+
+export interface CastDetails {
+  participant: { id: string; name: string | null };
+  order: { ref: string; status: PaymentStatus; isGift: boolean };
+  project: {
+    id: string;
+    title: string | null;
+    status: ProjectStatus;
+    artworkUrl: string | null;
+    releaseEstimate: string | null;
+    /** Only once released. */
+    releaseUrl: string | null;
+    creator: { displayName: string; slug: string | null };
+  };
+  role: {
+    id: string;
+    name: string;
+    typeLabel: string | null;
+    /** Personal orders only; a gift keeps the mystery (GR-31). */
+    promisedAppearance: string | null;
+  };
+  spotNumber: number | null;
+  updates: { id: string; body: string; sentAt: Date }[];
+  consent: { version: string; recordedAt: Date } | null;
+  supportEmail: string;
+}
+
+export interface CastMaterialSlot {
+  slot: string;
+  label: string;
+  kind: string;
+  required: boolean;
+  material: {
+    id: string;
+    version: number;
+    mime: string;
+    /** 5-minute signed preview URL; null if no preview could be made (HEIC). */
+    previewUrl: string | null;
+  } | null;
+}
+
+export interface CastMaterials {
+  /** Add or replace photos: casting open or in production, and the order is paid. */
+  canChange: boolean;
+  slots: CastMaterialSlot[];
+}
+
+interface CastContext {
+  participant: Participant;
+  order: Order;
+  role: Role;
+  project: Project;
+}
+
+/** The fan's casting page behind /cast/{token} (GR-53). The guard resolved the participant. */
+@Injectable()
+export class CastService {
+  private readonly logger = new Logger(CastService.name);
+
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    @Inject(EMAIL_CONFIG) private readonly emailConfig: EmailConfig,
+    private readonly participants: ParticipantsService,
+    private readonly media: MediaService,
+    private readonly storage: StorageService,
+  ) {}
+
+  async details(participantId: string): Promise<CastDetails> {
+    const { participant, order, role, project } = await this.context(participantId);
+    const creator = await this.db.getRepository(Creator).findOneByOrFail({ id: project.creatorId });
+    const spot = order.spotId
+      ? await this.db.getRepository(Spot).findOneBy({ id: order.spotId, orderId: order.id })
+      : null;
+    const updates: { id: string; body: string; sent_at: Date }[] = await this.db.query(
+      `SELECT u."id", u."body", d."created_at" AS sent_at
+         FROM "update_deliveries" d JOIN "updates" u ON u."id" = d."update_id"
+        WHERE d."participant_id" = $1
+        ORDER BY d."created_at" ASC`,
+      [participant.id],
+    );
+    const draft = await this.participants.getDraft(participant.id);
+    return {
+      participant: { id: participant.id, name: draft.name },
+      order: { ref: orderRef(order.id), status: order.paymentStatus, isGift: order.isGift },
+      project: {
+        id: project.id,
+        title: project.title,
+        status: project.status,
+        artworkUrl: project.artworkKey ? this.storage.publicUrl(project.artworkKey) : null,
+        releaseEstimate: project.releaseEstimateCurrent,
+        releaseUrl: project.status === ProjectStatus.Released ? project.releaseUrl : null,
+        creator: { displayName: creator.displayName, slug: creator.slug },
+      },
+      role: {
+        id: role.id,
+        name: role.name,
+        typeLabel: role.typeLabel,
+        promisedAppearance: order.isGift ? null : order.roleSnapshot.promisedAppearance,
+      },
+      spotNumber: spot?.spotNumber ?? null,
+      updates: updates.map((u) => ({ id: u.id, body: u.body, sentAt: u.sent_at })),
+      consent: draft.consent
+        ? { version: draft.consent.version, recordedAt: draft.consent.recordedAt }
+        : null,
+      supportEmail: this.emailConfig.supportEmail,
+    };
+  }
+
+  async materials(participantId: string): Promise<CastMaterials> {
+    const ctx = await this.context(participantId);
+    const draft = await this.participants.getDraft(participantId);
+    const slots = await Promise.all(
+      draft.slots.map(async ({ material, ...slot }) => ({
+        slot: slot.slot,
+        label: slot.label,
+        kind: slot.kind,
+        required: slot.required,
+        material: material
+          ? {
+              ...material,
+              previewUrl: await this.media
+                .createDownloadUrl(material.id, { kind: 'participant', participantId }, 'preview')
+                .then((r) => r.url)
+                .catch(() => null),
+            }
+          : null,
+      })),
+    );
+    return { canChange: canChange(ctx), slots };
+  }
+
+  async createUpload(participantId: string, dto: CastUploadDto) {
+    const ctx = await this.context(participantId);
+    assertCanChange(ctx);
+    const slot = await this.participants.castSlotFor(participantId, dto.slot);
+    const kind = mediaKindOf(dto.mime);
+    if (kind && kind !== slot.kind) {
+      throw new UnprocessableEntityException({ error: 'wrong_kind_for_slot', expected: slot.kind });
+    }
+    return this.media.createUploadUrl({ participantId, ...dto });
+  }
+
+  /** Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). */
+  async confirmUpload(participantId: string, materialId: string): Promise<Material> {
+    const ctx = await this.context(participantId);
+    assertCanChange(ctx);
+    const before = await this.db.getRepository(Material).findOne({
+      where: { id: materialId, participantId },
+      select: { id: true, verifiedAt: true },
+    });
+    const material = await this.media.confirmUpload(materialId, participantId);
+    if (before && !before.verifiedAt) {
+      await this.db.transaction((em) =>
+        recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
+          projectId: ctx.project.id,
+          roleId: ctx.role.id,
+          slot: material.slot,
+          version: material.version,
+        }),
+      );
+    }
+    return material;
+  }
+
+  /**
+   * "Resend my link": queues a fresh link for every cast record with this
+   * email. Same answer whether or not the email is known; the caller is rate
+   * limited per IP, and each cast member gets at most 3 link emails an hour.
+   */
+  async requestLink(email: string): Promise<void> {
+    await this.db.transaction(async (em) => {
+      const rows: { id: string }[] = await em.query(
+        `SELECT p."id" FROM "participants" p
+           JOIN "orders" o ON o."id" = p."order_id"
+          WHERE p."email" = $1 AND o."payment_status" = ANY($2) AND o."needs_refund" = false`,
+        [email, [PaymentStatus.Paid, PaymentStatus.Disputed]],
+      );
+      for (const { id } of rows) {
+        if ((await this.recentLinkRequests(em, id)) >= LINK_REQUESTS_PER_HOUR) continue;
+        await recordEvent(em, ParticipantEvent.CastLinkRequested, 'participant', id);
+      }
+    });
+  }
+
+  private async recentLinkRequests(em: EntityManager, participantId: string): Promise<number> {
+    const [{ n }] = await em.query(
+      `SELECT count(*)::int AS n FROM "domain_events"
+        WHERE "type" = $1 AND "aggregate_id" = $2 AND "created_at" > now() - interval '1 hour'`,
+      [ParticipantEvent.CastLinkRequested, participantId],
+    );
+    return n as number;
+  }
+
+  private async context(participantId: string): Promise<CastContext> {
+    const participant = await this.db
+      .getRepository(Participant)
+      .findOneByOrFail({ id: participantId });
+    const order = participant.orderId
+      ? await this.db.getRepository(Order).findOneBy({ id: participant.orderId })
+      : null;
+    if (!order || !VIEWABLE.includes(order.paymentStatus) || order.needsRefund) {
+      throw new ForbiddenException({
+        error: 'not_cast',
+        message: 'There is no casting on this link.',
+      });
+    }
+    const role = await this.db
+      .getRepository(Role)
+      .findOneOrFail({ where: { id: participant.roleId }, withDeleted: true });
+    const project = await this.db.getRepository(Project).findOneByOrFail({ id: role.projectId });
+    return { participant, order, role, project };
+  }
+}
+
+function canChange(ctx: CastContext): boolean {
+  return (
+    MATERIALS_OPEN.includes(ctx.project.status) && ctx.order.paymentStatus === PaymentStatus.Paid
+  );
+}
+
+function assertCanChange(ctx: CastContext) {
+  if (canChange(ctx)) return;
+  throw new ConflictException({
+    error: 'materials_locked',
+    message: MATERIALS_OPEN.includes(ctx.project.status)
+      ? 'Materials can only change on a paid casting.'
+      : 'Materials can no longer change for this project.',
+  });
+}

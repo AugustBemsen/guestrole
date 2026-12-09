@@ -98,3 +98,13 @@ export const CHECKOUT_CREATE_GRACE_SECONDS = 60;
 export const RESERVATION_WEBHOOK_GRACE_SECONDS = 5 * 60;
 /** Order status link (F06) in the Stripe success URL and the confirmation email. */
 export const ORDER_VIEW_TTL_SECONDS = 180 * 24 * 3600;
+
+/**
+ * Fan casting page link (/cast/{token}, GR-53). The token row expires after a
+ * long ceiling; the link stops working CAST_LINK_GRACE_DAYS after the project
+ * is released or cancelled, whichever comes first.
+ */
+export const CAST_LINK_TTL_SECONDS = 400 * 24 * 3600;
+export const CAST_LINK_GRACE_DAYS = 30;
+/** Creator notice (C-E07) when a cast member changes materials: at most once per cast member per window. */
+export const MATERIALS_NOTICE_WINDOW_SECONDS = 3600;

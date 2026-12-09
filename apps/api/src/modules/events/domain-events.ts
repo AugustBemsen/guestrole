@@ -25,6 +25,14 @@ export const OrderEvent = {
 } as const;
 export type OrderEvent = (typeof OrderEvent)[keyof typeof OrderEvent];
 
+export const ParticipantEvent = {
+  /** A cast member added or replaced a photo on their casting page: C-E07 to the creator. */
+  MaterialsUpdated: 'participant.materials_updated',
+  /** A fan asked for a fresh casting page link: F-LINK. */
+  CastLinkRequested: 'participant.cast_link_requested',
+} as const;
+export type ParticipantEvent = (typeof ParticipantEvent)[keyof typeof ParticipantEvent];
+
 /** Records an event inside the caller's transaction (outbox pattern). */
 export function recordEvent(
   em: EntityManager,

@@ -118,6 +118,46 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > C-E07 renders 1`] = `
+{
+  "subject": "New materials for Getaway Driver",
+  "text": "GUESTROLE
+
+
+A CAST MEMBER UPDATED THEIR MATERIALS
+
+A cast member in Getaway Driver (The Midnight Heist) added or replaced: photo_selfie, photo_left. The newest version is flagged as new in Studio.
+
+View cast materials https://guestrole.test/studio/projects/p1
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > F-LINK renders 1`] = `
+{
+  "subject": "Your casting page: Getaway Driver",
+  "text": "GUESTROLE
+
+
+YOUR CASTING PAGE
+
+Here is your private link for Getaway Driver in The Midnight Heist. Use it to see your casting details and add or update your photos. Don’t share it: anyone with the link can see your page.
+
+If you didn’t ask for this link, you can ignore this email.
+
+Open my casting page https://guestrole.test/cast/sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > F01 renders 1`] = `
 {
   "subject": "You’re officially in the cast!",
@@ -130,6 +170,8 @@ YOU’RE OFFICIALLY IN THE CAST!
 
 Your purchase of Getaway Driver in The Midnight Heist is confirmed. Keep an eye on your inbox for private Cast Updates and your moment on screen.
 
+See your casting details and add or update your photos any time on your casting page https://guestrole.test/cast/sample. Keep this email: the link is private to you.
+
 Order: GR-7F3A2C
 
 Download casting pass / receipt https://guestrole.test/order/o1/status?t=sample
@@ -137,7 +179,7 @@ Download casting pass / receipt https://guestrole.test/order/o1/status?t=sample
 ----------------------------------------
 
 You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
-  "version": 1,
+  "version": 2,
 }
 `;
 

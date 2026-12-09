@@ -130,3 +130,26 @@ export function CastingUpdate(data: CastingUpdateData) {
     </ActionLayout>
   );
 }
+
+export interface MaterialsUpdatedData {
+  project: string;
+  role: string;
+  /** Slots the cast member added or replaced, for example `photo_selfie`. */
+  slots: string[];
+  projectUrl: string;
+}
+/** C-E07: a cast member added or replaced photos (at most one per cast member per hour). */
+export function MaterialsUpdated({ project, role, slots, projectUrl }: MaterialsUpdatedData) {
+  return (
+    <ActionLayout
+      preview={`A cast member updated their materials for ${role}.`}
+      heading="A cast member updated their materials"
+      action={{ label: 'View cast materials', url: projectUrl }}
+    >
+      <P>
+        A cast member in {role} ({project}) added or replaced: {slots.join(', ')}. The newest
+        version is flagged as new in Studio.
+      </P>
+    </ActionLayout>
+  );
+}

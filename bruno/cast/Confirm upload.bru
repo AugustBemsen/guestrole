@@ -1,0 +1,28 @@
+meta {
+  name: Confirm upload
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/cast/{{castToken}}/materials/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "materialId": "{{materialId}}"
+  }
+}
+
+tests {
+  test("checks the file and makes it the slot's current version", function () {
+    expect([200, 401, 403, 404, 409, 410, 422]).to.include(res.status);
+    if (res.status === 200) expect(res.body.version).to.be.a("number");
+  });
+}
+
+docs {
+  The previous file in the slot becomes `superseded`. The creator gets C-E07, at most once per cast member per hour.
+}

@@ -5,6 +5,8 @@ import {
   type AccountChangedData,
   CastingUpdate,
   type CastingUpdateData,
+  MaterialsUpdated,
+  type MaterialsUpdatedData,
   ResetPassword,
   type ResetPasswordData,
   StripeActionRequired,
@@ -17,6 +19,8 @@ import {
 import {
   CastConfirmed,
   type CastConfirmedData,
+  CastLink,
+  type CastLinkData,
   ConfirmingPayment,
   type ConfirmingPaymentData,
   PaymentNotCompleted,
@@ -33,10 +37,12 @@ export interface EmailTemplateData {
   'C-E04': WelcomeData;
   'C-E05': StripeActionRequiredData;
   'C-E06': CastingUpdateData;
+  'C-E07': MaterialsUpdatedData;
   F01: CastConfirmedData;
   F02: ConfirmingPaymentData;
   F03: PaymentNotCompletedData;
   X07: RefundInitiatedData;
+  'F-LINK': CastLinkData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
 
@@ -62,7 +68,12 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     subject: (d) => (d.kind === 'live' ? `${d.project} is live` : `A spot in ${d.role} has sold`),
     component: CastingUpdate,
   },
-  F01: { version: 1, subject: () => 'You’re officially in the cast!', component: CastConfirmed },
+  'C-E07': {
+    version: 1,
+    subject: (d) => `New materials for ${d.role}`,
+    component: MaterialsUpdated,
+  },
+  F01: { version: 2, subject: () => 'You’re officially in the cast!', component: CastConfirmed },
   F02: { version: 1, subject: () => 'We’re confirming your payment', component: ConfirmingPayment },
   F03: {
     version: 1,
@@ -70,6 +81,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: PaymentNotCompleted,
   },
   X07: { version: 1, subject: () => 'Your refund has been initiated', component: RefundInitiated },
+  'F-LINK': { version: 1, subject: (d) => `Your casting page: ${d.role}`, component: CastLink },
 };
 
 export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];

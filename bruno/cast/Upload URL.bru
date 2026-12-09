@@ -1,0 +1,32 @@
+meta {
+  name: Upload URL
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/cast/{{castToken}}/materials/upload-url
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "slot": "photo_left",
+    "mime": "image/jpeg",
+    "sizeBytes": 120000
+  }
+}
+
+tests {
+  test("returns a signed upload for one of the role's slots", function () {
+    expect([201, 401, 403, 409, 410, 422]).to.include(res.status);
+    if (res.status === 201) expect(res.body).to.have.keys("materialId", "upload");
+    if (res.status === 409) expect(res.body.error).to.equal("materials_locked");
+  });
+}
+
+docs {
+  PUT the file to `upload.url` with `upload.headers`, then call Confirm upload. Allowed while casting is open or the
+  project is in production, on a paid casting.
+}

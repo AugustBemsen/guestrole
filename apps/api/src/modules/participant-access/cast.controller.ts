@@ -1,0 +1,58 @@
+import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { CurrentParticipant } from '../participants/participant.guard';
+import { CastLinkGuard } from './cast-link.guard';
+import { CastConfirmDto, CastUploadDto, ResendLinkDto } from './cast.dto';
+import { CastService } from './cast.service';
+
+const ONE_HOUR = 3600_000;
+const ONE_MINUTE = 60_000;
+
+/**
+ * The fan's casting page (GR-53). No login: every route under /cast/:token
+ * resolves the participant from the token (CastLinkGuard) and never trusts an
+ * ID from the request. Token lookups are rate limited per IP.
+ */
+@Controller('cast')
+@UseGuards(ThrottlerGuard)
+export class CastController {
+  constructor(private readonly cast: CastService) {}
+
+  /** "Send me a new link". Same answer whether or not the email has a casting. */
+  @Post('resend-link')
+  @HttpCode(202)
+  @Throttle({ default: { limit: 5, ttl: ONE_HOUR } })
+  async resendLink(@Body() dto: ResendLinkDto) {
+    await this.cast.requestLink(dto.email);
+    return { sent: true };
+  }
+
+  @Get(':token')
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 60, ttl: ONE_MINUTE } })
+  details(@CurrentParticipant() participantId: string) {
+    return this.cast.details(participantId);
+  }
+
+  @Get(':token/materials')
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 60, ttl: ONE_MINUTE } })
+  materials(@CurrentParticipant() participantId: string) {
+    return this.cast.materials(participantId);
+  }
+
+  @Post(':token/materials/upload-url')
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 30, ttl: ONE_MINUTE } })
+  createUpload(@CurrentParticipant() participantId: string, @Body() dto: CastUploadDto) {
+    return this.cast.createUpload(participantId, dto);
+  }
+
+  @Post(':token/materials/confirm')
+  @HttpCode(200)
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 30, ttl: ONE_MINUTE } })
+  confirm(@CurrentParticipant() participantId: string, @Body() dto: CastConfirmDto) {
+    return this.cast.confirmUpload(participantId, dto.materialId);
+  }
+}
