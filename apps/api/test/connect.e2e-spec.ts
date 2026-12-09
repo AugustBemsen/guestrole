@@ -3,68 +3,19 @@ import '../src/common/crud.setup';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { Creator } from '../src/modules/creators/creator.entity';
 import { EmailProvider } from '../src/modules/emails/email.provider';
 import type { PreviewEmailProvider } from '../src/modules/emails/preview.provider';
 import { ProjectLifecycleService } from '../src/modules/projects/project-lifecycle.service';
 import { ConnectService } from '../src/modules/stripe/connect.service';
-import { type ConnectAccount, StripeGateway } from '../src/modules/stripe/stripe.gateway';
+import { StripeGateway } from '../src/modules/stripe/stripe.gateway';
 import { User } from '../src/modules/users/entities/user.entity';
+import { FakeStripe } from './fake-stripe';
 import { accessTokenFor, makeCreator, makeProject, makeRole, uniq } from './fixtures';
 
 const DAY = 24 * 60 * 60 * 1000;
-
-/** In-memory Stripe: no network, no keys. Accounts start in onboarding. */
-class FakeStripe {
-  accounts = new Map<string, ConnectAccount>();
-  created = 0;
-
-  install(gateway: StripeGateway) {
-    vi.spyOn(gateway, 'createExpressAccount').mockImplementation(async () => {
-      // Simulate Stripe latency so concurrent starts overlap.
-      await new Promise((r) => setTimeout(r, 30));
-      this.created++;
-      const account: ConnectAccount = {
-        id: uniq('acct_'),
-        detailsSubmitted: false,
-        chargesEnabled: false,
-        payoutsEnabled: false,
-        transfers: 'inactive',
-        currentlyDue: ['external_account'],
-        pastDue: [],
-        disabledReason: null,
-      };
-      this.accounts.set(account.id, account);
-      return account;
-    });
-    vi.spyOn(gateway, 'retrieveAccount').mockImplementation(async (id) => {
-      const account = this.accounts.get(id);
-      if (!account) throw new Error('No such account');
-      return account;
-    });
-    vi.spyOn(gateway, 'createOnboardingLink').mockImplementation(async (id, urls) => ({
-      url: `https://connect.stripe.test/setup/${id}?return=${encodeURIComponent(urls.returnUrl)}`,
-      expiresAt: new Date(Date.now() + 300_000),
-    }));
-    vi.spyOn(gateway, 'createDashboardLink').mockImplementation(async (id) => ({
-      url: `https://connect.stripe.test/express/${id}`,
-    }));
-  }
-
-  complete(id: string) {
-    const account = this.accounts.get(id)!;
-    Object.assign(account, {
-      detailsSubmitted: true,
-      chargesEnabled: true,
-      payoutsEnabled: true,
-      transfers: 'active',
-      currentlyDue: [],
-    });
-    return account;
-  }
-}
 
 // GR-8: Stripe Connect Express onboarding and readiness.
 describe('Stripe Connect onboarding (e2e)', () => {

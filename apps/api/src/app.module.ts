@@ -6,6 +6,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { QueryFailedFilter } from './common/query-failed.filter';
 import { buildDataSourceOptions } from './database/database.config';
+import { CheckoutModule } from './modules/checkout/checkout.module';
 import { CreatorsModule } from './modules/creators/creators.module';
 import { ActionTokensModule } from './modules/auth/action-tokens.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -43,6 +44,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
     ParticipantsModule,
     MaterialsModule,
     StripeModule,
+    CheckoutModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
 })

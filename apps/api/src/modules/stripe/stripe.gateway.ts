@@ -36,6 +36,36 @@ export interface CreateAccountInput {
   idempotencyKey: string;
 }
 
+export interface CheckoutSessionInput {
+  orderId: string;
+  amountCents: number;
+  currency: string;
+  productName: string;
+  customerEmail: string;
+  expiresAt: Date;
+  successUrl: string;
+  cancelUrl: string;
+}
+
+export interface CheckoutSession {
+  id: string;
+  url: string | null;
+  /** open, complete or expired. */
+  status: string | null;
+  paymentStatus: string;
+  expiresAt: Date;
+}
+
+export function toCheckoutSession(session: Stripe.Checkout.Session): CheckoutSession {
+  return {
+    id: session.id,
+    url: session.url,
+    status: session.status,
+    paymentStatus: session.payment_status,
+    expiresAt: new Date(session.expires_at * 1000),
+  };
+}
+
 /**
  * Stripe calls behind one seam. The SDK implementation is the only place that
  * talks to Stripe; tests swap in a fake (no network, no keys).
@@ -48,6 +78,9 @@ export abstract class StripeGateway {
     urls: { refreshUrl: string; returnUrl: string },
   ): Promise<{ url: string; expiresAt: Date }>;
   abstract createDashboardLink(accountId: string): Promise<{ url: string }>;
+  abstract createCheckoutSession(input: CheckoutSessionInput): Promise<CheckoutSession>;
+  abstract retrieveCheckoutSession(sessionId: string): Promise<CheckoutSession>;
+  abstract expireCheckoutSession(sessionId: string): Promise<void>;
 }
 
 export class StripeSdkGateway extends StripeGateway {
@@ -106,5 +139,48 @@ export class StripeSdkGateway extends StripeGateway {
   async createDashboardLink(accountId: string): Promise<{ url: string }> {
     const link = await this.stripe.accounts.createLoginLink(accountId);
     return { url: link.url };
+  }
+
+  /**
+   * Separate charges and transfers (decision 0001): the charge lands on the
+   * platform, transfer_group ties the later transfer to the order. The order
+   * ID is the idempotency key, so a retry never makes a second session.
+   */
+  async createCheckoutSession(input: CheckoutSessionInput): Promise<CheckoutSession> {
+    const session = await this.stripe.checkout.sessions.create(
+      {
+        mode: 'payment',
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: input.currency,
+              unit_amount: input.amountCents,
+              product_data: { name: input.productName },
+            },
+          },
+        ],
+        customer_email: input.customerEmail,
+        client_reference_id: input.orderId,
+        metadata: { order_id: input.orderId },
+        payment_intent_data: {
+          transfer_group: input.orderId,
+          metadata: { order_id: input.orderId },
+        },
+        expires_at: Math.floor(input.expiresAt.getTime() / 1000),
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+      },
+      { idempotencyKey: `order:${input.orderId}:checkout` },
+    );
+    return toCheckoutSession(session);
+  }
+
+  async retrieveCheckoutSession(sessionId: string): Promise<CheckoutSession> {
+    return toCheckoutSession(await this.stripe.checkout.sessions.retrieve(sessionId));
+  }
+
+  async expireCheckoutSession(sessionId: string): Promise<void> {
+    await this.stripe.checkout.sessions.expire(sessionId);
   }
 }
