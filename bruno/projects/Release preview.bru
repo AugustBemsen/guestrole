@@ -1,0 +1,32 @@
+meta {
+  name: Release preview
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/release
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("counts who gets the release emails", function () {
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.canRelease).to.equal(res.body.status === "in_production");
+      expect(res.body.castCount).to.be.a("number");
+      expect(res.body.knownHosts).to.include("youtube.com");
+    }
+  });
+}
+
+docs {
+  CM04 (GR-25). `castCount` cast members get P09 (paid, not refunding, gifts once claimed); the buyers of the
+  `giftRecipients` get P10. `unclaimedGifts` get nothing at release. Release closes `openReplacements`. Warn in
+  Studio when the URL's host is not in `knownHosts`.
+}

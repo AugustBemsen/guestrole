@@ -74,6 +74,10 @@ export class Project extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   releaseUrl!: string | null;
 
+  /** The creator's message to the cast at release (P09), up to 1000 characters. */
+  @Column({ type: 'text', nullable: true })
+  releaseMessage!: string | null;
+
   @Column({ type: 'jsonb', default: () => "'{}'" })
   disclosures!: ProjectDisclosures;
 

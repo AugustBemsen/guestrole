@@ -138,3 +138,40 @@ export interface CancelProjectPreview {
 export interface CancelProjectInput {
   confirmTitle: string;
 }
+
+/** CM04 Release (GR-25): who is emailed and what release closes. */
+export interface ReleaseProjectPreview {
+  status: 'draft' | 'casting_open' | 'in_production' | 'released' | 'cancelled';
+  canRelease: boolean;
+  /** Cast members who get P09 (paid, not refunding, gifts once claimed). */
+  castCount: number;
+  /** Of those, mystery gift recipients; their buyers get P10. */
+  giftRecipients: number;
+  /** Paid gifts never claimed: nobody is emailed for them at release. */
+  unclaimedGifts: number;
+  /** Open replacement requests; release closes them. */
+  openReplacements: number;
+  /** Warn when the release URL's host is not one of these (or a subdomain). */
+  knownHosts: string[];
+  reviewWindowDays: number;
+}
+
+/**
+ * `POST /projects/:id/release`. `releaseUrl` must be https (422 `invalid_release_url`); `message` up to 1000
+ * characters; `confirmAppearances` must be `true` (Q7 default). 409 `InvalidTransition` unless in production.
+ */
+export interface ReleaseProjectInput {
+  releaseUrl: string;
+  message?: string | null;
+  confirmAppearances: true;
+}
+
+export interface ReleaseProjectResult {
+  status: 'released';
+  releaseUrl: string | null;
+  releaseMessage: string | null;
+  releasedAt: string | null;
+  hostKnown: boolean;
+  /** False when it was already released: nothing was sent again. */
+  changed: boolean;
+}

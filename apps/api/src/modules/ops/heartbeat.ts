@@ -10,6 +10,8 @@ export const MONITORED_JOBS = {
   replacements: 40 * 60_000,
   /** Every 30 seconds: emails cast updates in batches of 50 (GR-22). */
   'update-deliveries': 20 * 60_000,
+  /** Hourly: earnings become payable after the review window (GR-25). */
+  'payout-eligibility': 3 * 3600_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

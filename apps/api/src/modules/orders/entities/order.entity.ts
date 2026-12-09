@@ -126,6 +126,16 @@ export class Order extends CoreEntity {
   })
   payoutStatus!: PayoutStatus;
 
+  /**
+   * When the creator's earnings on this order become payable: release plus the review window (GR-25). The payout
+   * eligibility job flips `payoutStatus` to eligible then. Transfers stay manual until the P0 decision.
+   */
+  @Index('IDX_orders_payout_due', {
+    where: `"payout_status" = 'pending' AND "eligible_at" IS NOT NULL`,
+  })
+  @Column({ type: 'timestamptz', nullable: true })
+  eligibleAt!: Date | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   reservationExpiresAt!: Date | null;
 

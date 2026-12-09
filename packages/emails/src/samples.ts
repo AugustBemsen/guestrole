@@ -106,4 +106,23 @@ export const SAMPLE_DATA: EmailTemplateData = {
     castUrl: 'https://guestrole.test/cast/sample',
     brand: { creatorName: 'Demo Creator' },
   },
+  P09: {
+    project: 'The Midnight Heist',
+    creator: 'Demo Creator',
+    message: 'Thank you all, this was the most fun we have had on set.',
+    releaseUrl: 'https://youtube.com/watch?v=sample',
+    castUrl: 'https://guestrole.test/cast/sample',
+    brand: { creatorName: 'Demo Creator' },
+  },
+  P10: {
+    project: 'The Midnight Heist',
+    projectUrl: 'https://guestrole.test/demo-creator/Ab3dE5gH',
+    brand: { creatorName: 'Demo Creator' },
+  },
+  'C-E10': {
+    project: 'The Midnight Heist',
+    castNotified: 12,
+    reviewWindowDays: 7,
+    projectUrl: 'https://guestrole.test/studio/projects/p1',
+  },
 };

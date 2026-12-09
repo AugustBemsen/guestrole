@@ -15,6 +15,8 @@ export interface CastDetails {
     releaseEstimate: string | null;
     /** Only once released. */
     releaseUrl: string | null;
+    /** The creator's message at release (GR-25), once released. */
+    releaseMessage: string | null;
     creator: { displayName: string; slug: string | null };
   };
   role: {

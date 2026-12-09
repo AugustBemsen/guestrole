@@ -1,10 +1,13 @@
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
+  RELEASE_MESSAGE_MAX_LENGTH,
+  RELEASE_URL_MAX_LENGTH,
   PROJECT_TITLE_MAX_LENGTH,
   PROJECT_TYPES,
 } from '@guestrole/shared';
 import { Transform, Type } from 'class-transformer';
 import {
+  Equals,
   IsBoolean,
   IsIn,
   IsISO8601,
@@ -78,4 +81,24 @@ export class CancelProjectDto {
   @IsString()
   @MaxLength(200)
   confirmTitle!: string;
+}
+
+/** CM04 release (GR-25). */
+export class ReleaseProjectDto {
+  /** https link to the finished video; any host, Studio warns outside RELEASE_URL_HOSTS. */
+  @IsString()
+  @MaxLength(RELEASE_URL_MAX_LENGTH)
+  releaseUrl!: string;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(RELEASE_MESSAGE_MAX_LENGTH)
+  message?: string | null;
+
+  /** Q7 default: the creator confirms every paid cast member appears as promised. */
+  @StrictBoolean()
+  @IsBoolean()
+  @Equals(true, { message: 'Confirm that every paid cast member appears as promised.' })
+  confirmAppearances!: boolean;
 }

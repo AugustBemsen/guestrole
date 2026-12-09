@@ -9,6 +9,7 @@ import {
   ProjectStatus,
   PUBLISH_REQUIRED_PROJECT_FIELDS,
   RefundReason,
+  REVIEW_WINDOW_DAYS,
   SpotState,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, In, Not } from 'typeorm';
@@ -123,17 +124,66 @@ export class ProjectLifecycleService {
     return sessions;
   }
 
-  release(projectId: string, releaseUrl: string, trigger: TransitionTrigger = 'creator') {
+  /**
+   * Release (GR-25). In one transaction: the release URL and message saved,
+   * every paid order's earnings due after the review window, and open
+   * replacement requests closed (materials can no longer change). Release
+   * emails go out from the outbox after commit. Releasing again is a no-op.
+   */
+  release(
+    projectId: string,
+    input: string | { releaseUrl: string; message?: string | null },
+    trigger: TransitionTrigger = 'creator',
+  ) {
+    const { releaseUrl, message } =
+      typeof input === 'string' ? { releaseUrl: input, message: null } : input;
     return this.transition(projectId, 'release', async (em, project) => {
       if (project.status === ProjectStatus.Released) return false;
       this.assertFrom('release', project, [ProjectStatus.InProduction]);
       project.status = ProjectStatus.Released;
       project.releaseUrl = releaseUrl;
+      project.releaseMessage = message?.trim() || null;
       project.releasedAt = new Date();
       await em.save(project);
-      await this.event(em, ProjectEvent.Released, project, trigger);
+      const [, eligible]: [unknown, number] = await em.query(
+        `UPDATE "orders" o SET "eligible_at" = $2::timestamptz + make_interval(days => $3), "updated_at" = now()
+           FROM "roles" r
+          WHERE r."id" = o."role_id" AND r."project_id" = $1
+            AND o."payment_status" = 'paid' AND o."needs_refund" = false AND o."payout_status" = 'pending'`,
+        [project.id, project.releasedAt.toISOString(), REVIEW_WINDOW_DAYS],
+      );
+      const closed = await this.closeReplacementRequests(em, project.id);
+      await this.event(em, ProjectEvent.Released, project, trigger, {
+        payoutsScheduled: eligible,
+        closedReplacements: closed,
+      });
       return true;
     });
+  }
+
+  /** Materials are final at release: open requests close and nobody stays flagged (GR-21). */
+  private async closeReplacementRequests(em: EntityManager, projectId: string): Promise<number> {
+    const [closed]: [{ participant_id: string }[], number] = await em.query(
+      `UPDATE "replacement_requests" rr SET "status" = 'cancelled', "updated_at" = now()
+         FROM "participants" p JOIN "roles" r ON r."id" = p."role_id"
+        WHERE rr."participant_id" = p."id" AND r."project_id" = $1 AND rr."status" = 'open'
+        RETURNING rr."participant_id"`,
+      [projectId],
+    );
+    const ids = closed.map((r) => r.participant_id);
+    if (ids.length) {
+      await em.query(
+        `UPDATE "participants" SET "materials_status" = 'submitted'
+          WHERE "id" = ANY($1::uuid[]) AND "materials_status" = 'replacement_requested'`,
+        [ids],
+      );
+      await em.query(
+        `UPDATE "materials" SET "replacement_state" = NULL
+          WHERE "participant_id" = ANY($1::uuid[]) AND "replacement_state" = 'requested'`,
+        [ids],
+      );
+    }
+    return ids.length;
   }
 
   /**

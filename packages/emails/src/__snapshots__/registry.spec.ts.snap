@@ -158,6 +158,27 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > C-E10 renders 1`] = `
+{
+  "subject": "The Midnight Heist has been released",
+  "text": "GUESTROLE
+
+
+YOUR PROJECT IS RELEASED
+
+The Midnight Heist has been released. We emailed the link to 12 cast members.
+
+Your earnings become eligible for payout 7 days after release. You can start a new project at any time.
+
+View project https://guestrole.test/studio/projects/p1
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > C-E12 renders 1`] = `
 {
   "subject": "The Midnight Heist was cancelled",
@@ -393,6 +414,54 @@ This update was sent specifically to you.
 Your casting page: https://guestrole.test/cast/sample
 
 Open your casting page https://guestrole.test/cast/sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > P09 renders 1`] = `
+{
+  "subject": "Your moment on screen is here!",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+YOUR MOMENT ON SCREEN IS HERE!
+
+The Midnight Heist is ready to watch.
+
+A message from Demo Creator: Thank you all, this was the most fun we have had on set.
+
+Enjoy your moment in the spotlight.
+
+Your casting page: https://guestrole.test/cast/sample
+
+Watch video https://youtube.com/watch?v=sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > P10 renders 1`] = `
+{
+  "subject": "Their mystery appearance is ready",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+THEIR MYSTERY APPEARANCE IS READY
+
+The Midnight Heist has been released. Your gift recipient has received their viewing instructions.
+
+View public project https://guestrole.test/demo-creator/Ab3dE5gH
 
 ----------------------------------------
 

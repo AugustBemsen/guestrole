@@ -10,6 +10,8 @@ import {
   MaterialsUpdated,
   type MaterialsUpdatedData,
   ProjectCancelledCreator,
+  ProjectReleasedCreator,
+  type ProjectReleasedCreatorData,
   type ProjectCancelledCreatorData,
   ResetPassword,
   type ResetPasswordData,
@@ -25,12 +27,16 @@ import {
   type CastConfirmedData,
   CastLink,
   type CastLinkData,
+  CastReleased,
+  type CastReleasedData,
   CastUpdate,
   type CastUpdateData,
   ConfirmingPayment,
   type ConfirmingPaymentData,
   GiftProjectCancelled,
   type GiftProjectCancelledData,
+  GiftReleased,
+  type GiftReleasedData,
   InProduction,
   type InProductionData,
   PaymentNotCompleted,
@@ -60,6 +66,7 @@ export interface EmailTemplateData {
   'C-E06': CastingUpdateData;
   'C-E07': MaterialsUpdatedData;
   'C-E08': CastingClosedData;
+  'C-E10': ProjectReleasedCreatorData;
   'C-E12': ProjectCancelledCreatorData;
   F01: CastConfirmedData;
   F02: ConfirmingPaymentData;
@@ -75,6 +82,8 @@ export interface EmailTemplateData {
   P04: InProductionData;
   P05: CastUpdateData;
   P06: CastUpdateData;
+  P09: CastReleasedData;
+  P10: GiftReleasedData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
 
@@ -116,6 +125,11 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     version: 1,
     subject: () => 'Your payment wasn’t completed',
     component: PaymentNotCompleted,
+  },
+  'C-E10': {
+    version: 1,
+    subject: (d) => `${d.project} has been released`,
+    component: ProjectReleasedCreator,
   },
   'C-E12': {
     version: 1,
@@ -161,6 +175,8 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     subject: (d) => `A personal update from ${d.creator}`,
     component: PersonalUpdate,
   },
+  P09: { version: 1, subject: () => 'Your moment on screen is here!', component: CastReleased },
+  P10: { version: 1, subject: () => 'Their mystery appearance is ready', component: GiftReleased },
 };
 
 export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];

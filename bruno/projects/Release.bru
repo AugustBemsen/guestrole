@@ -1,0 +1,45 @@
+meta {
+  name: Release
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/release
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "releaseUrl": "https://www.youtube.com/watch?v=example",
+    "message": "Thank you all, enjoy your moment on screen!",
+    "confirmAppearances": true
+  }
+}
+
+tests {
+  test("releases, or says why not", function () {
+    expect([200, 400, 401, 403, 404, 409, 422]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.status).to.equal("released");
+      expect(res.body.changed).to.be.a("boolean");
+    }
+    if (res.status === 409) expect(res.body.error).to.equal("InvalidTransition");
+    if (res.status === 422) expect(res.body.error).to.equal("invalid_release_url");
+  });
+}
+
+docs {
+  Only from in production. `releaseUrl`: any https link (422 `invalid_release_url` otherwise; `hostKnown: false` for
+  hosts outside the known list). `message` up to 1000 characters, shown in P09 and on the casting page.
+  `confirmAppearances: true` is required (every paid cast member appears as promised).
+
+  In one transaction: status released, payouts due `REVIEW_WINDOW_DAYS` (7) later, open replacement requests closed.
+  After commit: P09 to the cast, P10 to claimed gift buyers, C-E10 to the creator. Submitting again answers
+  `changed: false` and sends nothing.
+}

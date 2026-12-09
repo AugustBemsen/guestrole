@@ -114,6 +114,23 @@ export const UPDATE_MEDIA_LINK_TTL_DAYS = 30;
 export const UPDATE_DELIVERY_BATCH_SIZE = 50;
 export const UPDATE_DELIVERY_MAX_ATTEMPTS = 5;
 
+/**
+ * Release (GR-25, CM04). Any https URL is accepted; Studio warns when the host is not one of these (or a
+ * subdomain). Message to the cast up to 1000 characters.
+ */
+export const RELEASE_URL_HOSTS = [
+  'youtube.com',
+  'youtu.be',
+  'vimeo.com',
+  'tiktok.com',
+  'instagram.com',
+  'x.com',
+] as const;
+export const RELEASE_URL_MAX_LENGTH = 2048;
+export const RELEASE_MESSAGE_MAX_LENGTH = 1000;
+/** Days after release before an order's creator earnings become eligible for payout (pending P0). */
+export const REVIEW_WINDOW_DAYS = 7;
+
 /** Longest side of the private image preview, in pixels. */
 export const MEDIA_PREVIEW_MAX_PX = 800;
 
