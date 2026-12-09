@@ -10,7 +10,8 @@ import { ActionTokensService } from '../../src/modules/auth/action-tokens.servic
 import { Order } from '../../src/modules/orders/entities/order.entity';
 import type { Role } from '../../src/modules/roles/entities/role.entity';
 import { Spot } from '../../src/modules/roles/entities/spot.entity';
-import { editRole, RoleInUseError } from '../../src/modules/roles/role-edit';
+import { addSpots, editRole, RoleInUseError } from '../../src/modules/roles/role-edit';
+import { Role as RoleEntity } from '../../src/modules/roles/entities/role.entity';
 import { StripeGateway } from '../../src/modules/stripe/stripe.gateway';
 import { FakeStripe } from '../fake-stripe';
 import { makeCompleteParticipant, makeCreator, makeProject, makeRole } from '../fixtures';
@@ -102,5 +103,41 @@ describe('race: last spot (harness)', () => {
         db.transaction((em) => editRole(em, role.id, { priceCents: 1200 })),
       ).rejects.toBeInstanceOf(RoleInUseError);
     }
+  });
+
+  it('lets the creator add spots while casting is open, even mid-checkout, without overselling', async () => {
+    const role = await openRole(1);
+    const tokens = await buyers(role, 10);
+    const [results] = await Promise.all([
+      Promise.all(tokens.map(pay)),
+      db.transaction((em) => addSpots(em, role.id, 2)),
+    ]);
+    const ok = results.filter((r) => r.status === 200).length;
+    const updated = await db.getRepository(RoleEntity).findOneByOrFail({ id: role.id });
+    expect(updated.totalSpots).toBe(3);
+    expect(await db.getRepository(Spot).countBy({ roleId: role.id })).toBe(3);
+    // Whoever got in before the new spots existed could only take the first one.
+    expect(ok).toBeGreaterThanOrEqual(1);
+    expect(ok).toBeLessThanOrEqual(3);
+    expect(
+      await db.getRepository(Spot).countBy({ roleId: role.id, state: SpotState.Reserved }),
+    ).toBe(ok);
+    expect(await db.getRepository(Order).countBy({ roleId: role.id })).toBe(ok);
+
+    // Sold out again, then more spots: the next buyer gets one.
+    const [late] = await buyers(role, 1);
+    if (ok === 3) await pay(late).expect(409);
+    await db.transaction((em) => addSpots(em, role.id, 1));
+    await pay(late).expect(200);
+  });
+
+  it('refuses to add spots once casting is closed', async () => {
+    const role = await openRole(1);
+    await db.query(`UPDATE "projects" SET "status" = 'in_production' WHERE "id" = $1`, [
+      role.projectId,
+    ]);
+    await expect(db.transaction((em) => addSpots(em, role.id, 1))).rejects.toMatchObject({
+      response: { error: 'casting_closed' },
+    });
   });
 });
