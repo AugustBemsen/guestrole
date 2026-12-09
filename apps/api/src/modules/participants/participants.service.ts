@@ -188,7 +188,7 @@ export class ParticipantsService {
     return this.db.transaction(async (em) => {
       const ctx = await this.context(em, participantId, true);
       if (!ctx.giftRecipient) throw new NotFoundException('Participant not found');
-      if (ctx.participant.materialsStatus === MaterialsStatus.Submitted) {
+      if (ctx.participant.materialsStatus !== MaterialsStatus.Incomplete) {
         throw new ConflictException({
           error: 'already_submitted',
           message: 'Your casting is already confirmed. Contact support to change your consent.',

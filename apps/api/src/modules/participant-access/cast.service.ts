@@ -246,7 +246,7 @@ export class CastService {
     const replacing = (await this.replacements.open(participantId))?.slots.includes(material.slot);
     // A gift recipient still onboarding is reported once, on submit (GR-30).
     const onboarding =
-      ctx.order.isGift && ctx.participant.materialsStatus !== MaterialsStatus.Submitted;
+      ctx.order.isGift && ctx.participant.materialsStatus === MaterialsStatus.Incomplete;
     if (before && !before.verifiedAt && !replacing && !onboarding) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
@@ -284,7 +284,8 @@ export class CastService {
         .setLock('pessimistic_write')
         .where('p.id = :participantId', { participantId })
         .getOneOrFail();
-      if (locked.materialsStatus === MaterialsStatus.Submitted) return;
+      // Submitted before (a replacement request since then is handled by its own flow).
+      if (locked.materialsStatus !== MaterialsStatus.Incomplete) return;
       const draft = await this.participants.getDraft(participantId, em);
       if (!draft.completeness.complete) {
         throw new UnprocessableEntityException({
@@ -322,7 +323,7 @@ export class CastService {
       .where('o.id = :id', { id: order.id })
       .getOne();
     return {
-      submitted: participant.materialsStatus === MaterialsStatus.Submitted,
+      submitted: participant.materialsStatus !== MaterialsStatus.Incomplete,
       from: buyer?.buyerName ?? null,
       message: gift?.message ?? null,
       disclosure: recipientSafeRole(role).disclosure,

@@ -409,13 +409,36 @@ describe('gift claim (e2e)', () => {
       .send(RECIPIENT_CONSENT)
       .expect(409);
     expect(late.body.error).toBe('already_submitted');
-    // G02 went to the buyer at claim time; G06/G07 are the only emails the recipient got.
+    // A replacement request later keeps the recipient in the creator's cast and out of onboarding.
+    await request(server())
+      .post(`/api/projects/${g.project.id}/materials/cast/${participant.id}/replacements`)
+      .set('Authorization', auth)
+      .send({ slots: ['photo_selfie'], reason: 'Please send a brighter photo.' })
+      .expect(201);
+    const during = await request(server())
+      .get(`/api/projects/${g.project.id}/materials`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(during.body.counts.members).toBe(1);
+    expect(
+      (await request(server()).get(`/api/cast/${castToken}`).expect(200)).body.gift.submitted,
+    ).toBe(true);
+    expect(
+      (
+        await request(server())
+          .post(`/api/cast/${castToken}/consent`)
+          .send(RECIPIENT_CONSENT)
+          .expect(409)
+      ).body.error,
+    ).toBe('already_submitted');
+    await runOutbox();
+    // G02 went to the buyer at claim time; the recipient got only G06, G07 and the P01 above.
     expect(
       outbox
         .filter((m) => m.to === email)
         .map((m) => m.template)
         .sort(),
-    ).toEqual(['G06', 'G07']);
+    ).toEqual(['G06', 'G07', 'P01']);
   });
 
   it('a fan who paid for themselves cannot use the gift steps', async () => {

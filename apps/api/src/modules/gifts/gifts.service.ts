@@ -238,7 +238,7 @@ export class GiftsService {
       materialsReady:
         !!participant &&
         participant.consentId !== null &&
-        participant.materialsStatus === MaterialsStatus.Submitted,
+        participant.materialsStatus !== MaterialsStatus.Incomplete,
       payment,
       claimUrl: claimable ? this.claimUrl(gift) : null,
       amountCents: order.grossCents,
