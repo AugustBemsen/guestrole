@@ -1,0 +1,26 @@
+meta {
+  name: List roles
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/roles
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("lists the project's roles with spot counts", function () {
+    // 404 for a project that isn't yours (the placeholder id).
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200 && res.body.length) {
+      expect(res.body[0]).to.include.keys("locked", "editable", "spots", "totalSpots");
+      expect(res.body[0].spots).to.have.keys("sold", "reserved", "available");
+    }
+  });
+}

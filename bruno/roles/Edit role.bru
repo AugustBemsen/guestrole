@@ -1,0 +1,36 @@
+meta {
+  name: Edit role
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/roles/{{roleId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "description": "Updated description",
+    "priceCents": 3000
+  }
+}
+
+tests {
+  test("edits an unsold role, refuses a locked or reserved one", function () {
+    expect([200, 400, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 409) {
+      expect(["role_locked", "role_reserved", "casting_closed", "spots_have_history"]).to.include(res.body.error);
+    }
+  });
+}
+
+docs {
+  Any field of an unsold, unreserved role, including `totalSpots`. 409 `role_locked` once a spot is paid for,
+  `role_reserved` while a checkout is in progress.
+}

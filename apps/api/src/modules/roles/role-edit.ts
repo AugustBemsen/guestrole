@@ -24,7 +24,13 @@ export class RoleInUseError extends ConflictException {
 export type RoleEdit = Partial<
   Pick<
     Role,
-    'name' | 'typeLabel' | 'description' | 'promisedAppearance' | 'priceCents' | 'consentVersion'
+    | 'name'
+    | 'typeLabel'
+    | 'description'
+    | 'promisedAppearance'
+    | 'priceCents'
+    | 'consentVersion'
+    | 'totalSpots'
   >
 >;
 
@@ -54,8 +60,43 @@ export async function lockRoleForEdit(em: EntityManager, roleId: string): Promis
 
 export async function editRole(em: EntityManager, roleId: string, edit: RoleEdit): Promise<Role> {
   const role = await lockRoleForEdit(em, roleId);
+  if (edit.totalSpots !== undefined && edit.totalSpots !== role.totalSpots) {
+    await resizeSpots(em, role, edit.totalSpots);
+  }
   await em.update(Role, role.id, edit);
   return em.findOneByOrFail(Role, { id: role.id });
+}
+
+/**
+ * Sets the spot count of an editable (unsold, unreserved) role: adds spot rows,
+ * or removes the highest-numbered ones. Spots an old expired order points at
+ * can't be deleted, so shrinking below them is refused.
+ */
+async function resizeSpots(em: EntityManager, role: Role, total: number) {
+  if (total > role.totalSpots) {
+    await em.insert(
+      Spot,
+      Array.from({ length: total - role.totalSpots }, (_, i) => ({
+        roleId: role.id,
+        spotNumber: role.totalSpots + i + 1,
+        state: SpotState.Available,
+      })),
+    );
+    return;
+  }
+  const removed = await em.query(
+    `DELETE FROM "spots" s WHERE s."role_id" = $1 AND s."spot_number" > $2
+       AND NOT EXISTS (SELECT 1 FROM "orders" o WHERE o."spot_id" = s."id")
+     RETURNING s."id"`,
+    [role.id, total],
+  );
+  const [rows] = removed as [unknown[], number];
+  if (rows.length !== role.totalSpots - total) {
+    throw new ConflictException({
+      error: 'spots_have_history',
+      message: 'Some of these spots have past checkouts. Keep at least as many spots.',
+    });
+  }
 }
 
 /**
@@ -76,10 +117,14 @@ export async function addSpots(em: EntityManager, roleId: string, count: number)
     .getOne();
   if (!role) throw new NotFoundException('Role not found');
   const project = await em.findOneByOrFail(Project, { id: role.projectId });
-  if (project.status !== ProjectStatus.CastingOpen && project.status !== ProjectStatus.Draft) {
+  if (project.status !== ProjectStatus.CastingOpen) {
+    // Draft roles change their spot count directly; after casting nothing grows.
     throw new ConflictException({
-      error: 'casting_closed',
-      message: 'Casting is closed for this project.',
+      error: project.status === ProjectStatus.Draft ? 'project_not_live' : 'casting_closed',
+      message:
+        project.status === ProjectStatus.Draft
+          ? 'Edit the spot count directly while the project is a draft.'
+          : 'Casting is closed for this project.',
     });
   }
   const [{ max }] = await em.query(

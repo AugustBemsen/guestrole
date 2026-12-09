@@ -1,0 +1,33 @@
+meta {
+  name: Add spots
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/roles/{{roleId}}/spots
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "count": 2
+  }
+}
+
+tests {
+  test("adds 1 to 100 spots while casting is open", function () {
+    expect([200, 400, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.spots.available).to.be.at.least(2);
+    if (res.status === 409) expect(["casting_closed", "project_not_live"]).to.include(res.body.error);
+  });
+}
+
+docs {
+  Works on locked and sold-out roles too: price and description stay locked, only capacity grows.
+}

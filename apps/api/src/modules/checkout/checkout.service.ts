@@ -231,7 +231,14 @@ export class CheckoutService {
     // Shares the role row with other buyers but waits for, and blocks, a creator
     // edit, so the price read below is the one the order is made at (GR-17).
     await em.query(`SELECT "id" FROM "roles" WHERE "id" = $1 FOR SHARE`, [participant.roleId]);
-    const role = await em.findOneByOrFail(Role, { id: participant.roleId });
+    const role = await em.findOneBy(Role, { id: participant.roleId });
+    if (!role) {
+      // The creator deleted the role after this draft started (GR-19).
+      throw new ConflictException({
+        error: 'role_unavailable',
+        message: 'This role is no longer available.',
+      });
+    }
     const project = await em.findOneByOrFail(Project, { id: role.projectId });
     assertCastingOpen(project, now);
 

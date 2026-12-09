@@ -6,3 +6,4 @@ export * from './stripe';
 export * from './participants';
 export * from './checkout';
 export * from './orders';
+export * from './roles';
