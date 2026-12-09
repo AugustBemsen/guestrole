@@ -1,0 +1,31 @@
+meta {
+  name: Get ZIP export
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/materials/exports/{{exportId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("reports the export and a fresh link once ready", function () {
+    expect([200, 400, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(["pending", "building", "ready", "failed", "expired"]).to.include(res.body.status);
+      if (res.body.status === "ready") expect(res.body.download.url).to.be.a("string");
+      else expect(res.body.download).to.equal(null);
+    }
+  });
+}
+
+docs {
+  While `ready`, `download` holds a 15-minute signed link (ask again for a fresh one). The ZIP is deleted 24 hours
+  after it was built (`expired`).
+}

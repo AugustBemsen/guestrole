@@ -107,6 +107,7 @@ export class MediaService {
         mime: true,
         sizeBytes: true,
         verifiedAt: true,
+        accessState: true,
       },
     });
     if (!material) throw new NotFoundException('Material not found');
@@ -159,6 +160,8 @@ export class MediaService {
         sizeBytes: head.sizeBytes,
         previewKey,
         version,
+        // Uploaded by a paid cast member (cast link): New in Studio until the creator opens it (GR-20).
+        newForCreator: material.accessState === MaterialAccessState.Available,
       });
     });
     return this.publicView(material.id);

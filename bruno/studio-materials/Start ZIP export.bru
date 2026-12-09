@@ -1,0 +1,37 @@
+meta {
+  name: Start ZIP export
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/materials/exports
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {}
+}
+
+script:post-response {
+  if (res.status === 202) bru.setVar("exportId", res.body.id);
+}
+
+tests {
+  test("queues a ZIP, or says there is nothing to export", function () {
+    expect([202, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 202) expect(["pending", "building"]).to.include(res.body.status);
+    if (res.status === 409) expect(["nothing_to_export", "project_cancelled"]).to.include(res.body.error);
+  });
+}
+
+docs {
+  Starts a ZIP of the whole project, or of one role with `{ "roleId": "..." }`. A ZIP of the same scope still being
+  built is reused. The export job builds it in the background (folders per role, current versions only); poll Get
+  ZIP export until `ready`.
+}

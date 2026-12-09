@@ -1,0 +1,45 @@
+meta {
+  name: Cast materials
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/materials
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  const first = res.body?.roles?.[0]?.members?.[0]?.slots?.find((s) => s.file);
+  if (first) bru.setVar("materialId", first.file.id);
+}
+
+tests {
+  test("groups the cast by role and spot", function () {
+    expect([200, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) {
+      expect(["available", "outstanding", "empty"]).to.include(res.body.variant);
+      expect(res.body.roles).to.be.an("array");
+      expect(JSON.stringify(res.body)).to.not.include("@");
+      for (const role of res.body.roles) {
+        for (const m of role.members) {
+          expect(m.label).to.equal(`${role.name} #${m.spotNumber}`);
+          expect(m.slots[0].slot).to.equal("photo_selfie");
+        }
+      }
+    }
+  });
+}
+
+docs {
+  `variant`: `available` (every cast member complete), `outstanding` (someone has incomplete materials or an open
+  replacement request: their card has `outstanding: true`), `empty` (no paid cast yet).
+
+  Each slot has `file: null` when not provided (only the selfie is required). Files carry a 5-minute `previewUrl`,
+  their version, replacement state and `isNew` (added after payment, not opened yet).
+}

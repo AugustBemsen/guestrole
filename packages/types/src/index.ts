@@ -12,3 +12,4 @@ export * from './profile';
 export * from './projects';
 export * from './casting';
 export * from './home';
+export * from './materials';

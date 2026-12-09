@@ -90,6 +90,9 @@ export type MediaKind = keyof typeof MEDIA_RULES;
 /** Signed URL lifetimes, in seconds. */
 export const UPLOAD_URL_TTL_SECONDS = 10 * 60;
 export const DOWNLOAD_URL_TTL_SECONDS = 5 * 60;
+/** Materials ZIP exports (GR-20): the download link lasts 15 minutes, the file 24 hours. */
+export const EXPORT_URL_TTL_SECONDS = 15 * 60;
+export const EXPORT_RETENTION_SECONDS = 24 * 3600;
 
 /** Longest side of the private image preview, in pixels. */
 export const MEDIA_PREVIEW_MAX_PX = 800;

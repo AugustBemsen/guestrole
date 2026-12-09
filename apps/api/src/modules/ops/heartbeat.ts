@@ -4,6 +4,8 @@ export const MONITORED_JOBS = {
   'project-deadlines': 20 * 60_000,
   /** Runs every minute; a stuck refund queue means fans wait for money they are owed (GR-24). */
   refunds: 20 * 60_000,
+  /** Every 10 seconds: builds materials ZIPs and deletes old ones (GR-20). */
+  'material-exports': 20 * 60_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

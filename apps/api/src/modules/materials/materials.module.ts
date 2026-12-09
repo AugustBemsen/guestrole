@@ -1,12 +1,15 @@
 import { Module } from '@nestjs/common';
 import { StorageModule } from '../storage/storage.module';
+import { CreatorMaterialsController } from './creator-materials.controller';
+import { CreatorMaterialsService } from './creator-materials.service';
+import { MaterialExportsService } from './material-exports.service';
 import { MaterialsController } from './materials.controller';
 import { MediaService } from './media.service';
 
 @Module({
   imports: [StorageModule],
-  controllers: [MaterialsController],
-  providers: [MediaService],
-  exports: [MediaService],
+  controllers: [MaterialsController, CreatorMaterialsController],
+  providers: [MediaService, CreatorMaterialsService, MaterialExportsService],
+  exports: [MediaService, CreatorMaterialsService],
 })
 export class MaterialsModule {}

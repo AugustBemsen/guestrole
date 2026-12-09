@@ -121,3 +121,14 @@ export const RefundReason = {
   LatePayment: 'late_payment',
 } as const;
 export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason];
+
+/** A ZIP of a project's (or one role's) cast materials (GR-20). */
+export const ExportStatus = {
+  Pending: 'pending',
+  Building: 'building',
+  Ready: 'ready',
+  Failed: 'failed',
+  /** Older than EXPORT_RETENTION_SECONDS: the file is deleted. */
+  Expired: 'expired',
+} as const;
+export type ExportStatus = (typeof ExportStatus)[keyof typeof ExportStatus];
