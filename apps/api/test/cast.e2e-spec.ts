@@ -307,7 +307,7 @@ describe('fan casting page (e2e)', () => {
     await request(server()).post('/api/cast/resend-link').send({ email: 'nope' }).expect(400);
 
     await runOutbox();
-    const links = outbox.filter((e) => e.to === email && e.template === 'F-LINK');
+    const links = outbox.filter((e) => e.to === email && e.template === 'F04');
     expect(links).toHaveLength(1);
     const res = await request(server())
       .get(`/api/cast/${tokenFromEmail(links[0].text)}`)
@@ -318,7 +318,7 @@ describe('fan casting page (e2e)', () => {
       await request(server()).post('/api/cast/resend-link').send({ email }).expect(202);
     }
     await runOutbox();
-    expect(outbox.filter((e) => e.to === email && e.template === 'F-LINK')).toHaveLength(3);
+    expect(outbox.filter((e) => e.to === email && e.template === 'F04')).toHaveLength(3);
   });
 
   it('stores only a hash of the link token', async () => {

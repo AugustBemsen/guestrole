@@ -369,8 +369,9 @@ describe('project editor (e2e)', () => {
   it('closed projects are read only and only drafts can be deleted', async () => {
     const { creator, auth } = await signedIn();
     const done = await makeProject(db, creator.id, { status: ProjectStatus.InProduction });
+    // In production only the release estimate can move (GR-27, P07).
     const res = await patch(auth, done.id, { description: 'late edit' }).expect(409);
-    expect(res.body.error).toBe('project_not_editable');
+    expect(res.body).toMatchObject({ error: 'field_locked', fields: ['description'] });
     await request(server())
       .post(`/api/projects/${done.id}/artwork/upload-url`)
       .set('Authorization', auth)

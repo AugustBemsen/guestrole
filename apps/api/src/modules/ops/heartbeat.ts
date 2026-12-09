@@ -14,6 +14,8 @@ export const MONITORED_JOBS = {
   'payout-eligibility': 3 * 3600_000,
   /** Daily at 09:00 UTC: C-E13 earnings notices (GR-26). */
   'earnings-notices': 26 * 3600_000,
+  /** Hourly: C-E08 casting closes soon, C-E09 production reminders (GR-27). */
+  'project-reminders': 3 * 3600_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

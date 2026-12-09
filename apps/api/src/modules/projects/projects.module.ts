@@ -11,6 +11,7 @@ import { CreatorHomeController } from './creator-home.controller';
 import { CreatorHomeService } from './creator-home.service';
 import { ProjectCancelService } from './project-cancel.service';
 import { ProjectDeadlineJob } from './project-deadline.job';
+import { ProjectRemindersJob } from './project-reminders.job';
 import { ProjectEditorService } from './project-editor.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { ProjectReleaseService } from './project-release.service';
@@ -32,6 +33,7 @@ import { ProjectsController } from './projects.controller';
   providers: [
     ProjectLifecycleService,
     ProjectDeadlineJob,
+    ProjectRemindersJob,
     ProjectEditorService,
     CreatorHomeService,
     CastingCloseService,

@@ -155,6 +155,7 @@ export function MaterialsUpdated({ project, role, slots, projectUrl }: Materials
 }
 
 export interface CastingClosedData {
+  kind?: 'closed';
   project: string;
   spotsSold: number;
   totalSpots: number;
@@ -165,6 +166,38 @@ export interface CastingClosedData {
   projectUrl: string;
   artworkUrl?: string;
 }
+export interface CastingClosingData {
+  kind: 'closing';
+  project: string;
+  /** Formatted closing time, e.g. "Fri 18 Dec, 18:00 UTC". */
+  closesAt: string;
+  spotsSold: number;
+  totalSpots: number;
+  projectUrl: string;
+  artworkUrl?: string;
+}
+
+/** C-E08: casting closes in 24 hours, or has finished. */
+export function CastingClosedOrClosing(data: CastingClosedData | CastingClosingData) {
+  if ('kind' in data && data.kind === 'closing') {
+    return (
+      <ActionLayout
+        preview={`Casting for ${data.project} is closing on ${data.closesAt}.`}
+        heading="Casting closes soon"
+        brand={{ artworkUrl: data.artworkUrl }}
+        action={{ label: 'View project', url: data.projectUrl }}
+      >
+        <P>
+          Casting for {data.project} is closing on {data.closesAt}, with {data.spotsSold} of{' '}
+          {data.totalSpots} spots sold so far. A last share of your casting link can help fill the
+          rest.
+        </P>
+      </ActionLayout>
+    );
+  }
+  return CastingClosed(data as CastingClosedData);
+}
+
 /** C-E08: casting has finished (GR-23), with what is still outstanding. */
 export function CastingClosed(data: CastingClosedData) {
   const outstanding: string[] = [];
@@ -295,9 +328,79 @@ export function AccountDeletionRequest(d: AccountDeletionRequestData) {
     >
       <P>
         Creator {d.displayName} ({d.creatorId}, {d.accountEmail}) asked to delete their account on{' '}
-        {d.requestedAt}. The checks passed: no active project and no refunds in progress.
+        {d.requestedAt}. The checks passed: no live project, no refunds in progress and no open
+        disputes.
       </P>
       <P>Confirm with the creator, settle any remaining payouts, then delete the account.</P>
+    </TransactionalLayout>
+  );
+}
+
+export interface ProductionReminderData {
+  project: string;
+  /** Whole days in production so far. */
+  daysInProduction: number;
+  /** Formatted current release estimate, if any. */
+  releaseEstimate: string | null;
+  updatesUrl: string;
+  artworkUrl?: string;
+}
+/** C-E09: every 30 days in production without a cast update (default). */
+export function ProductionReminder(d: ProductionReminderData) {
+  return (
+    <ActionLayout
+      preview={`${d.project} is due for an update or release.`}
+      heading="Keep your cast informed"
+      brand={{ artworkUrl: d.artworkUrl }}
+      action={{ label: 'Send Cast Update', url: d.updatesUrl }}
+    >
+      <P>
+        {d.project} has been in production for {d.daysInProduction} days and is due for an update or
+        release.
+        {d.releaseEstimate ? ` The current release estimate is ${d.releaseEstimate}.` : ''}
+      </P>
+      <P>A short Cast Update keeps your cast excited for their moment on screen.</P>
+    </ActionLayout>
+  );
+}
+
+export type AdminAlertKind =
+  | 'webhook_failed'
+  | 'email_failed'
+  | 'outbox_failed'
+  | 'refund_failed'
+  | 'dispute_opened'
+  | 'late_payment';
+
+export interface AdminAlertData {
+  kind: AdminAlertKind;
+  /** The record it is about: an event, order or email event id. Never personal data. */
+  ref: string;
+  /** Short technical detail (error message, template id). No emails, names or URLs with tokens. */
+  detail: string;
+  occurredAt: string;
+}
+
+const ALERT_TITLES: Record<AdminAlertKind, string> = {
+  webhook_failed: 'A Stripe webhook failed',
+  email_failed: 'An email could not be delivered',
+  outbox_failed: 'An outbox event keeps failing',
+  refund_failed: 'A refund failed',
+  dispute_opened: 'A dispute was opened',
+  late_payment: 'A late payment needs a refund',
+};
+
+export const adminAlertTitle = (kind: AdminAlertKind) => ALERT_TITLES[kind];
+
+/** A-ALERT: internal, to the admin alert inbox (GR-27). IDs only. */
+export function AdminAlert(d: AdminAlertData) {
+  return (
+    <TransactionalLayout preview={ALERT_TITLES[d.kind]} heading={ALERT_TITLES[d.kind]}>
+      <P>
+        Kind: {d.kind}. Reference: {d.ref}. At: {d.occurredAt}.
+      </P>
+      <P>Detail: {d.detail}</P>
+      <P>Check the API logs for this reference. One alert is sent per incident.</P>
     </TransactionalLayout>
   );
 }

@@ -10,10 +10,12 @@ import {
   ACTIVE_PROJECT_STATUSES,
   ARTWORK_MAX_BYTES,
   FEATURES,
+  PROJECT_FIELDS_EDITABLE_IN_PRODUCTION,
   PROJECT_FIELDS_EDITABLE_WHEN_LIVE,
   ProjectStatus,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, In, Not, QueryFailedError } from 'typeorm';
+import { ProjectEvent, recordEvent } from '../events/domain-events';
 import { type RoleSummary, RolesService } from '../roles/roles.service';
 import { PublicImagesService } from '../storage/public-images.service';
 import { Project, type ProjectDisclosures } from './entities/project.entity';
@@ -134,9 +136,21 @@ export class ProjectEditorService {
     await this.db.transaction(async (em) => {
       const project = await this.owned(em, creatorId, projectId, true);
       if (project.status === ProjectStatus.CastingOpen) this.checkLiveEdit(project, dto);
+      else if (project.status === ProjectStatus.InProduction)
+        this.checkProductionEdit(project, dto);
       else if (project.status !== ProjectStatus.Draft) throw notEditable(project.status);
+      const from = month(project.releaseEstimateCurrent);
       this.apply(project, dto, project.status);
       await em.save(project);
+      const to = month(project.releaseEstimateCurrent);
+      if (project.status !== ProjectStatus.Draft && to && to !== from) {
+        // P07 to the cast after commit (GR-27).
+        await recordEvent(em, ProjectEvent.EstimateChanged, 'project', project.id, {
+          from,
+          to,
+          reason: dto.estimateChangeReason?.trim() || null,
+        });
+      }
     });
     return this.get(creatorId, projectId);
   }
@@ -223,7 +237,8 @@ export class ProjectEditorService {
     const release = month(project.releaseEstimateCurrent);
     const datesChanged =
       release !== before.release || project.closesAt?.getTime() !== before.closesAt?.getTime();
-    if (status === ProjectStatus.CastingOpen && datesChanged) {
+    const live = status === ProjectStatus.CastingOpen || status === ProjectStatus.InProduction;
+    if (live && datesChanged) {
       if (!release) throw invalid('releaseEstimate', 'A live project needs a release estimate.');
       if (release !== before.release && release < currentMonth()) {
         throw invalid('releaseEstimate', 'The release estimate is in the past.');
@@ -231,6 +246,39 @@ export class ProjectEditorService {
       if (project.closesAt && release < project.closesAt.toISOString().slice(0, 7)) {
         throw invalid('releaseEstimate', 'The release estimate is before casting closes.');
       }
+    }
+  }
+
+  /** In production only the release estimate can move (GR-27). */
+  private checkProductionEdit(project: Project, dto: ProjectFieldsDto) {
+    const changed: ProjectField[] = [];
+    if (dto.type !== undefined && dto.type !== project.type) changed.push('type');
+    if (dto.title !== undefined && dto.title !== project.title) changed.push('title');
+    if (dto.description !== undefined && (dto.description || null) !== project.description) {
+      changed.push('description');
+    }
+    if (dto.previewUrl !== undefined && dto.previewUrl !== project.previewUrl) {
+      changed.push('previewUrl');
+    }
+    if (
+      dto.closesAt !== undefined &&
+      (dto.closesAt === null ? null : new Date(dto.closesAt).getTime()) !==
+        (project.closesAt?.getTime() ?? null)
+    ) {
+      changed.push('closesAt');
+    }
+    if (
+      dto.disclosures !== undefined &&
+      dto.disclosures.modelTraining !== project.disclosures?.modelTraining
+    ) {
+      changed.push('disclosures');
+    }
+    if (changed.length) {
+      throw new ConflictException({
+        error: 'field_locked',
+        message: 'In production, only the release estimate can change.',
+        fields: changed,
+      });
     }
   }
 
@@ -273,6 +321,7 @@ export class ProjectEditorService {
   private editableFields(status: ProjectStatus): ProjectField[] {
     if (status === ProjectStatus.Draft) return [...ALL_FIELDS];
     if (status === ProjectStatus.CastingOpen) return [...PROJECT_FIELDS_EDITABLE_WHEN_LIVE];
+    if (status === ProjectStatus.InProduction) return [...PROJECT_FIELDS_EDITABLE_IN_PRODUCTION];
     return [];
   }
 

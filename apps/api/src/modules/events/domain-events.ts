@@ -7,6 +7,8 @@ export const ProjectEvent = {
   CastingFinished: 'project.casting_finished',
   Released: 'project.released',
   Cancelled: 'project.cancelled',
+  /** A live project's release estimate moved (GR-9 editor): P07 to the cast (GR-27). */
+  EstimateChanged: 'project.estimate_changed',
   DraftDeleted: 'project.draft_deleted',
 } as const;
 export type ProjectEvent = (typeof ProjectEvent)[keyof typeof ProjectEvent];
@@ -18,13 +20,13 @@ export const OrderEvent = {
   PaymentProcessing: 'order.payment_processing',
   /** Session expired or payment failed after a session started: F03. */
   PaymentNotCompleted: 'order.payment_not_completed',
-  /** Paid after the spot was gone: admin alert; refunded automatically. */
+  /** Paid after the spot was gone: admin alert (A-ALERT); refunded automatically. */
   LatePayment: 'order.late_payment',
   /** Refund created on Stripe: X07. */
   RefundInitiated: 'order.refund_initiated',
   /** Refund confirmed by Stripe (charge.refunded): X08. */
   RefundConfirmed: 'order.refund_confirmed',
-  /** Refund refused by Stripe or out of retries: admin alert (X09 comes with GR-27). */
+  /** Refund refused by Stripe or out of retries: X09 to the buyer and an admin alert (GR-27). */
   RefundFailed: 'order.refund_failed',
 } as const;
 export type OrderEvent = (typeof OrderEvent)[keyof typeof OrderEvent];
@@ -32,7 +34,7 @@ export type OrderEvent = (typeof OrderEvent)[keyof typeof OrderEvent];
 export const ParticipantEvent = {
   /** A cast member added or replaced a photo on their casting page: C-E07 to the creator. */
   MaterialsUpdated: 'participant.materials_updated',
-  /** A fan asked for a fresh casting page link: F-LINK. */
+  /** A fan asked for a fresh casting page link: F04. */
   CastLinkRequested: 'participant.cast_link_requested',
   /** The creator asked for replacements (GR-21): P01 with the cast link. */
   ReplacementRequested: 'participant.replacement_requested',

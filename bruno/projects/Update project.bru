@@ -30,6 +30,10 @@ tests {
 docs {
   Autosave and C15. While casting is open: 409 `field_locked` (with `fields`) for a changed type, title,
   disclosures or preview; 409 `closes_at_shortened`; 422 `invalid_field` for a release estimate in the past or
-  before casting closes. Unchanged locked fields are accepted, so the editor can resend the whole form. After
-  casting closes: 409 `project_not_editable`.
+  before casting closes. Unchanged locked fields are accepted, so the editor can resend the whole form. In
+  production only `releaseEstimate` can change (409 `field_locked` for anything else); released or cancelled:
+  409 `project_not_editable`.
+
+  Moving the release estimate of a live project emails the cast (P07, GR-27); `estimateChangeReason` (optional,
+  500 characters) is quoted in that email and not stored.
 }

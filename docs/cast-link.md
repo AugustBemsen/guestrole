@@ -21,7 +21,7 @@ casting details and adds or replaces photos.
 | `GET /api/cast/:token/materials`             | Slots with 5-minute signed thumbnails and `canChange`                 |
 | `POST /api/cast/:token/materials/upload-url` | Signed upload for one of the role's slots                             |
 | `POST /api/cast/:token/materials/confirm`    | Checks the file; it becomes the slot's new version                    |
-| `POST /api/cast/resend-link`                 | Emails a fresh link (F-LINK); same answer for unknown emails          |
+| `POST /api/cast/resend-link`                 | Emails a fresh link (F04); same answer for unknown emails             |
 
 ## Rules
 

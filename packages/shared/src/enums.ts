@@ -88,6 +88,8 @@ export const EmailStatus = {
   Delivered: 'delivered',
   Bounced: 'bounced',
   Complained: 'complained',
+  /** Policy-gated template while its policy is not approved (GR-27): recorded, never sent. */
+  Suppressed: 'suppressed',
 } as const;
 export type EmailStatus = (typeof EmailStatus)[keyof typeof EmailStatus];
 

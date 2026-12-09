@@ -4,6 +4,7 @@ import { PaymentStatus, SpotState } from '@guestrole/shared';
 import Stripe from 'stripe';
 import { DataSource, type EntityManager } from 'typeorm';
 import { releaseOrder } from '../checkout/checkout.service';
+import { EmailService } from '../emails/email.service';
 import { OrderEvent, recordEvent } from '../events/domain-events';
 import { Order } from '../orders/entities/order.entity';
 import { Spot } from '../roles/entities/spot.entity';
@@ -35,6 +36,7 @@ export class StripeWebhookService {
     private readonly stripe: StripeGateway,
     private readonly connect: ConnectService,
     private readonly refunds: RefundsService,
+    private readonly emails: EmailService,
   ) {}
 
   verify(rawBody: Buffer | undefined, signature: string | undefined): Stripe.Event {
@@ -48,6 +50,20 @@ export class StripeWebhookService {
   }
 
   async process(event: Stripe.Event): Promise<{ duplicate: boolean }> {
+    try {
+      return await this.processOnce(event);
+    } catch (err) {
+      // Stripe retries a failed event; the alert key is per event, so one email per incident.
+      await this.emails.alert(
+        'webhook_failed',
+        `stripe_event ${event.id}`,
+        `${event.type}: ${(err as Error).message}`,
+      );
+      throw err;
+    }
+  }
+
+  private async processOnce(event: Stripe.Event): Promise<{ duplicate: boolean }> {
     const after: AfterCommit[] = [];
     const duplicate = await this.db.transaction(async (em) => {
       const inserted = await em
@@ -127,8 +143,15 @@ export class StripeWebhookService {
       case 'charge.dispute.created': {
         const dispute = event.data.object;
         const order = await this.orderByPaymentIntent(em, idOf(dispute.payment_intent));
-        if (order) await em.update(Order, order.id, { paymentStatus: PaymentStatus.Disputed });
-        if (order) this.logger.error(`ALERT dispute opened on order ${order.id}`);
+        if (!order) return;
+        await em.update(Order, order.id, { paymentStatus: PaymentStatus.Disputed });
+        after.push(() =>
+          this.emails.alert(
+            'dispute_opened',
+            `order ${order.id}`,
+            `dispute ${dispute.id}, reason ${dispute.reason ?? 'unknown'}`,
+          ),
+        );
         return;
       }
       case 'account.updated': {
@@ -163,7 +186,7 @@ export class StripeWebhookService {
     }
     if (result.kind === 'late') {
       const { orderId } = result;
-      this.logger.error(`ALERT late payment on order ${orderId}: no spot for it, refunding`);
+      this.logger.warn(`Late payment on order ${orderId}: no spot for it, refunding`);
       // Sent right after commit; the refund job retries it if Stripe fails.
       after.push(async () => {
         await this.refunds.processDue({ orderIds: [orderId] });
