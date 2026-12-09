@@ -1,0 +1,12 @@
+meta {
+  name: Gift claim
+  seq: 21
+}
+
+docs {
+  The gift recipient's claim link `/claim/{token}` (F08, GR-30). The link is shareable (the buyer has it too), so it
+  only shows the mystery card and verifies an email. Verifying claims the gift once and answers the recipient's
+  private cast link token: consent, photos and submit continue under Cast link.
+
+  Put the token from a G01 email in `claimToken`. Codes come from G06 (locally in `apps/api/.emails`).
+}

@@ -5,6 +5,7 @@ import { CreatorSlugHistory } from '../modules/creators/creator-slug-history.ent
 import { DomainEvent } from '../modules/events/entities/domain-event.entity';
 import { EmailEvent } from '../modules/emails/entities/email-event.entity';
 import { Gift } from '../modules/gifts/entities/gift.entity';
+import { GiftClaimVerification } from '../modules/gifts/entities/gift-claim-verification.entity';
 import { Material } from '../modules/materials/entities/material.entity';
 import { MaterialExport } from '../modules/materials/entities/material-export.entity';
 import { Payout } from '../modules/earnings/payout.entity';
@@ -37,6 +38,7 @@ export const ENTITIES = [
   Participant,
   Consent,
   Gift,
+  GiftClaimVerification,
   Material,
   ReplacementRequest,
   MaterialExport,

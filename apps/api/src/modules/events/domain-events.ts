@@ -30,6 +30,10 @@ export const OrderEvent = {
   GiftLinksResent: 'order.gift_links_resent',
   /** Refund refused by Stripe or out of retries: X09 to the buyer and an admin alert (GR-27). */
   RefundFailed: 'order.refund_failed',
+  /** The recipient verified their email on the claim link (GR-30): G02 to the buyer. */
+  GiftClaimed: 'order.gift_claimed',
+  /** The recipient's consent and required photos are in (GR-30): G07 to them, C-E07 to the creator. */
+  GiftMaterialsSubmitted: 'order.gift_materials_submitted',
 } as const;
 export type OrderEvent = (typeof OrderEvent)[keyof typeof OrderEvent];
 

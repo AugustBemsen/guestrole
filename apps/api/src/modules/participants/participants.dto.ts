@@ -52,7 +52,9 @@ export class ConsentDto {
   @IsBoolean()
   voice?: boolean;
 
+  /** Required for a fan who pays; a gift recipient (GR-30) leaves it out. The server decides which. */
+  @IsOptional()
   @StrictBoolean()
   @IsBoolean()
-  refundPolicy!: boolean;
+  refundPolicy?: boolean;
 }

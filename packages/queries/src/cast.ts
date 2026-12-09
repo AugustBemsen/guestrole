@@ -1,6 +1,8 @@
 import { apiClient } from '@guestrole/api-client';
 import type {
   CastDetails,
+  ConsentInput,
+  ParticipantDraft,
   CastMaterials,
   ReplacementRequestView,
   SignedUpload,
@@ -103,5 +105,27 @@ export function useCastUpdateMedia(token: string) {
 export function useResendCastLink() {
   return useMutation({
     mutationFn: (email: string) => apiClient.post<{ sent: true }>('/cast/resend-link', { email }),
+  });
+}
+
+/** F04 gift variant (GR-30): the recipient's consent. Leave `refundPolicy` out: the recipient did not pay. */
+export function useCastConsent(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ConsentInput) =>
+      apiClient.post<ParticipantDraft>(`/cast/${enc(token)}/consent`, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...CAST_QUERY_KEY, token] }),
+  });
+}
+
+/** F04 gift variant "Submit": once consent and the required photos are in. Answers the updated details. */
+export function useSubmitGiftCasting(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.post<CastDetails>(`/cast/${enc(token)}/submit`),
+    onSuccess: (details) => {
+      queryClient.setQueryData([...CAST_QUERY_KEY, token, 'details'], details);
+      return queryClient.invalidateQueries({ queryKey: [...CAST_QUERY_KEY, token] });
+    },
   });
 }

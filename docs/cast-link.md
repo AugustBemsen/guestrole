@@ -32,5 +32,8 @@ casting details and adds or replaces photos.
 - The creator gets C-E07 when a cast member changes materials, at most once per cast member per hour
   (`MATERIALS_NOTICE_WINDOW_SECONDS`); later changes in that hour show as new in Studio.
 - Resend: 5 requests per hour per IP, and at most 3 link emails per cast member per hour.
-- Gift orders hide the promised appearance (mystery rules come with GR-31).
+- Gift recipients (GR-30) reach this page after claiming. Until the project is released the role's ID, name and type
+  are null and the promised appearance is never shown; `gift.disclosure` carries the creator's consent-safe summary.
+  They consent with `POST /api/cast/:token/consent` (no refund policy) and finish with `POST /api/cast/:token/submit`.
+  Uploads before submit don't send C-E07; submit sends it once.
 - Consent is shown read only; withdrawing it goes through support.

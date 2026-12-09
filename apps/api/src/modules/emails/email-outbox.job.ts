@@ -65,6 +65,8 @@ export class EmailOutboxJob {
     [OrderEvent.RefundConfirmed]: (event, em) => this.refundConfirmed(event, em),
     [OrderEvent.RefundFailed]: (event, em) => this.refundFailed(event, em),
     [OrderEvent.GiftLinksResent]: (event, em) => this.giftLinksResent(event, em),
+    [OrderEvent.GiftClaimed]: (event, em) => this.giftClaimed(event, em),
+    [OrderEvent.GiftMaterialsSubmitted]: (event, em) => this.giftMaterialsSubmitted(event, em),
     [ProjectEvent.EstimateChanged]: (event, em) => this.estimateChanged(event, em),
     [ParticipantEvent.MaterialsUpdated]: (event, em) => this.materialsUpdated(event, em),
     [ParticipantEvent.CastLinkRequested]: (event, em) => this.castLinkRequested(event, em),
@@ -294,6 +296,82 @@ export class EmailOutboxJob {
       `order:${order.id}:G01:resend:${event.id}`,
       this.emails.webUrl(`/order/${order.id}/status?t=${encodeURIComponent(token)}`),
     );
+  }
+
+  /** G02 to the buyer: the recipient verified their email and took the gift (GR-30). */
+  private async giftClaimed(event: DomainEvent, em: EntityManager) {
+    const order = await this.order(em, event.aggregateId);
+    if (!order?.isGift) return;
+    const gift = await em
+      .getRepository(Gift)
+      .createQueryBuilder('g')
+      .addSelect('g.recipientName')
+      .where('g.orderId = :orderId', { orderId: order.id })
+      .getOne();
+    if (!gift) return;
+    const s = order.roleSnapshot;
+    await this.emails.send({
+      template: 'G02',
+      to: order.buyerEmail,
+      idempotencyKey: `order:${order.id}:G02`,
+      data: {
+        project: s.projectTitle ?? 'the project',
+        recipientName: gift.recipientName ?? 'Your recipient',
+        manageUrl: this.emails.webUrl(
+          managePath(giftToken(this.giftTokens, 'manage', gift.id, gift.tokenVersion)),
+        ),
+        brand: { creatorName: s.creatorDisplayName },
+      },
+    });
+  }
+
+  /**
+   * G07 to the recipient (no role name: the mystery holds) and C-E07 to the creator, whose materials view now
+   * lists the recipient (GR-30).
+   */
+  private async giftMaterialsSubmitted(event: DomainEvent, em: EntityManager) {
+    const order = await this.order(em, event.aggregateId);
+    if (!order?.isGift) return;
+    const { participantId } = event.payload as { participantId: string };
+    const participant = await em
+      .getRepository(Participant)
+      .createQueryBuilder('p')
+      .addSelect('p.email')
+      .where('p.id = :id', { id: participantId })
+      .getOne();
+    const s = order.roleSnapshot;
+    if (participant?.email) {
+      await this.emails.send({
+        template: 'G07',
+        to: participant.email,
+        idempotencyKey: `order:${order.id}:G07`,
+        data: {
+          project: s.projectTitle ?? 'the project',
+          castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, participantId)),
+          brand: { creatorName: s.creatorDisplayName },
+        },
+      });
+    }
+    const to = await this.creatorEmail(em, s.projectId);
+    if (!to) return;
+    const slots: { slot: string }[] = await em.query(
+      `SELECT DISTINCT "slot" FROM "materials"
+        WHERE "participant_id" = $1 AND "verified_at" IS NOT NULL AND "deleted_at" IS NULL
+          AND "access_state" = 'available'
+        ORDER BY "slot"`,
+      [participantId],
+    );
+    await this.emails.send({
+      template: 'C-E07',
+      to,
+      idempotencyKey: `order:${order.id}:C-E07:gift-submitted`,
+      data: {
+        project: s.projectTitle ?? 'Your project',
+        role: s.name,
+        slots: slots.map((r) => r.slot),
+        projectUrl: this.emails.webUrl(`/studio/projects/${s.projectId}`),
+      },
+    });
   }
 
   private order(em: EntityManager, id: string) {

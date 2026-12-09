@@ -27,6 +27,8 @@ export interface RoleSummary {
   typeLabel: string | null;
   description: string | null;
   promisedAppearance: string | null;
+  /** Shown to mystery gift recipients instead of the role (GR-30). */
+  recipientDisclosure: string | null;
   priceCents: number;
   currency: string;
   totalSpots: number;
@@ -77,6 +79,7 @@ export class RolesService {
         typeLabel: dto.typeLabel ?? null,
         description: dto.description ?? null,
         promisedAppearance: dto.promisedAppearance ?? null,
+        recipientDisclosure: dto.recipientDisclosure ?? null,
         priceCents: dto.priceCents,
         totalSpots: dto.totalSpots,
         extras: dto.extras ? normalizeExtras(dto.extras) : [],
@@ -182,6 +185,7 @@ export class RolesService {
       typeLabel: role.typeLabel,
       description: role.description,
       promisedAppearance: role.promisedAppearance,
+      recipientDisclosure: role.recipientDisclosure,
       priceCents: role.priceCents,
       currency: role.currency,
       totalSpots: role.totalSpots,

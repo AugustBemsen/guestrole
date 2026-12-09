@@ -215,6 +215,11 @@ export const SAMPLE_DATA: EmailTemplateData = {
     currency: 'usd',
     receiptUrl: 'https://guestrole.test/order/o1/status?t=sample',
   },
+  G02: {
+    project: 'The Midnight Heist',
+    recipientName: 'Sam',
+    manageUrl: 'https://guestrole.test/gift/manage/sample',
+  },
   G03: {
     project: 'The Midnight Heist',
     policyText: '[Approved claim deadline, set by GR-18]',
@@ -225,5 +230,15 @@ export const SAMPLE_DATA: EmailTemplateData = {
     project: 'The Midnight Heist',
     policyText: '[Approved gift policy options, set by GR-18]',
     supportEmail: 'support@guestrole.test',
+  },
+  G06: {
+    project: 'The Midnight Heist',
+    code: '482913',
+    verifyUrl: 'https://guestrole.test/claim/sample?v=sample',
+    minutes: 15,
+  },
+  G07: {
+    project: 'The Midnight Heist',
+    castUrl: 'https://guestrole.test/cast/sample',
   },
 };

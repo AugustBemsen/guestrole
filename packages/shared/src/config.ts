@@ -226,3 +226,12 @@ export const GIFT_CLAIM_TTL_DAYS = 30;
 export const GIFT_MESSAGE_MAX_LENGTH = 300;
 /** At most one G01 resend per gift per hour from the management page. */
 export const GIFT_RESEND_WINDOW_SECONDS = 3600;
+
+/** Gift claim (GR-30): the emailed 6-digit code and link work this long. */
+export const GIFT_CLAIM_CODE_TTL_SECONDS = 15 * 60;
+/** Wrong codes allowed per emailed code; then the recipient asks for a new one. */
+export const GIFT_CLAIM_CODE_MAX_ATTEMPTS = 5;
+/** Verification emails per gift per hour (caps code guessing at 5 × 5 tries an hour). */
+export const GIFT_CLAIM_CODES_PER_HOUR = 5;
+/** Longest recipient disclosure a creator can write on a role (Q19 default: short and consent safe). */
+export const RECIPIENT_DISCLOSURE_MAX_LENGTH = 500;

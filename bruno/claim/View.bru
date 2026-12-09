@@ -1,0 +1,23 @@
+meta {
+  name: Claim page
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/claim/{{claimToken}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("shows the mystery card or the link's state, never the role", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(["valid", "claimed", "expired", "declined", "revoked", "cancelled"]).to.include(res.body.state);
+      if (res.body.card) expect(res.body.card.role).to.have.all.keys("disclosure", "slots");
+    } else {
+      expect(res.body.error).to.equal("link_invalid");
+    }
+  });
+}

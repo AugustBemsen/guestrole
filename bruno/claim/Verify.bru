@@ -1,0 +1,31 @@
+meta {
+  name: Verify and claim
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/claim/{{claimToken}}/verify
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "000000"
+  }
+}
+
+tests {
+  test("claims the gift with the right code, counts wrong ones", function () {
+    expect([200, 404, 409, 410, 422]).to.include(res.status);
+    if (res.status === 200) expect(res.body).to.include.keys("castToken", "castPath");
+    if (res.status === 422) expect(res.body.error).to.equal("code_invalid");
+    if (res.status === 410) expect(["code_locked", "code_expired"]).to.include(res.body.error);
+  });
+}
+
+docs {
+  Send `code` (from G06) or `linkToken` (the `v` value of G06's button), not both. 5 wrong codes lock it (410
+  `code_locked`); ask for a new one. Single use: once claimed, every other attempt is 409 `already_claimed`.
+}

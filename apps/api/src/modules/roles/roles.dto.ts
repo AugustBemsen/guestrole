@@ -3,6 +3,7 @@ import {
   MAX_ROLE_PRICE_CENTS,
   MAX_ROLE_SPOTS,
   MIN_ROLE_PRICE_CENTS,
+  RECIPIENT_DISCLOSURE_MAX_LENGTH,
 } from '@guestrole/shared';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -73,6 +74,20 @@ export class UpdateRoleDto {
   @IsString()
   @MaxLength(2000)
   promisedAppearance?: string | null;
+
+  /**
+   * What a mystery gift recipient may know before the video (Q19 default): short and consent safe, no role
+   * name. Null shows the recipient no role details.
+   */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (typeof value !== 'string') return value;
+    const t = value.trim();
+    return t === '' ? null : t;
+  })
+  @IsString()
+  @MaxLength(RECIPIENT_DISCLOSURE_MAX_LENGTH)
+  recipientDisclosure?: string | null;
 
   @IsOptional()
   @IsInt()

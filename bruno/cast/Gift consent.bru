@@ -1,0 +1,33 @@
+meta {
+  name: Gift consent
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/cast/{{castToken}}/consent
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "age18Plus": true,
+    "likeness": true,
+    "aiDisclosure": true
+  }
+}
+
+tests {
+  test("records a gift recipient's consent, or explains why not", function () {
+    // 409 not_a_gift for a fan who paid (their consent is part of checkout), already_submitted after submit.
+    expect([200, 401, 403, 409, 410, 422]).to.include(res.status);
+    if (res.status === 200) expect(res.body.consentRequirements.refundPolicy).to.equal(false);
+    if (res.status === 409) expect(["not_a_gift", "already_submitted", "materials_locked"]).to.include(res.body.error);
+  });
+}
+
+docs {
+  F04 gift variant (GR-30). Only for a gift recipient, after they claimed the gift and before they submit. No
+  `refundPolicy`: the recipient did not pay. 422 `consent_incomplete` lists the missing boxes.
+}

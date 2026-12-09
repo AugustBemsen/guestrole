@@ -28,6 +28,7 @@ export type RoleEdit = Partial<
     | 'typeLabel'
     | 'description'
     | 'promisedAppearance'
+    | 'recipientDisclosure'
     | 'priceCents'
     | 'consentVersion'
     | 'totalSpots'

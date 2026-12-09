@@ -57,6 +57,10 @@ export class Gift extends CoreEntity {
   @Column({ type: 'timestamptz', nullable: true })
   acknowledgedAt!: Date | null;
 
+  /** When the recipient verified their email and took the gift (GR-30). Single use: set once. */
+  @Column({ type: 'timestamptz', nullable: true })
+  claimedAt!: Date | null;
+
   /** Last G01 resend from the management page (one per GIFT_RESEND_WINDOW_SECONDS). */
   @Column({ type: 'timestamptz', nullable: true })
   lastResentAt!: Date | null;

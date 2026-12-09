@@ -11,6 +11,7 @@ import {
   CONSENT_VERSION,
   MaterialAccessState,
   type MaterialSlot,
+  MaterialsStatus,
   PARTICIPANT_DRAFT_TTL_SECONDS,
   PaymentStatus,
   ProjectStatus,
@@ -63,6 +64,8 @@ interface DraftContext {
   requirements: ConsentRequirements;
   /** The participant has a pending or paid order, so the draft can no longer change. */
   locked: boolean;
+  /** The recipient of a mystery gift (GR-30): no refund policy, and the draft rules above do not apply. */
+  giftRecipient: boolean;
 }
 
 export const hashIp = (ip: string | undefined) =>
@@ -168,34 +171,67 @@ export class ParticipantsService {
     return this.db.transaction(async (em) => {
       const ctx = await this.context(em, participantId, true);
       assertEditable(ctx);
-      const answers: ConsentAnswers = {
-        age18Plus: dto.age18Plus,
-        likeness: dto.likeness,
-        aiDisclosure: dto.aiDisclosure,
-        training: dto.training ?? false,
-        voice: dto.voice ?? false,
-        refundPolicy: dto.refundPolicy,
-      };
-      const missing = missingConsents(answers, ctx.requirements);
-      if (missing.length) {
-        throw new UnprocessableEntityException({ error: 'consent_incomplete', missing });
-      }
-      const consent = await em.save(Consent, {
-        participantId,
-        consentVersion: ctx.role.consentVersion ?? CONSENT_VERSION,
-        scopes: {
-          likeness: answers.likeness,
-          voice: answers.voice,
-          training: answers.training,
-          aiDisclosure: answers.aiDisclosure,
-        },
-        age18Plus: answers.age18Plus,
-        acceptedRefundPolicyVersion: REFUND_POLICY_VERSION,
-        ipHash: hashIp(ip),
-      });
-      await em.update(Participant, participantId, { consentId: consent.id });
-      return this.getDraft(participantId, em);
+      return this.saveConsent(em, ctx, dto, ip);
     });
+  }
+
+  /**
+   * A gift recipient's consent on F04 gift variant (GR-30), after they claimed the gift. The order is already
+   * paid, so the draft lock does not apply; consent can change only until they submit. No refund policy: the
+   * recipient did not pay.
+   */
+  async recordRecipientConsent(
+    participantId: string,
+    dto: ConsentDto,
+    ip?: string,
+  ): Promise<ParticipantDraft> {
+    return this.db.transaction(async (em) => {
+      const ctx = await this.context(em, participantId, true);
+      if (!ctx.giftRecipient) throw new NotFoundException('Participant not found');
+      if (ctx.participant.materialsStatus === MaterialsStatus.Submitted) {
+        throw new ConflictException({
+          error: 'already_submitted',
+          message: 'Your casting is already confirmed. Contact support to change your consent.',
+        });
+      }
+      return this.saveConsent(em, ctx, dto, ip);
+    });
+  }
+
+  private async saveConsent(
+    em: EntityManager,
+    ctx: DraftContext,
+    dto: ConsentDto,
+    ip?: string,
+  ): Promise<ParticipantDraft> {
+    const participantId = ctx.participant.id;
+    const answers: ConsentAnswers = {
+      age18Plus: dto.age18Plus,
+      likeness: dto.likeness,
+      aiDisclosure: dto.aiDisclosure,
+      training: dto.training ?? false,
+      voice: dto.voice ?? false,
+      refundPolicy: dto.refundPolicy ?? false,
+    };
+    const missing = missingConsents(answers, ctx.requirements);
+    if (missing.length) {
+      throw new UnprocessableEntityException({ error: 'consent_incomplete', missing });
+    }
+    const consent = await em.save(Consent, {
+      participantId,
+      consentVersion: ctx.role.consentVersion ?? CONSENT_VERSION,
+      scopes: {
+        likeness: answers.likeness,
+        voice: answers.voice,
+        training: answers.training,
+        aiDisclosure: answers.aiDisclosure,
+      },
+      age18Plus: answers.age18Plus,
+      acceptedRefundPolicyVersion: ctx.requirements.refundPolicy ? REFUND_POLICY_VERSION : null,
+      ipHash: hashIp(ip),
+    });
+    await em.update(Participant, participantId, { consentId: consent.id });
+    return this.getDraft(participantId, em);
   }
 
   /** Slot rules for an upload: the slot must exist on the role and the file must be its kind. */
@@ -237,16 +273,18 @@ export class ParticipantsService {
     const order = participant.orderId
       ? await em.findOne(Order, {
           where: { id: participant.orderId },
-          select: { id: true, paymentStatus: true },
+          select: { id: true, paymentStatus: true, isGift: true },
         })
       : null;
+    const giftRecipient = order?.isGift === true;
     return {
       participant,
       role,
       project,
       slots,
-      requirements: consentRequirements(slots, project.disclosures ?? {}),
+      requirements: consentRequirements(slots, project.disclosures ?? {}, { giftRecipient }),
       locked: order !== null && LIVE_PAYMENT_STATUSES.includes(order.paymentStatus),
+      giftRecipient,
     };
   }
 

@@ -40,6 +40,12 @@ import {
   GiftExpired,
   GiftReady,
   type GiftReadyData,
+  GiftClaimed,
+  type GiftClaimedData,
+  GiftVerifyEmail,
+  type GiftVerifyEmailData,
+  GiftReadyForCast,
+  type GiftReadyForCastData,
   GiftWaiting,
   IssueReceived,
   IssueResolved,
@@ -120,8 +126,11 @@ export interface EmailTemplateData {
   X03: PolicyNoticeData;
   X04: PolicyNoticeData;
   G01: GiftReadyData;
+  G02: GiftClaimedData;
   G03: PolicyNoticeData;
   G05: PolicyNoticeData;
+  G06: GiftVerifyEmailData;
+  G07: GiftReadyForCastData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
 
@@ -259,8 +268,11 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
   },
   X04: { version: 1, subject: () => 'Resolution of your casting issue', component: IssueResolved },
   G01: { version: 1, subject: () => 'Your mystery gift is ready', component: GiftReady },
+  G02: { version: 1, subject: () => 'Your gift has been claimed', component: GiftClaimed },
   G03: { version: 1, subject: () => 'Your mystery gift is waiting', component: GiftWaiting },
   G05: { version: 1, subject: () => 'Your gift link has expired', component: GiftExpired },
+  G06: { version: 1, subject: () => 'Verify your email', component: GiftVerifyEmail },
+  G07: { version: 1, subject: () => 'Your moment on screen awaits', component: GiftReadyForCast },
 };
 
 export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];

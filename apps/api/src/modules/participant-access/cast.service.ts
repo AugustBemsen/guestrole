@@ -8,11 +8,19 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { PaymentStatus, ProjectStatus, UpdateDeliveryStatus } from '@guestrole/shared';
+import {
+  MaterialsStatus,
+  PaymentStatus,
+  ProjectStatus,
+  UpdateDeliveryStatus,
+} from '@guestrole/shared';
 import { DataSource, type EntityManager, Not } from 'typeorm';
 import { Creator } from '../creators/creator.entity';
 import { EMAIL_CONFIG, type EmailConfig } from '../emails/email.config';
-import { ParticipantEvent, recordEvent } from '../events/domain-events';
+import { OrderEvent, ParticipantEvent, recordEvent } from '../events/domain-events';
+import { Gift } from '../gifts/entities/gift.entity';
+import { recipientSafeRole } from '../gifts/secrecy';
+import type { ConsentDto } from '../participants/participants.dto';
 import { Material } from '../materials/entities/material.entity';
 import { MediaService, mediaKindOf } from '../materials/media.service';
 import { Order } from '../orders/entities/order.entity';
@@ -57,13 +65,25 @@ export interface CastDetails {
     releaseMessage: string | null;
     creator: { displayName: string; slug: string | null };
   };
+  /**
+   * For a mystery gift recipient the role stays hidden until the project is released: ID, name and type are
+   * null (the ID would open the public role page), and the promised appearance is never shown (GR-30, GR-31).
+   */
   role: {
-    id: string;
-    name: string;
+    id: string | null;
+    name: string | null;
     typeLabel: string | null;
-    /** Personal orders only; a gift keeps the mystery (GR-31). */
     promisedAppearance: string | null;
   };
+  /** Gift recipients only (GR-30): F04 gift variant until `submitted`, then the normal page. */
+  gift: {
+    /** Consent and required photos are in. Until then: consent, upload, submit. */
+    submitted: boolean;
+    from: string | null;
+    message: string | null;
+    /** The creator's consent-safe summary of the role (secrecy.ts). */
+    disclosure: string | null;
+  } | null;
   spotNumber: number | null;
   /** Cast updates this fan received (GR-22); open media with `GET …/updates/:id/media`. */
   updates: { id: string; body: string; sentAt: Date; mediaKind: 'image' | 'clip' | null }[];
@@ -134,6 +154,7 @@ export class CastService {
       [participant.id],
     );
     const draft = await this.participants.getDraft(participant.id);
+    const hidden = order.isGift && project.status !== ProjectStatus.Released;
     return {
       participant: { id: participant.id, name: draft.name },
       order: { ref: orderRef(order.id), status: order.paymentStatus, isGift: order.isGift },
@@ -147,12 +168,15 @@ export class CastService {
         releaseMessage: project.status === ProjectStatus.Released ? project.releaseMessage : null,
         creator: { displayName: creator.displayName, slug: creator.slug },
       },
-      role: {
-        id: role.id,
-        name: role.name,
-        typeLabel: role.typeLabel,
-        promisedAppearance: order.isGift ? null : order.roleSnapshot.promisedAppearance,
-      },
+      role: hidden
+        ? { id: null, name: null, typeLabel: null, promisedAppearance: null }
+        : {
+            id: role.id,
+            name: role.name,
+            typeLabel: role.typeLabel,
+            promisedAppearance: order.isGift ? null : order.roleSnapshot.promisedAppearance,
+          },
+      gift: order.isGift ? await this.giftPart(participant, order, role) : null,
       spotNumber: spot?.spotNumber ?? null,
       updates: updates.map((u) => ({
         id: u.id,
@@ -220,7 +244,10 @@ export class CastService {
     const material = await this.media.confirmUpload(materialId, participantId);
     // A replacement upload is reported once, when the fan submits the request (GR-21).
     const replacing = (await this.replacements.open(participantId))?.slots.includes(material.slot);
-    if (before && !before.verifiedAt && !replacing) {
+    // A gift recipient still onboarding is reported once, on submit (GR-30).
+    const onboarding =
+      ctx.order.isGift && ctx.participant.materialsStatus !== MaterialsStatus.Submitted;
+    if (before && !before.verifiedAt && !replacing && !onboarding) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
           projectId: ctx.project.id,
@@ -231,6 +258,75 @@ export class CastService {
       );
     }
     return material;
+  }
+
+  /** F04 gift variant: the recipient's consent (no refund policy: they did not pay). */
+  async recipientConsent(participantId: string, dto: ConsentDto, ip?: string) {
+    const ctx = await this.context(participantId);
+    assertGiftRecipient(ctx);
+    assertCanChange(ctx);
+    return this.participants.recordRecipientConsent(participantId, dto, ip);
+  }
+
+  /**
+   * F04 gift variant "Submit": consent and every required photo are in. The order is already paid, so the
+   * creator sees the materials at once; G07 to the recipient and C-E07 to the creator. Submitting again is a
+   * no-op.
+   */
+  async submitGift(participantId: string): Promise<CastDetails> {
+    const ctx = await this.context(participantId);
+    assertGiftRecipient(ctx);
+    assertCanChange(ctx);
+    await this.db.transaction(async (em) => {
+      const locked = await em
+        .getRepository(Participant)
+        .createQueryBuilder('p')
+        .setLock('pessimistic_write')
+        .where('p.id = :participantId', { participantId })
+        .getOneOrFail();
+      if (locked.materialsStatus === MaterialsStatus.Submitted) return;
+      const draft = await this.participants.getDraft(participantId, em);
+      if (!draft.completeness.complete) {
+        throw new UnprocessableEntityException({
+          error: 'draft_incomplete',
+          message: 'Add the required photos and consent first.',
+          completeness: draft.completeness,
+        });
+      }
+      await em.update(Participant, participantId, { materialsStatus: MaterialsStatus.Submitted });
+      await recordEvent(em, OrderEvent.GiftMaterialsSubmitted, 'order', ctx.order.id, {
+        participantId,
+        projectId: ctx.project.id,
+        roleId: ctx.role.id,
+      });
+    });
+    return this.details(participantId);
+  }
+
+  private async giftPart(
+    participant: Participant,
+    order: Order,
+    role: Role,
+  ): Promise<NonNullable<CastDetails['gift']>> {
+    const gift = await this.db
+      .getRepository(Gift)
+      .createQueryBuilder('g')
+      .addSelect('g.message')
+      .where('g.orderId = :orderId', { orderId: order.id })
+      .getOne();
+    const buyer = await this.db
+      .getRepository(Order)
+      .createQueryBuilder('o')
+      .select('o.id')
+      .addSelect('o.buyerName')
+      .where('o.id = :id', { id: order.id })
+      .getOne();
+    return {
+      submitted: participant.materialsStatus === MaterialsStatus.Submitted,
+      from: buyer?.buyerName ?? null,
+      message: gift?.message ?? null,
+      disclosure: recipientSafeRole(role).disclosure,
+    };
   }
 
   /** Media of a cast update this fan received. Ends with a refund or a cancelled project. */
@@ -313,6 +409,15 @@ export class CastService {
       .findOneOrFail({ where: { id: participant.roleId }, withDeleted: true });
     const project = await this.db.getRepository(Project).findOneByOrFail({ id: role.projectId });
     return { participant, order, role, project };
+  }
+}
+
+function assertGiftRecipient(ctx: CastContext) {
+  if (!ctx.order.isGift) {
+    throw new ConflictException({
+      error: 'not_a_gift',
+      message: 'This step is only for gift recipients.',
+    });
   }
 }
 

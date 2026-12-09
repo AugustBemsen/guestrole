@@ -1,4 +1,4 @@
-# Mystery gifts: purchase (GR-29)
+# Mystery gifts: purchase (GR-29) and claim (GR-30)
 
 A buyer pays for a spot on behalf of someone else. The buyer never uploads materials. The recipient claims the
 gift through a private link, verifies their own email, consents and uploads their own photos (GR-30). Gifting is
@@ -56,6 +56,32 @@ an unclaimed gift is past `claim_expires_at`; the expiry job (GR-31) writes it.
 | `link_invalid`           | 404    | Unknown or not yet live management token                |
 | `gift_not_active`        | 409    | Resend on a refunded or disputed gift                   |
 
+## Claim (GR-30)
+
+1. F08 `GET /api/claim/:token` answers `state` and, while `valid`, the mystery card (`gifts/secrecy.ts`): project
+   title, artwork, release estimate, AI disclosures, creator, the role's `recipientDisclosure` and the slots to fill.
+   Never the role's name, type, artwork, description, promised appearance, price or ID.
+2. `POST …/start` with name and email sends G06: a 6-digit code and a button carrying a one-time link token, both
+   valid 15 minutes and stored as keyed hashes (`gift_claim_verifications`). A new code consumes the previous one.
+   At most 5 codes per gift per hour.
+3. `POST …/verify` with `code` or `linkToken` locks the gift row and claims it: `claim_status = claimed`,
+   `claimed_at`, the participant gets the verified name and email. Of two devices verifying at once, one wins and the
+   other gets 409 `already_claimed`. Five wrong codes lock that code (410 `code_locked`). G02 goes to the buyer.
+4. The answer is the recipient's private cast link token (GR-53). The claim link itself never opens their page,
+   because the buyer holds it too.
+5. On the cast link (F04 gift variant): `POST /api/cast/:token/consent` (no refund policy), photo uploads, then
+   `POST /api/cast/:token/submit`. Submit needs consent and every required slot, sets `materials_status = submitted`,
+   and sends G07 to the recipient and C-E07 to the creator. The creator's materials view lists a gift recipient only
+   after submit.
+
+States: `valid`, `claimed`, `expired` (past `claim_expires_at`, or the project was released first), `declined`,
+`revoked`, `cancelled` (project cancelled or the payment refunded). An unknown or reissued link is 404
+`link_invalid`.
+
+Slot labels are creator text and reach the recipient: Studio should ask creators to keep extra slot labels neutral on
+giftable roles.
+
 ## Rate limits
 
 Checkout and cancel: 20 per hour per IP. F07: 60 per minute. Resend: 5 per hour per IP, plus once an hour per gift.
+Claim page: 60 per minute. Send code: 10 per hour per IP. Verify: 20 per hour per IP.

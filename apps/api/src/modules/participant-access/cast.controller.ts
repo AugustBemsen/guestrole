@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Ip,
   Param,
   ParseUUIDPipe,
   Post,
@@ -10,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentParticipant } from '../participants/participant.guard';
+import { ConsentDto } from '../participants/participants.dto';
 import { CastLinkGuard } from './cast-link.guard';
 import { CastConfirmDto, CastUploadDto, ResendLinkDto } from './cast.dto';
 import { CastService } from './cast.service';
@@ -63,6 +65,24 @@ export class CastController {
   @Throttle({ default: { limit: 30, ttl: ONE_MINUTE } })
   confirm(@CurrentParticipant() participantId: string, @Body() dto: CastConfirmDto) {
     return this.cast.confirmUpload(participantId, dto.materialId);
+  }
+
+  /** F04 gift variant (GR-30): the recipient's consent, before they submit. */
+  @Post(':token/consent')
+  @HttpCode(200)
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 20, ttl: ONE_MINUTE } })
+  consent(@CurrentParticipant() participantId: string, @Body() dto: ConsentDto, @Ip() ip: string) {
+    return this.cast.recipientConsent(participantId, dto, ip);
+  }
+
+  /** F04 gift variant "Submit": consent and required photos are in; the creator gets them now. */
+  @Post(':token/submit')
+  @HttpCode(200)
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 10, ttl: ONE_MINUTE } })
+  submit(@CurrentParticipant() participantId: string) {
+    return this.cast.submitGift(participantId);
   }
 
   /** A cast update's private media (GR-22), only for an update this fan received: a 5-minute inline link. */
