@@ -4,3 +4,6 @@ export const HEALTH_QUERY_KEY = ['health'] as const;
 export const CREATORS_QUERY_KEY = ['creators'] as const;
 export const CREATORS_LIST_QUERY_KEY = ['creators', 'list'] as const;
 export const CREATOR_QUERY_KEY = ['creators', 'detail'] as const;
+
+export const AUTH_QUERY_KEY = ['auth'] as const;
+export const ME_QUERY_KEY = ['auth', 'me'] as const;
