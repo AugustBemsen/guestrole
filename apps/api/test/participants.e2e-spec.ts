@@ -113,7 +113,7 @@ describe('participant drafts (e2e)', () => {
     const bad = await request(server())
       .post('/api/materials/uploads')
       .set('X-Participant-Token', token)
-      .send({ slot: 'photo_selfie', mime: 'image/jpeg', sizeBytes: 100 })
+      .send({ slot: 'photo_backstage', mime: 'image/jpeg', sizeBytes: 100 })
       .expect(422);
     expect(bad.body.error).toBe('unknown_slot');
     const wrong = await request(server())
@@ -135,20 +135,19 @@ describe('participant drafts (e2e)', () => {
     expect(res.body.missing).toEqual(['age_18_plus', 'training']);
   });
 
-  it('is complete only with five verified photos and full consent', async () => {
+  it('is complete with the one required selfie and full consent', async () => {
     const { role } = await openRole();
     const { token, draft: created } = (await draft(role.id)).body;
 
-    for (const { slot } of STANDARD_PHOTO_SLOTS.slice(0, 4)) {
-      await uploadMaterial(app, token, slot, jpeg);
-    }
-    const four = await request(server())
+    // Optional angles alone are not enough.
+    await uploadMaterial(app, token, 'photo_left', jpeg);
+    const noSelfie = await request(server())
       .get('/api/participants/me')
       .set('X-Participant-Token', token)
       .expect(200);
-    expect(four.body.completeness.missingSlots).toEqual(['photo_full_body']);
+    expect(noSelfie.body.completeness.missingSlots).toEqual(['photo_selfie']);
 
-    await uploadMaterial(app, token, 'photo_full_body', jpeg);
+    await uploadMaterial(app, token, 'photo_selfie', jpeg);
     const consented = await request(server())
       .post('/api/participants/me/consent')
       .set('X-Participant-Token', token)

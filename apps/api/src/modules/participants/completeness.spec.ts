@@ -19,9 +19,10 @@ const allConsents: ConsentAnswers = {
 const standard = STANDARD_PHOTO_SLOTS.map((s) => s.slot);
 
 describe('slotsForRole (GR-13)', () => {
-  it('always has the five standard photos', () => {
-    expect(slotsForRole({ extras: [] }).map((s) => s.slot)).toEqual(standard);
-    expect(standard).toHaveLength(5);
+  it('always has the standard photos, with only the selfie required', () => {
+    const slots = slotsForRole({ extras: [] });
+    expect(slots.map((s) => s.slot)).toEqual(standard);
+    expect(slots.filter((s) => s.required).map((s) => s.slot)).toEqual(['photo_selfie']);
   });
 
   it('adds valid extras and skips malformed ones', () => {
@@ -31,7 +32,7 @@ describe('slotsForRole (GR-13)', () => {
         { slot: 'costume', label: 'Your costume', kind: 'photo', required: false },
         { slot: 'Bad Slot', kind: 'photo' },
         { slot: 'doc', kind: 'pdf' },
-        { slot: 'photo_front', kind: 'photo' },
+        { slot: 'photo_selfie', kind: 'photo' },
         null,
       ],
     });
@@ -69,18 +70,30 @@ describe('checkCompleteness', () => {
   const slots = slotsForRole({ extras: [{ slot: 'costume', kind: 'photo', required: false }] });
   const requirements = { training: false, voice: false };
 
-  it('is incomplete with four photos', () => {
+  it('is incomplete without the selfie, even with every optional angle', () => {
     const result = checkCompleteness({
       slots,
-      filledSlots: standard.slice(0, 4),
+      filledSlots: standard.filter((s) => s !== 'photo_selfie'),
       consent: allConsents,
       requirements,
     });
     expect(result).toEqual({
       complete: false,
-      missingSlots: ['photo_full_body'],
+      missingSlots: ['photo_selfie'],
       missingConsents: [],
     });
+  });
+
+  it('needs a required extra', () => {
+    const withExtra = slotsForRole({ extras: [{ slot: 'voice_line', kind: 'voice' }] });
+    expect(
+      checkCompleteness({
+        slots: withExtra,
+        filledSlots: ['photo_selfie'],
+        consent: allConsents,
+        requirements,
+      }).missingSlots,
+    ).toEqual(['voice_line']);
   });
 
   it('is incomplete without consent', () => {
@@ -90,9 +103,14 @@ describe('checkCompleteness', () => {
     ).toEqual(['consent']);
   });
 
-  it('is complete with five photos and consent; optional extras are not needed', () => {
+  it('is complete with just the selfie and consent; optional photos and extras are not needed', () => {
     expect(
-      checkCompleteness({ slots, filledSlots: standard, consent: allConsents, requirements }),
+      checkCompleteness({
+        slots,
+        filledSlots: ['photo_selfie'],
+        consent: allConsents,
+        requirements,
+      }),
     ).toEqual({ complete: true, missingSlots: [], missingConsents: [] });
   });
 });

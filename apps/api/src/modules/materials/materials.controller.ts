@@ -17,7 +17,7 @@ import { ParticipantsService } from '../participants/participants.service';
 import { MediaService, mediaKindOf } from './media.service';
 
 export class CreateUploadDto {
-  /** Material slot, for example `photo_front`, `photo_left`, `voice_line`. */
+  /** Material slot, for example `photo_selfie`, `photo_left`, `voice_line`. */
   @IsString()
   @Matches(/^[a-z0-9_]{1,40}$/)
   slot!: string;
