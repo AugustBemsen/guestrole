@@ -1,17 +1,37 @@
 import { randomBytes } from 'node:crypto';
 
 /**
- * Public creator slugs (`/{slug}/{projectId}/...`). Registration gives every
- * creator one, derived from the display name, so fan links never have an
- * empty segment; profile setup (C06) can change it later.
+ * Public creator slugs (`/{slug}`, `/{slug}/{projectId}/...`). Registration
+ * gives every creator one from the display name, so fan links never have an
+ * empty segment; profile setup (C06, GR-7) can change it.
+ *
+ * GR-7 rules: 3 to 30 characters, lowercase letters, digits and hyphens,
+ * starts with a letter, does not end with a hyphen, not reserved.
  */
-export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+export const SLUG_PATTERN = /^[a-z][a-z0-9-]{1,28}[a-z0-9]$/;
+export const SLUG_MAX_LENGTH = 30;
 
-/** First path segments the web app and API use for their own pages. */
+/** Reserved first path segments: the GR-7 list plus the web app's own routes. */
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
-  'about',
+  // GR-7 ticket
   'admin',
   'api',
+  'login',
+  'register',
+  'terms',
+  'privacy',
+  'refunds',
+  'guidelines',
+  'support',
+  'gift',
+  'claim',
+  'c',
+  'f',
+  'w',
+  'www',
+  'help',
+  // routes the web app and API use
+  'about',
   'app',
   'assets',
   'auth',
@@ -20,41 +40,45 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'creator',
   'creators',
   'dashboard',
-  'help',
-  'login',
   'logout',
   'order',
   'orders',
-  'privacy',
-  'register',
   'settings',
   'signup',
   'static',
   'studio',
-  'support',
-  'terms',
 ]);
 
+export type SlugProblem = 'invalid' | 'reserved';
+
+/** Why a slug can't be used, or null if its format is fine (availability is checked separately). */
+export function slugProblem(slug: string): SlugProblem | null {
+  if (!SLUG_PATTERN.test(slug)) return 'invalid';
+  if (RESERVED_SLUGS.has(slug)) return 'reserved';
+  return null;
+}
+
 /** A valid slug base from a display name: "Zoë O'Neil" -> "zoe-oneil". */
-export function slugBase(displayName: string): string {
+export function slugBase(displayName: string, maxLength = SLUG_MAX_LENGTH): string {
   let base = displayName
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 30)
-    .replace(/-+$/g, '');
-  if (base.length < 3) base = base ? `${base}-creator` : 'creator';
+    .replace(/^[-0-9]+/g, (m) => (/[0-9]/.test(m) ? `c${m.replace(/^-+/, '')}` : ''))
+    .replace(/^-+|-+$/g, '');
+  base = base.slice(0, maxLength).replace(/-+$/g, '');
+  if (base.length < 3) base = base ? `${base}-creator`.slice(0, maxLength) : 'creator';
   return base;
 }
 
-/** The base, or the base plus a short random suffix, as candidates in order. */
+/** The base, or the base plus a short random suffix, as candidates in order. Always valid. */
 export function slugCandidates(displayName: string, tries = 5): string[] {
   const base = slugBase(displayName);
-  const out = RESERVED_SLUGS.has(base) ? [] : [base];
-  while (out.length < tries) out.push(`${base}-${randomBytes(3).toString('hex')}`);
+  const out = slugProblem(base) ? [] : [base];
+  const short = slugBase(displayName, SLUG_MAX_LENGTH - 7);
+  while (out.length < tries) out.push(`${short}-${randomBytes(3).toString('hex')}`);
   return out;
 }
 

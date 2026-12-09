@@ -14,7 +14,7 @@ export interface CreatorLink {
  * select: false and excluded in every CRUD controller.
  */
 @Entity('creators')
-@Check('CHK_creators_slug_format', `"slug" ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`)
+@Check('CHK_creators_slug_format', `"slug" ~ '^[a-z][a-z0-9-]{1,28}[a-z0-9]$'`)
 export class Creator extends BaseEntity {
   @Column({ type: 'uuid', select: false })
   userId!: string;
@@ -38,6 +38,10 @@ export class Creator extends BaseEntity {
 
   @Column({ type: 'jsonb', default: () => "'[]'" })
   links!: CreatorLink[];
+
+  /** First profile save (C06): C-E04 welcome goes out once (GR-7). */
+  @Column({ type: 'timestamptz', nullable: true })
+  profileCompletedAt!: Date | null;
 
   /** One creator per Stripe account; account.updated looks creators up by it. */
   @Index('UQ_creators_stripe_account', { unique: true, where: '"stripe_account_id" IS NOT NULL' })

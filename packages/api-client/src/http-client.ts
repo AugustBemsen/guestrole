@@ -65,6 +65,10 @@ export class HttpClient {
     return this.request<T>(path, { ...init, method: 'POST', data: body });
   }
 
+  put<T>(path: string, body?: unknown, init?: AxiosRequestConfig) {
+    return this.request<T>(path, { ...init, method: 'PUT', data: body });
+  }
+
   patch<T>(path: string, body?: unknown, init?: AxiosRequestConfig) {
     return this.request<T>(path, { ...init, method: 'PATCH', data: body });
   }

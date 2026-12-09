@@ -9,3 +9,4 @@ export * from './checkout';
 export * from './orders';
 export * from './roles';
 export * from './cast';
+export * from './profile';

@@ -1,6 +1,7 @@
 import { AdminAuditLog } from '../modules/admin/entities/admin-audit-log.entity';
 import { ActionToken } from '../modules/auth/entities/action-token.entity';
 import { Creator } from '../modules/creators/creator.entity';
+import { CreatorSlugHistory } from '../modules/creators/creator-slug-history.entity';
 import { DomainEvent } from '../modules/events/entities/domain-event.entity';
 import { EmailEvent } from '../modules/emails/entities/email-event.entity';
 import { Gift } from '../modules/gifts/entities/gift.entity';
@@ -24,6 +25,7 @@ import { User } from '../modules/users/entities/user.entity';
 export const ENTITIES = [
   User,
   Creator,
+  CreatorSlugHistory,
   Project,
   Role,
   Spot,

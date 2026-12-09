@@ -21,6 +21,7 @@ import {
 } from '@guestrole/shared';
 import * as argon2 from 'argon2';
 import { DataSource, type EntityManager } from 'typeorm';
+import { CreatorSlugHistory } from '../creators/creator-slug-history.entity';
 import { Creator } from '../creators/creator.entity';
 import { slugCandidates } from '../creators/slug';
 import { EmailService } from '../emails/email.service';
@@ -283,10 +284,15 @@ export class AuthService {
 const DUMMY_HASH =
   '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$Vn1H2Wl2lE7p1M8+0pY2kq9Qh0h7c9U8m3jZ2c5H6dA';
 
-/** First free slug for a new creator (soft-deleted creators keep theirs reserved). */
+/**
+ * First free slug for a new creator. Soft-deleted creators keep theirs reserved, and old slugs keep redirecting to
+ * the creator who changed them (GR-7), so both count as taken.
+ */
 async function freeSlug(em: EntityManager, displayName: string): Promise<string> {
   for (const slug of slugCandidates(displayName)) {
-    const taken = await em.getRepository(Creator).exists({ where: { slug }, withDeleted: true });
+    const taken =
+      (await em.getRepository(Creator).exists({ where: { slug }, withDeleted: true })) ||
+      (await em.getRepository(CreatorSlugHistory).exists({ where: { oldSlug: slug } }));
     if (!taken) return slug;
   }
   throw new Error('Could not find a free creator slug');

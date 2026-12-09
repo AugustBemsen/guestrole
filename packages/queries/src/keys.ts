@@ -17,3 +17,6 @@ export const ORDER_STATUS_QUERY_KEY = ['orders', 'status'] as const;
 export const ROLES_QUERY_KEY = ['roles'] as const;
 
 export const CAST_QUERY_KEY = ['cast'] as const;
+
+export const PROFILE_QUERY_KEY = ['profile'] as const;
+export const SLUG_AVAILABILITY_QUERY_KEY = ['profile', 'slug-available'] as const;

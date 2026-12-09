@@ -1,0 +1,33 @@
+meta {
+  name: Avatar upload URL
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/creators/me/avatar/upload-url
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "mime": "image/gif",
+    "sizeBytes": 1000
+  }
+}
+
+tests {
+  test("only JPEG, PNG and WebP are accepted", function () {
+    expect([400, 401, 403]).to.include(res.status);
+  });
+}
+
+docs {
+  Answers `{ key, upload: { url, headers, expiresAt } }`. PUT the file to `upload.url` with `upload.headers`, then
+  call Confirm avatar with `key`. JPEG, PNG or WebP, 5 MB max.
+}
