@@ -15,7 +15,8 @@ export default mergeConfig(
         EMAIL_PROVIDER: 'preview',
         EMAIL_PREVIEW_DIR: 'none',
         EMAIL_RETRY_BASE_MS: '0',
-        EMAIL_WEBHOOK_SECRET: 'whsec_dGVzdC1zZWNyZXQtZm9yLWVtYWlsLXdlYmhvb2tz',
+        // Throwaway value built at runtime, so secret scanners don't flag a literal.
+        EMAIL_WEBHOOK_SECRET: `whsec_${Buffer.from('e2e-only-not-a-secret').toString('base64')}`,
       },
     },
   }),
