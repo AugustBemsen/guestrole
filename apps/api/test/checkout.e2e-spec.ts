@@ -158,14 +158,14 @@ describe('checkout (e2e)', () => {
     const { token } = await fan(role);
     const { participant: p2 } = await fan(role);
     await db.query(
-      `UPDATE "materials" SET "deleted_at" = now() WHERE "participant_id" = $1 AND "slot" = 'photo_front'`,
+      `UPDATE "materials" SET "deleted_at" = now() WHERE "participant_id" = $1 AND "slot" = 'photo_selfie'`,
       [p2.id],
     );
     const t2 = (
       await app.get(ActionTokensService).issue(ActionTokenPurpose.ParticipantDraft, p2.id, 3600)
     ).token;
     const incomplete = await pay(t2).expect(422);
-    expect(incomplete.body.completeness.missingSlots).toEqual(['photo_front']);
+    expect(incomplete.body.completeness.missingSlots).toEqual(['photo_selfie']);
 
     await db.query(
       `UPDATE "projects" SET "closes_at" = now() - interval '1 minute' WHERE "id" = $1`,
