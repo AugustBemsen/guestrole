@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+onlyBuiltDependencies:
+  - '@nestjs/core'
+  - esbuild
+  - '@swc/core'
+
+packageExtensions:
+  '@dataui/crud':
+    peerDependencies:
+      '@nestjs/swagger': '*'
+
+patchedDependencies:
+  '@nestjs/swagger@12.1.3': patches/@nestjs__swagger@12.1.3.patch

@@ -1,0 +1,36 @@
+import { join } from 'node:path';
+import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { QueryFailedFilter } from './common/query-failed.filter';
+import { buildDataSourceOptions } from './database/database.config';
+import { CreatorsModule } from './modules/creators/creators.module';
+import { HealthModule } from './modules/health/health.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      // Repo-root .env, shared by api and web.
+      envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '..', '..', '.env')],
+    }),
+    TypeOrmModule.forRootAsync({
+      // Entities come from TypeOrmModule.forFeature() in each module.
+      useFactory: () => {
+        const options = buildDataSourceOptions();
+        return {
+          ...options,
+          entities: [],
+          autoLoadEntities: true,
+          // Tests run from .ts sources and migrate up front with the CLI instead.
+          migrations: options.migrationsRun ? options.migrations : [],
+        };
+      },
+    }),
+    HealthModule,
+    CreatorsModule,
+  ],
+  providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
+})
+export class AppModule {}

@@ -1,0 +1,17 @@
+diff --git a/package.json b/package.json
+index c956be7a9e6aa0770795ad62b971f5a1a5b23b8b..463d4dd9f017c5393e33e7c1344974a45424bc38 100644
+--- a/package.json
++++ b/package.json
+@@ -33,7 +33,11 @@
+       "require": "./dist/plugin/index.js",
+       "default": "./dist/plugin/index.js"
+     },
+-    "./package.json": "./package.json"
++    "./package.json": "./package.json",
++    "./dist/constants": {
++      "types": "./dist/constants.d.ts",
++      "default": "./dist/constants.js"
++    }
+   },
+   "engines": {
+     "node": "^20.19.0 || >=22.12.0"
