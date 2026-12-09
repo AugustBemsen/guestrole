@@ -12,6 +12,8 @@ export default mergeConfig(
       env: {
         DATABASE_MIGRATIONS_RUN: 'false',
         JOBS_ENABLED: 'false',
+        // Race tests (GR-17) fire up to 50 requests at once on separate connections.
+        DATABASE_POOL_MAX: '25',
         RATE_LIMIT_ENABLED: 'false',
         EMAIL_PROVIDER: 'preview',
         EMAIL_PREVIEW_DIR: 'none',
