@@ -1,7 +1,7 @@
 # Media storage
 
 S3-compatible object storage (Cloudflare R2 in production, MinIO locally, `pnpm db:up` starts both
-Postgres and MinIO). Code: `apps/api/src/modules/storage` (S3 client) and
+Postgres and MinIO). CI uses moto's S3 server instead, because the MinIO image can no longer be pulled from Docker Hub. Code: `apps/api/src/modules/storage` (S3 client) and
 `apps/api/src/modules/materials` (personal media rules).
 
 ## Buckets
