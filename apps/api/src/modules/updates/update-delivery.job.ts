@@ -113,7 +113,7 @@ export class UpdateDeliveryJob {
       projectTitle: string | null;
       creatorName: string;
     }[] = await this.db.query(
-      `SELECT p."email", u."body", u."audience"->>'type' AS "audienceType", u."media_kind" AS "mediaKind",
+      `SELECT COALESCE(p."email", g."recipient_email") AS "email", u."body", u."audience"->>'type' AS "audienceType", u."media_kind" AS "mediaKind",
               pr."title" AS "projectTitle", c."display_name" AS "creatorName",
               (o."payment_status" = 'paid' AND o."needs_refund" = false AND pr."status" <> 'cancelled'
                  AND pr."deleted_at" IS NULL AND p."consent_id" IS NOT NULL

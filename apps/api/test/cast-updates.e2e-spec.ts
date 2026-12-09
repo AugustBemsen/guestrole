@@ -203,6 +203,17 @@ describe('cast updates (e2e)', () => {
     const mails = mailsFor(id);
     expect(mails.map((m) => m.to).sort()).toEqual([s.v1.email, s.v2.email, s.d1.email].sort());
     expect(mails.every((m) => m.template === 'P05')).toBe(true);
+    // A claimed gift whose participant row has no email yet is reached at the gift's recipient address.
+    const giftless = await send(s, {
+      audience: { type: 'selected', roles: [{ roleId: s.villain.id, spots: [2] }] },
+      mysteryConfirmed: true,
+    }).expect(201);
+    await db.getRepository(Participant).update(s.v2.participant.id, { email: null });
+    await db
+      .getRepository(Gift)
+      .update({ orderId: s.v2.order.id }, { recipientEmail: 'recipient@test.local' });
+    await job().runOnce({ updateIds: [giftless.body.update.id] });
+    expect(mailsFor(giftless.body.update.id).map((m) => m.to)).toEqual(['recipient@test.local']);
     for (const m of mails) {
       expect(m.text).not.toMatch(/Secret Villain|Getaway Driver/);
       expect(m.html).not.toMatch(/Secret Villain|Getaway Driver/);
