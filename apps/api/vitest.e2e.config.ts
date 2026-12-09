@@ -12,6 +12,7 @@ export default mergeConfig(
       env: {
         DATABASE_MIGRATIONS_RUN: 'false',
         JOBS_ENABLED: 'false',
+        RATE_LIMIT_ENABLED: 'false',
         EMAIL_PROVIDER: 'preview',
         EMAIL_PREVIEW_DIR: 'none',
         EMAIL_RETRY_BASE_MS: '0',

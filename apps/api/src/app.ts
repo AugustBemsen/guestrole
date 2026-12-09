@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -17,6 +18,9 @@ export async function createApp(): Promise<NestExpressApplication> {
   });
   app.enableShutdownHooks();
   app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(cookieParser());
+  // Real client IPs behind the load balancer, for rate limits.
+  app.set('trust proxy', 1);
   app.enableCors({
     origin: (process.env.WEB_ORIGINS ?? 'http://localhost:5173').split(','),
     credentials: true,

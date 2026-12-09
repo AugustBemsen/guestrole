@@ -1,0 +1,22 @@
+meta {
+  name: Resend verification
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/auth/verify/resend
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("sends a new link (max 3 per hour)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.sent).to.equal(true);
+  });
+}
