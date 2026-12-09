@@ -13,6 +13,14 @@ export interface CheckoutResult {
  * `draft_incomplete` (422, with `completeness`), `checkout_in_progress`, `payment_processing`,
  * `already_paid` (409, with `orderId`), `payment_provider_error` (502, retry).
  */
+/** `POST /api/checkout/cancel`. */
+export interface CancelCheckoutResult {
+  released: boolean;
+  /** Stripe already took the payment (another tab): show "payment processing", not Pay. */
+  paymentProcessing?: boolean;
+  orderId?: string;
+}
+
 export type CheckoutErrorCode =
   | 'sold_out'
   | 'project_closed'

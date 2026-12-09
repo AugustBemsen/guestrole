@@ -42,6 +42,10 @@ export class FakeStripe {
     });
     vi.spyOn(gateway, 'expireCheckoutSession').mockImplementation(async (id) => {
       const session = this.sessions.get(id);
+      // Like Stripe: a paid (complete) session can't be expired.
+      if (session?.status === 'complete') {
+        throw new Error('Only Checkout Sessions with a status in [open] can be expired.');
+      }
       if (session && session.status === 'open') session.status = 'expired';
       this.expired.push(id);
     });

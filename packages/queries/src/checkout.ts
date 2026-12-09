@@ -1,5 +1,5 @@
 import { apiClient } from '@guestrole/api-client';
-import type { CheckoutResult } from '@guestrole/types';
+import type { CancelCheckoutResult, CheckoutResult } from '@guestrole/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PARTICIPANT_DRAFT_QUERY_KEY } from './keys';
 
@@ -12,11 +12,14 @@ export function useCheckout() {
   });
 }
 
-/** F05 with `?cancelled=1`: releases the reservation so the fan can pay again. */
+/**
+ * F05 with `?cancelled=1`: releases the reservation so the fan can pay again.
+ * `paymentProcessing: true` means the fan already paid (another tab): poll the order status instead.
+ */
 export function useCancelCheckout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => apiClient.post<{ released: boolean }>('/checkout/cancel'),
+    mutationFn: () => apiClient.post<CancelCheckoutResult>('/checkout/cancel'),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: PARTICIPANT_DRAFT_QUERY_KEY }),
   });
 }

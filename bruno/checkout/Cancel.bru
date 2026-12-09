@@ -17,6 +17,10 @@ headers {
 tests {
   test("releases the pending reservation", function () {
     expect(res.status).to.be.oneOf([200, 401]);
-    if (res.status === 200) expect(res.body).to.have.keys("released");
+    if (res.status === 200) {
+      expect(res.body.released).to.be.a("boolean");
+      // Already paid in another tab: nothing released, the webhook completes the order.
+      if (res.body.paymentProcessing) expect(res.body.orderId).to.be.a("string");
+    }
   });
 }

@@ -19,6 +19,7 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Creator } from '../creators/creator.entity';
+import { rolePagePath } from '../creators/slug';
 import { EmailService } from '../emails/email.service';
 import { Order, type RoleSnapshot } from '../orders/entities/order.entity';
 import { Participant } from '../orders/entities/participant.entity';
@@ -36,6 +37,13 @@ export interface CheckoutResult {
   /** When the fan's hold on the spot ends on Stripe's side. */
   expiresAt: Date;
   reused: boolean;
+}
+
+export interface CancelResult {
+  released: boolean;
+  /** Stripe already took the payment; the fan should wait for the confirmation. */
+  paymentProcessing?: boolean;
+  orderId?: string;
 }
 
 interface Reservation {
@@ -83,7 +91,7 @@ export class CheckoutService {
           `/order/${order.id}/status?t=${encodeURIComponent(reservation.orderViewToken)}`,
         ),
         cancelUrl: this.emails.webUrl(
-          `/${reservation.creator.slug}/${reservation.project.id}/roles/${reservation.role.id}/checkout?cancelled=1`,
+          `${rolePagePath(reservation.creator.slug, reservation.project.id, reservation.role.id)}/checkout?cancelled=1`,
         ),
       });
       await this.db.getRepository(Order).update(order.id, { stripeCheckoutSessionId: session.id });
@@ -105,20 +113,52 @@ export class CheckoutService {
 
   /**
    * Cancel URL (F05 `?cancelled=1`): releases the participant's pending
-   * reservation so they can retry, and expires the Stripe session.
+   * reservation so they can retry. The Stripe session is expired first: if
+   * Stripe says it was already paid (the fan paid in another tab), the
+   * reservation stays and the paid webhook completes it.
    */
-  async cancel(participantId: string): Promise<{ released: boolean }> {
+  async cancel(participantId: string): Promise<CancelResult> {
     const participant = await this.db.getRepository(Participant).findOneBy({ id: participantId });
     if (!participant?.orderId) return { released: false };
-    const released = await this.release(participant.orderId, PaymentStatus.Expired);
+    const order = await this.db
+      .getRepository(Order)
+      .createQueryBuilder('o')
+      .addSelect('o.stripeCheckoutSessionId')
+      .where('o.id = :id', { id: participant.orderId })
+      .getOne();
+    if (!order || order.paymentStatus !== PaymentStatus.Pending) return { released: false };
+
+    const sessionId = order.stripeCheckoutSessionId;
+    if (sessionId) {
+      try {
+        await this.stripe.expireCheckoutSession(sessionId);
+      } catch (err) {
+        const session = await this.stripe.retrieveCheckoutSession(sessionId).catch(() => null);
+        if (session?.status === 'complete') {
+          return { released: false, paymentProcessing: true, orderId: order.id };
+        }
+        // Unknown state: release anyway. If a payment still lands, the webhook
+        // gives it a free spot or refunds it (GR-15).
+        this.logger.warn(
+          `Could not expire Stripe session of order ${order.id}: ${(err as Error).message}`,
+        );
+      }
+    }
+    // The fan chose to leave Stripe, so no "payment not completed" email.
+    const released = await this.release(order.id, PaymentStatus.Expired, { expireSession: false });
     return { released };
   }
 
   /**
    * Frees a pending order's spot. Only a pending order is touched, so a paid
    * order is never released. Returns true if this call released it.
+   * `expireSession: false` when the caller already expired the Stripe session.
    */
-  async release(orderId: string, status: PaymentStatus = PaymentStatus.Expired): Promise<boolean> {
+  async release(
+    orderId: string,
+    status: PaymentStatus = PaymentStatus.Expired,
+    options: { expireSession?: boolean } = {},
+  ): Promise<boolean> {
     const sessionId = await this.db.transaction(async (em) => {
       const order = await em
         .getRepository(Order)
@@ -142,7 +182,7 @@ export class CheckoutService {
       return order.stripeCheckoutSessionId ?? null;
     });
     if (sessionId === undefined) return false;
-    if (sessionId) {
+    if (sessionId && options.expireSession !== false) {
       // Best effort: an open session must not take a payment for a released spot.
       await this.stripe.expireCheckoutSession(sessionId).catch((err: Error) => {
         this.logger.warn(`Could not expire Stripe session of order ${orderId}: ${err.message}`);
@@ -242,6 +282,7 @@ export class CheckoutService {
     const order = await em.save(Order, {
       roleId: role.id,
       spotId: spots[0].id,
+      participantId: participant.id,
       isGift: false,
       buyerName: participant.name ?? '',
       buyerEmail: participant.email ?? '',

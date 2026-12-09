@@ -195,6 +195,33 @@ describe('checkout (e2e)', () => {
     expect(retry.body.orderId).not.toBe(first.body.orderId);
   });
 
+  it('keeps the reservation when the fan cancels in one tab after paying in another', async () => {
+    const { role } = await openRole();
+    const { participant, token } = await fan(role);
+    const first = await pay(token).expect(200);
+    const order = await orderOf(first.body.orderId);
+    expect(order.participantId).toBe(participant.id);
+    // Tab A finished paying on Stripe; the webhook has not landed yet.
+    stripe.sessions.get(order.stripeCheckoutSessionId!)!.status = 'complete';
+
+    const cancelled = await request(server())
+      .post('/api/checkout/cancel')
+      .set('X-Participant-Token', token)
+      .expect(200);
+    expect(cancelled.body).toEqual({
+      released: false,
+      paymentProcessing: true,
+      orderId: order.id,
+    });
+    expect((await orderOf(order.id)).paymentStatus).toBe(PaymentStatus.Pending);
+    expect(await db.getRepository(Spot).findOneByOrFail({ id: order.spotId })).toMatchObject({
+      state: SpotState.Reserved,
+      orderId: order.id,
+    });
+    // Pressing Pay again says the payment is processing instead of charging twice.
+    expect((await pay(token).expect(409)).body.error).toBe('payment_processing');
+  });
+
   it('frees the spot if Stripe fails to open a session', async () => {
     const { role } = await openRole();
     const { token } = await fan(role);

@@ -24,8 +24,12 @@ Then it creates the Stripe Checkout Session (mode payment, server price, `client
 
 - Pay again with an open, unexpired session: the same session URL comes back (`reused: true`).
 - Session already complete but no webhook yet: 409 `payment_processing`.
-- Stripe cancel URL: `/{slug}/{projectId}/roles/{roleId}/checkout?cancelled=1`. F05 calls `POST /api/checkout/cancel`,
-  which expires the order, frees the spot and expires the Stripe session.
+- Stripe cancel URL (never built without a creator slug; publishing requires one): `/{slug}/{projectId}/roles/{roleId}/checkout?cancelled=1`. F05 calls `POST /api/checkout/cancel`,
+  which expires the Stripe session first, then expires the order and frees the spot. If Stripe says the session was
+  already paid (the fan paid in another tab), nothing is released and the answer is
+  `{ released: false, paymentProcessing: true, orderId }`; the paid webhook completes the order.
+- Each order stores the `participant_id` it was started from, so the webhook links a payment to the right fan even
+  after they moved on to a newer order (GR-15).
 - Releasing only ever touches `pending` orders, so a paid order is never released.
 
 Locking the role happens on payment (GR-15), not here.
