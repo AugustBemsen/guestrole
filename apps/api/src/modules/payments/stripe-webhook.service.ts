@@ -40,16 +40,27 @@ export class StripeWebhookService {
   ) {}
 
   verify(rawBody: Buffer | undefined, signature: string | undefined): Stripe.Event {
-    if (!this.config.webhookSecret) throw new WebhookNotConfiguredError();
+    if (this.config.webhookSecrets.length === 0) throw new WebhookNotConfiguredError();
     if (!rawBody || !signature) throw new WebhookSignatureError('missing signature or body');
-    try {
-      return Stripe.webhooks.constructEvent(rawBody, signature, this.config.webhookSecret);
-    } catch {
-      throw new WebhookSignatureError('invalid signature');
+    // Platform endpoint first, then the Connect endpoint (both may point at this URL).
+    for (const secret of this.config.webhookSecrets) {
+      try {
+        return Stripe.webhooks.constructEvent(rawBody, signature, secret);
+      } catch {
+        // try the next endpoint's secret
+      }
     }
+    throw new WebhookSignatureError('invalid signature');
   }
 
-  async process(event: Stripe.Event): Promise<{ duplicate: boolean }> {
+  async process(event: Stripe.Event): Promise<{ duplicate: boolean; ignored?: 'other_mode' }> {
+    // A live Connect endpoint also receives test-mode events (docs.stripe.com/connect/webhooks). Only events of
+    // the key's own mode may change anything; the rest are acknowledged so Stripe stops sending them (GR-35).
+    const liveKey = this.config.secretKey?.includes('_live_') ?? false;
+    if (event.livemode !== liveKey) {
+      this.logger.log(`Stripe event ${event.id} from the other mode ignored`);
+      return { duplicate: false, ignored: 'other_mode' };
+    }
     try {
       return await this.processOnce(event);
     } catch (err) {

@@ -46,7 +46,8 @@
         "JWT_SECRET",
         "COOKIE_SECURE",
         "RATE_LIMIT_ENABLED",
-        "RATE_LIMIT_STORE"
+        "RATE_LIMIT_STORE",
+        "RELEASE_COMMIT"
       ]
     }
   }

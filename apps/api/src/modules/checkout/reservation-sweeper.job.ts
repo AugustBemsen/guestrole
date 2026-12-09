@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { PaymentStatus } from '@guestrole/shared';
 import { DataSource } from 'typeorm';
+import { HeartbeatService } from '../ops/heartbeat.service';
 import { CheckoutService } from './checkout.service';
 
 /**
@@ -18,12 +19,13 @@ export class ReservationSweeperJob {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly checkout: CheckoutService,
+    private readonly heartbeats: HeartbeatService,
   ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES, { name: 'reservation-sweeper' })
   async tick(): Promise<void> {
     if (process.env.JOBS_ENABLED === 'false') return;
-    await this.run();
+    await this.heartbeats.track('reservation-sweeper', () => this.run());
   }
 
   async run(now = new Date()): Promise<number> {

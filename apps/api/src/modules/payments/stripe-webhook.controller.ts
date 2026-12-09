@@ -45,7 +45,7 @@ export class StripeWebhookController {
       }
       throw err;
     }
-    const { duplicate } = await this.webhooks.process(event);
-    return { received: true, duplicate };
+    const { duplicate, ignored } = await this.webhooks.process(event);
+    return { received: true, duplicate, ...(ignored ? { ignored } : {}) };
   }
 }

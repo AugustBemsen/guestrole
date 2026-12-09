@@ -1,5 +1,9 @@
 /** Jobs with a heartbeat and how long each may go without a successful run before it is stale. */
 export const MONITORED_JOBS = {
+  /** Every 5 minutes: frees spots whose 30-minute reservation ran out (GR-14). */
+  'reservation-sweeper': 20 * 60_000,
+  /** Every 10 seconds: sends every transactional email from the outbox (GR-5, GR-27). */
+  'email-outbox': 20 * 60_000,
   /** Runs every minute; the ticket's bar is an alert after 20 minutes without a run. */
   'project-deadlines': 20 * 60_000,
   /** Runs every minute; a stuck refund queue means fans wait for money they are owed (GR-24). */

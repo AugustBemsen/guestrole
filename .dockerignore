@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.turbo
+**/.emails
+**/.env
+**/.env.*
+!.env.example
+.git
+.github
+bruno
+docs
+**/*.log

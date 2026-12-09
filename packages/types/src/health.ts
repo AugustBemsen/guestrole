@@ -17,3 +17,11 @@ export interface JobsHealth {
     stale: boolean;
   }[];
 }
+
+/** `GET /api/health/version` (GR-35). */
+export interface ApiVersion {
+  /** Git commit of the running build; null when unknown (local runs). */
+  commit: string | null;
+  /** `test` until go-live switches Stripe to live keys. */
+  stripeMode: 'test' | 'live';
+}
