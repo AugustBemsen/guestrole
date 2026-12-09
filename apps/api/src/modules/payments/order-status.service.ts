@@ -77,11 +77,11 @@ export class OrderStatusService {
   }
 }
 
-/** Public role page (F01) of an order's role: `/{slug}/{projectId}/roles/{roleId}`. */
+/** Public role page (F03) of an order's role: `/{slug}/{projectShortId}/roles/{roleId}`. */
 export async function castingPath(em: EntityManager, projectId: string, roleId: string) {
   const project = await em.findOne(Project, {
     where: { id: projectId },
-    select: { id: true, creatorId: true },
+    select: { id: true, creatorId: true, shortId: true },
   });
   const creator =
     project &&
@@ -91,5 +91,5 @@ export async function castingPath(em: EntityManager, projectId: string, roleId: 
     }));
   // Never `//{projectId}/...`: browsers read that as a link to another host.
   if (!creator?.slug) return '/';
-  return rolePagePath(creator.slug, projectId, roleId);
+  return rolePagePath(creator.slug, project!.shortId, roleId);
 }

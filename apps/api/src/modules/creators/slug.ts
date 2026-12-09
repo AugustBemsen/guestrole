@@ -83,11 +83,17 @@ export function slugCandidates(displayName: string, tries = 5): string[] {
 }
 
 /**
- * Public role page `/{slug}/{projectId}/roles/{roleId}`. Throws without a
+ * Public role page `/{slug}/{projectShortId}/roles/{roleId}` (F03, GR-11). Throws without a
  * slug rather than emit `//{projectId}/...`, which browsers read as a link to
  * another host. Publishing requires a slug, so this only fires on bad data.
  */
-export function rolePagePath(slug: string | null, projectId: string, roleId: string): string {
+export function rolePagePath(slug: string | null, projectShortId: string, roleId: string): string {
   if (!slug || !SLUG_PATTERN.test(slug)) throw new Error('Creator has no valid public slug');
-  return `/${slug}/${projectId}/roles/${roleId}`;
+  return `/${slug}/${projectShortId}/roles/${roleId}`;
+}
+
+/** Public casting page (F01, GR-11): `/{slug}/{projectShortId}`. */
+export function castingPagePath(slug: string | null, projectShortId: string): string {
+  if (!slug || !SLUG_PATTERN.test(slug)) throw new Error('Creator has no valid public slug');
+  return `/${slug}/${projectShortId}`;
 }

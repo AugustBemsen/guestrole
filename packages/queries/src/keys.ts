@@ -22,3 +22,6 @@ export const PROFILE_QUERY_KEY = ['profile'] as const;
 export const SLUG_AVAILABILITY_QUERY_KEY = ['profile', 'slug-available'] as const;
 
 export const PROJECTS_QUERY_KEY = ['projects'] as const;
+
+/** Public casting pages (GR-11); availability changes, so keep staleTime short. */
+export const PUBLIC_CASTING_QUERY_KEY = ['public-casting'] as const;

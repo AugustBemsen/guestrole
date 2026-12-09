@@ -117,7 +117,11 @@ describe('checkout (e2e)', () => {
     expect(stripeWindow).toBeLessThan(32 * MINUTE);
     expect(spot.reservedUntil!.getTime()).toBeGreaterThan(session.input.expiresAt.getTime());
     expect(session.input.successUrl).toContain(`/order/${order.id}/status?t=`);
-    expect(session.input.cancelUrl).toContain(`/roles/${role.id}/checkout?cancelled=1`);
+    // Back to the public role page: /{slug}/{projectShortId}/roles/{roleId} (GR-11).
+    expect(project.shortId).toMatch(/^[0-9A-Za-z]{8}$/);
+    expect(session.input.cancelUrl).toMatch(
+      new RegExp(`/[a-z][a-z0-9-]+/${project.shortId}/roles/${role.id}/checkout\\?cancelled=1$`),
+    );
 
     const draft = await db.getRepository(Participant).findOneByOrFail({ id: participant.id });
     expect(draft.orderId).toBe(order.id);

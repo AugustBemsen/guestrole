@@ -1,0 +1,13 @@
+meta {
+  name: Public casting
+  seq: 14
+}
+
+docs {
+  Public casting pages for fans (GR-11): F02 creator, F01 casting page, F03 role. No login, read only, cached for
+  10 seconds, 300 requests a minute per IP. Drafts, deleted rows and unknown slugs answer 404 `not_found`.
+
+  An old slug (the creator changed theirs, GR-7) still answers; `creator.slug` in the response is the current one,
+  so the web app replaces the URL when they differ. `creatorSlug` is set by Register; set `projectShortId` to a
+  published project's `shortId`.
+}

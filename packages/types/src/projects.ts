@@ -20,6 +20,8 @@ export type ProjectField =
 /** The creator's own project, `GET /projects/:id` (GR-9, C08 and C15). */
 export interface ProjectDetail {
   id: string;
+  /** Public id in fan links, `/{slug}/{shortId}` (GR-11). */
+  shortId: string;
   status: ProjectStatus;
   type: ProjectType | null;
   title: string | null;

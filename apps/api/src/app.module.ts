@@ -16,6 +16,7 @@ import { MaterialsModule } from './modules/materials/materials.module';
 import { ParticipantAccessModule } from './modules/participant-access/participant-access.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { CastingModule } from './modules/casting/casting.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { StripeModule } from './modules/stripe/stripe.module';
@@ -41,6 +42,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
     HealthModule,
     CreatorsModule,
     ProjectsModule,
+    CastingModule,
     RolesModule,
     EmailsModule,
     ActionTokensModule,

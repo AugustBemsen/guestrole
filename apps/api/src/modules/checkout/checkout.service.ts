@@ -92,7 +92,7 @@ export class CheckoutService {
           `/order/${order.id}/status?t=${encodeURIComponent(reservation.orderViewToken)}`,
         ),
         cancelUrl: this.emails.webUrl(
-          `${rolePagePath(reservation.creator.slug, reservation.project.id, reservation.role.id)}/checkout?cancelled=1`,
+          `${rolePagePath(reservation.creator.slug, reservation.project.shortId, reservation.role.id)}/checkout?cancelled=1`,
         ),
       });
       await this.db.getRepository(Order).update(order.id, { stripeCheckoutSessionId: session.id });

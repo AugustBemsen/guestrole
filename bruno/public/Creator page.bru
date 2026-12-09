@@ -1,0 +1,23 @@
+meta {
+  name: Creator page
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/public/creators/{{creatorSlug}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns the public profile, current project and released list", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.creator.slug).to.be.a("string");
+      expect(res.body.released).to.be.an("array");
+      expect(res.body.creator).to.not.have.property("avatarKey");
+      expect(res.headers["cache-control"]).to.equal("public, max-age=10");
+    }
+  });
+}

@@ -13,6 +13,6 @@ export interface OrderStatusView {
   releaseEstimate: string | null;
   amountCents: number;
   currency: string;
-  /** Role page to link back to on failure: `/{slug}/{projectId}/roles/{roleId}`. */
+  /** Role page to link back to on failure: `/{slug}/{projectShortId}/roles/{roleId}`. */
   castingPath: string;
 }
