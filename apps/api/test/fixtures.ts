@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { ProjectStatus, SpotState } from '@guestrole/shared';
+import { PaymentStatus, ProjectStatus, SpotState } from '@guestrole/shared';
 import type { DataSource, EntityManager } from 'typeorm';
 import { Creator } from '../src/modules/creators/creator.entity';
+import { Order } from '../src/modules/orders/entities/order.entity';
 import { Project } from '../src/modules/projects/entities/project.entity';
 import { Role } from '../src/modules/roles/entities/role.entity';
 import { Spot } from '../src/modules/roles/entities/spot.entity';
@@ -58,4 +59,29 @@ export async function makeRole(db: Db, projectId: string, overrides: Partial<Rol
     })),
   );
   return role;
+}
+
+/** Puts an order on a spot and marks it reserved (30 min) or sold. */
+export async function occupySpot(
+  db: Db,
+  role: Role,
+  spot: Spot,
+  state: typeof SpotState.Reserved | typeof SpotState.Sold,
+) {
+  const order = await db.getRepository(Order).save({
+    roleId: role.id,
+    spotId: spot.id,
+    buyerName: 'Fan',
+    buyerEmail: 'fan@test.local',
+    roleSnapshot: {} as Order['roleSnapshot'],
+    grossCents: role.priceCents,
+    commissionCents: Math.round(role.priceCents / 10),
+    paymentStatus: state === SpotState.Sold ? PaymentStatus.Paid : PaymentStatus.Pending,
+  });
+  await db.getRepository(Spot).update(spot.id, {
+    state,
+    orderId: order.id,
+    reservedUntil: state === SpotState.Reserved ? new Date(Date.now() + 30 * 60_000) : null,
+  });
+  return order;
 }

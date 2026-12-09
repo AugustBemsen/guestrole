@@ -2,11 +2,13 @@ import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { QueryFailedFilter } from './common/query-failed.filter';
 import { buildDataSourceOptions } from './database/database.config';
 import { CreatorsModule } from './modules/creators/creators.module';
 import { HealthModule } from './modules/health/health.module';
+import { ProjectsModule } from './modules/projects/projects.module';
 
 @Module({
   imports: [
@@ -25,8 +27,10 @@ import { HealthModule } from './modules/health/health.module';
         };
       },
     }),
+    ScheduleModule.forRoot(),
     HealthModule,
     CreatorsModule,
+    ProjectsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
 })

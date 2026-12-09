@@ -6,13 +6,19 @@
       "outputs": ["dist/**"],
       "env": ["VITE_API_URL"]
     },
-    "typecheck": { "dependsOn": ["^build"] },
-    "lint": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["^build"] },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
     "test:e2e": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL"]
+      "passThroughEnv": ["DATABASE_URL", "JOBS_ENABLED"]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -25,7 +31,8 @@
         "DATABASE_*",
         "WEB_ORIGINS",
         "API_PROXY_TARGET",
-        "STRIPE_*"
+        "STRIPE_*",
+        "JOBS_ENABLED"
       ]
     }
   }

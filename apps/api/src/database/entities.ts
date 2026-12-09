@@ -1,6 +1,7 @@
 import { AdminAuditLog } from '../modules/admin/entities/admin-audit-log.entity';
 import { ActionToken } from '../modules/auth/entities/action-token.entity';
 import { Creator } from '../modules/creators/creator.entity';
+import { DomainEvent } from '../modules/events/entities/domain-event.entity';
 import { EmailEvent } from '../modules/emails/entities/email-event.entity';
 import { Gift } from '../modules/gifts/entities/gift.entity';
 import { Material } from '../modules/materials/entities/material.entity';
@@ -35,6 +36,7 @@ export const ENTITIES = [
   ProjectUpdate,
   UpdateDelivery,
   EmailEvent,
+  DomainEvent,
   StripeEvent,
   ActionToken,
   AdminAuditLog,

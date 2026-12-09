@@ -1,0 +1,218 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import {
+  ACTIVE_PROJECT_STATUSES,
+  MIN_ROLE_PRICE_CENTS,
+  ProjectStatus,
+  PUBLISH_REQUIRED_PROJECT_FIELDS,
+  SpotState,
+} from '@guestrole/shared';
+import { DataSource, type EntityManager, In, Not } from 'typeorm';
+import { Creator } from '../creators/creator.entity';
+import { ProjectEvent, recordEvent } from '../events/domain-events';
+import { Role } from '../roles/entities/role.entity';
+import { Spot } from '../roles/entities/spot.entity';
+import { Project } from './entities/project.entity';
+import {
+  InvalidTransitionError,
+  type LifecycleAction,
+  type PublishBlocker,
+  PublishBlockedError,
+} from './lifecycle.errors';
+
+/** Who caused a transition; stored on the domain event. */
+export type TransitionTrigger = 'creator' | 'deadline' | 'admin';
+
+export interface TransitionResult {
+  project: Project;
+  /** False when the project was already in the target state (idempotent no-op). */
+  changed: boolean;
+}
+
+/**
+ * The only code that changes `projects.status` (GR-5).
+ *
+ *   draft ──publish──▶ casting_open ──finishCasting──▶ in_production ──release──▶ released
+ *     │                     │                               │
+ *  deleteDraft              └────────── cancel ─────────────┴──▶ cancelled
+ *
+ * Each transition runs in one transaction with the project row locked
+ * (SELECT … FOR UPDATE) and records a domain event in the same transaction.
+ * Calling a transition on a project already in its target state succeeds with
+ * `changed: false` and no event, so the deadline job and a manual Finish
+ * Casting can race safely. Side effects (emails, refunds) are driven by the
+ * events after commit, never inside the transaction.
+ */
+@Injectable()
+export class ProjectLifecycleService {
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+
+  publish(projectId: string, trigger: TransitionTrigger = 'creator') {
+    return this.transition(projectId, 'publish', async (em, project) => {
+      if (project.status === ProjectStatus.CastingOpen) return false;
+      this.assertFrom('publish', project, [ProjectStatus.Draft]);
+      const blockers = await this.publishBlockers(em, project);
+      if (blockers.length) throw new PublishBlockedError(blockers);
+
+      project.status = ProjectStatus.CastingOpen;
+      project.publishedAt = new Date();
+      project.releaseEstimateOriginal ??= project.releaseEstimateCurrent;
+      await em.save(project);
+      await this.event(em, ProjectEvent.Published, project, trigger);
+      return true;
+    });
+  }
+
+  /** Manual Finish Casting and the closes_at deadline job both call this. */
+  finishCasting(projectId: string, trigger: TransitionTrigger = 'creator') {
+    return this.transition(projectId, 'finishCasting', async (em, project) => {
+      if (project.status === ProjectStatus.InProduction) return false;
+      this.assertFrom('finishCasting', project, [ProjectStatus.CastingOpen]);
+      project.status = ProjectStatus.InProduction;
+      project.closedAt = new Date();
+      await em.save(project);
+      await this.event(em, ProjectEvent.CastingFinished, project, trigger);
+      return true;
+    });
+  }
+
+  release(projectId: string, releaseUrl: string, trigger: TransitionTrigger = 'creator') {
+    return this.transition(projectId, 'release', async (em, project) => {
+      if (project.status === ProjectStatus.Released) return false;
+      this.assertFrom('release', project, [ProjectStatus.InProduction]);
+      project.status = ProjectStatus.Released;
+      project.releaseUrl = releaseUrl;
+      project.releasedAt = new Date();
+      await em.save(project);
+      await this.event(em, ProjectEvent.Released, project, trigger);
+      return true;
+    });
+  }
+
+  cancel(projectId: string, trigger: TransitionTrigger = 'creator') {
+    return this.transition(projectId, 'cancel', async (em, project) => {
+      if (project.status === ProjectStatus.Cancelled) return false;
+      this.assertFrom('cancel', project, [ProjectStatus.CastingOpen, ProjectStatus.InProduction]);
+      const from = project.status;
+      project.status = ProjectStatus.Cancelled;
+      project.cancelledAt = new Date();
+      await em.save(project);
+      await this.event(em, ProjectEvent.Cancelled, project, trigger, { from });
+      return true;
+    });
+  }
+
+  /** Soft deletes a draft and its roles. A draft never has orders (publish comes first). */
+  deleteDraft(projectId: string, trigger: TransitionTrigger = 'creator') {
+    return this.transition(projectId, 'deleteDraft', async (em, project) => {
+      this.assertFrom('deleteDraft', project, [ProjectStatus.Draft]);
+      await em.getRepository(Role).softDelete({ projectId: project.id });
+      await em.getRepository(Project).softDelete(project.id);
+      await this.event(em, ProjectEvent.DraftDeleted, project, trigger);
+      return true;
+    });
+  }
+
+  /**
+   * Sold Out is not a status. A casting_open project is sold out when none of
+   * its live roles has a spot that is available or reserved (a reserved spot
+   * may still come back when its checkout expires).
+   */
+  async isSoldOut(projectId: string, em: EntityManager = this.dataSource.manager) {
+    const project = await em.getRepository(Project).findOneBy({ id: projectId });
+    if (!project) throw new NotFoundException('Project not found');
+    if (project.status !== ProjectStatus.CastingOpen) return false;
+    const open = await em
+      .getRepository(Spot)
+      .createQueryBuilder('spot')
+      .innerJoin('spot.role', 'role') // soft-deleted roles are excluded by TypeORM
+      .where('role.projectId = :projectId', { projectId })
+      .andWhere('spot.state IN (:...states)', { states: [SpotState.Available, SpotState.Reserved] })
+      .getExists();
+    return !open;
+  }
+
+  /** Every reason the draft cannot be published, empty when it can. */
+  async publishBlockers(em: EntityManager, project: Project): Promise<PublishBlocker[]> {
+    const reasons: PublishBlocker[] = [];
+    for (const field of PUBLISH_REQUIRED_PROJECT_FIELDS) {
+      const value = project[field];
+      if (value === null || value === undefined || value === '') {
+        reasons.push({ code: 'missing_field', field });
+      }
+    }
+    if (project.closesAt && project.closesAt.getTime() <= Date.now()) {
+      reasons.push({ code: 'closes_at_in_past' });
+    }
+
+    const sellableRoles = await em
+      .getRepository(Role)
+      .createQueryBuilder('role')
+      .where('role.projectId = :id', { id: project.id })
+      .andWhere('role.priceCents >= :min', { min: MIN_ROLE_PRICE_CENTS })
+      .andWhere('role.totalSpots >= 1')
+      .getCount();
+    if (sellableRoles === 0) reasons.push({ code: 'no_roles' });
+
+    const creator = await em.getRepository(Creator).findOneBy({ id: project.creatorId });
+    if (!creator?.stripeReady) reasons.push({ code: 'stripe_not_ready' });
+
+    // The partial unique index is the final guard; this gives a friendly reason.
+    const other = await em.getRepository(Project).findOne({
+      select: { id: true },
+      where: {
+        creatorId: project.creatorId,
+        id: Not(project.id),
+        status: In([...ACTIVE_PROJECT_STATUSES]),
+      },
+    });
+    if (other) reasons.push({ code: 'other_active_project', projectId: other.id });
+    return reasons;
+  }
+
+  private async transition(
+    projectId: string,
+    action: LifecycleAction,
+    apply: (em: EntityManager, project: Project) => Promise<boolean>,
+  ): Promise<TransitionResult> {
+    return this.dataSource.transaction(async (em) => {
+      const project = await em
+        .getRepository(Project)
+        .createQueryBuilder('project')
+        .setLock('pessimistic_write')
+        .where('project.id = :projectId', { projectId })
+        .getOne();
+      if (!project) {
+        // Deleting an already deleted draft is a no-op, like every other transition.
+        if (action === 'deleteDraft') {
+          const deleted = await em
+            .getRepository(Project)
+            .findOne({ where: { id: projectId }, withDeleted: true });
+          if (deleted?.deletedAt) return { project: deleted, changed: false };
+        }
+        throw new NotFoundException('Project not found');
+      }
+      const changed = await apply(em, project);
+      return { project, changed };
+    });
+  }
+
+  private assertFrom(action: LifecycleAction, project: Project, allowed: ProjectStatus[]) {
+    if (!allowed.includes(project.status)) throw new InvalidTransitionError(action, project.status);
+  }
+
+  private event(
+    em: EntityManager,
+    type: ProjectEvent,
+    project: Project,
+    trigger: TransitionTrigger,
+    extra: Record<string, unknown> = {},
+  ) {
+    return recordEvent(em, type, 'project', project.id, {
+      projectId: project.id,
+      creatorId: project.creatorId,
+      trigger,
+      ...extra,
+    });
+  }
+}

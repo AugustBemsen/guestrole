@@ -1,0 +1,33 @@
+import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import type { ProjectStatus } from '@guestrole/shared';
+
+export type LifecycleAction = 'publish' | 'finishCasting' | 'release' | 'cancel' | 'deleteDraft';
+
+/** A transition that the lifecycle does not allow from the current status (409). */
+export class InvalidTransitionError extends ConflictException {
+  constructor(
+    readonly action: LifecycleAction,
+    readonly from: ProjectStatus,
+  ) {
+    super({
+      error: 'InvalidTransition',
+      message: `Cannot ${action} a project that is ${from}`,
+      action,
+      from,
+    });
+  }
+}
+
+export type PublishBlocker =
+  | { code: 'missing_field'; field: string }
+  | { code: 'closes_at_in_past' }
+  | { code: 'no_roles' }
+  | { code: 'stripe_not_ready' }
+  | { code: 'other_active_project'; projectId: string };
+
+/** Publish requirements not met; `reasons` lets the UI show each one (422). */
+export class PublishBlockedError extends UnprocessableEntityException {
+  constructor(readonly reasons: PublishBlocker[]) {
+    super({ error: 'PublishBlocked', message: 'This project cannot be published yet', reasons });
+  }
+}
