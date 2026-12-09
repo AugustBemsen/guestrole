@@ -1,0 +1,98 @@
+import { STANDARD_PHOTO_SLOTS } from '@guestrole/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  checkCompleteness,
+  type ConsentAnswers,
+  consentRequirements,
+  missingConsents,
+  slotsForRole,
+} from './completeness';
+
+const allConsents: ConsentAnswers = {
+  age18Plus: true,
+  likeness: true,
+  aiDisclosure: true,
+  training: false,
+  voice: false,
+  refundPolicy: true,
+};
+const standard = STANDARD_PHOTO_SLOTS.map((s) => s.slot);
+
+describe('slotsForRole (GR-13)', () => {
+  it('always has the five standard photos', () => {
+    expect(slotsForRole({ extras: [] }).map((s) => s.slot)).toEqual(standard);
+    expect(standard).toHaveLength(5);
+  });
+
+  it('adds valid extras and skips malformed ones', () => {
+    const slots = slotsForRole({
+      extras: [
+        { slot: 'voice_line', label: 'Say your line', kind: 'voice' },
+        { slot: 'costume', label: 'Your costume', kind: 'photo', required: false },
+        { slot: 'Bad Slot', kind: 'photo' },
+        { slot: 'doc', kind: 'pdf' },
+        { slot: 'photo_front', kind: 'photo' },
+        null,
+      ],
+    });
+    expect(slots.slice(5)).toEqual([
+      { slot: 'voice_line', label: 'Say your line', kind: 'voice', required: true },
+      { slot: 'costume', label: 'Your costume', kind: 'photo', required: false },
+    ]);
+  });
+});
+
+describe('consent requirements', () => {
+  it('asks for training only when the project discloses it, and voice only for voice roles', () => {
+    expect(consentRequirements(slotsForRole({ extras: [] }), {})).toEqual({
+      training: false,
+      voice: false,
+    });
+    const voiceRole = slotsForRole({ extras: [{ slot: 'voice_line', kind: 'voice' }] });
+    expect(consentRequirements(voiceRole, { modelTraining: true })).toEqual({
+      training: true,
+      voice: true,
+    });
+  });
+
+  it('lists every unticked required box', () => {
+    expect(
+      missingConsents(
+        { ...allConsents, age18Plus: false, refundPolicy: false },
+        { training: true, voice: false },
+      ),
+    ).toEqual(['age_18_plus', 'training', 'refund_policy']);
+  });
+});
+
+describe('checkCompleteness', () => {
+  const slots = slotsForRole({ extras: [{ slot: 'costume', kind: 'photo', required: false }] });
+  const requirements = { training: false, voice: false };
+
+  it('is incomplete with four photos', () => {
+    const result = checkCompleteness({
+      slots,
+      filledSlots: standard.slice(0, 4),
+      consent: allConsents,
+      requirements,
+    });
+    expect(result).toEqual({
+      complete: false,
+      missingSlots: ['photo_full_body'],
+      missingConsents: [],
+    });
+  });
+
+  it('is incomplete without consent', () => {
+    expect(
+      checkCompleteness({ slots, filledSlots: standard, consent: null, requirements })
+        .missingConsents,
+    ).toEqual(['consent']);
+  });
+
+  it('is complete with five photos and consent; optional extras are not needed', () => {
+    expect(
+      checkCompleteness({ slots, filledSlots: standard, consent: allConsents, requirements }),
+    ).toEqual({ complete: true, missingSlots: [], missingConsents: [] });
+  });
+});

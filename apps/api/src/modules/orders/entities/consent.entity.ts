@@ -6,6 +6,8 @@ export interface ConsentScopes {
   likeness: boolean;
   voice: boolean;
   training: boolean;
+  /** Understands the video is made with AI tools (GR-13). */
+  aiDisclosure?: boolean;
 }
 
 /** Append-only consent record. A new consent supersedes, never edits, the old one. */
