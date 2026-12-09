@@ -39,11 +39,21 @@ export class Creator extends BaseEntity {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   links!: CreatorLink[];
 
+  /** One creator per Stripe account; account.updated looks creators up by it. */
+  @Index('UQ_creators_stripe_account', { unique: true, where: '"stripe_account_id" IS NOT NULL' })
   @Column({ type: 'varchar', length: 64, nullable: true, select: false })
   stripeAccountId!: string | null;
 
   @Column({ default: false })
   stripeReady!: boolean;
+
+  /** Stripe requirements the creator must act on (currently or past due), for Studio (GR-8). */
+  @Column({ type: 'jsonb', default: () => "'[]'", select: false })
+  stripeRequirementsDue!: string[];
+
+  /** Last C-E05 (Stripe action required) email, to send it at most once per 24 h. */
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  stripeRequirementsEmailedAt!: Date | null;
 
   @OneToMany('Project', 'creator')
   projects?: Project[];

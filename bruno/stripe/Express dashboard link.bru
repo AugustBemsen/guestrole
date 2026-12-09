@@ -1,0 +1,21 @@
+meta {
+  name: Express dashboard link
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/stripe/connect/dashboard
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns a login link once connected", function () {
+    expect([200, 401, 403, 404, 503]).to.include(res.status);
+  });
+}

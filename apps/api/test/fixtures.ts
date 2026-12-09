@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { PaymentStatus, ProjectStatus, SpotState } from '@guestrole/shared';
-import type { DataSource, EntityManager } from 'typeorm';
+import type { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { DataSource, type EntityManager } from 'typeorm';
 import { Creator } from '../src/modules/creators/creator.entity';
 import { Order } from '../src/modules/orders/entities/order.entity';
 import { Project } from '../src/modules/projects/entities/project.entity';
@@ -84,4 +86,15 @@ export async function occupySpot(
     reservedUntil: state === SpotState.Reserved ? new Date(Date.now() + 30 * 60_000) : null,
   });
   return order;
+}
+
+/** A Bearer access token for a fixture creator, without going through login. */
+export async function accessTokenFor(app: INestApplication, creator: Creator): Promise<string> {
+  const user = await app
+    .get(DataSource)
+    .getRepository(User)
+    .findOneByOrFail({ id: creator.userId });
+  return app
+    .get(JwtService)
+    .signAsync({ sub: user.id, cid: creator.id, sv: user.sessionVersion }, { expiresIn: 900 });
 }
