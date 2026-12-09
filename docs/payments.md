@@ -22,6 +22,11 @@ full on Stripe (idempotency key `order:{id}:refund`), and the fan gets X07. Such
 one-live-order-per-spot index excludes `needs_refund`), so a role is never oversold. If the refund call fails, the
 order keeps `needs_refund` for an admin.
 
+## Refunds
+
+`charge.refunded` records `refunded_cents`. A full refund sets the order to `refunded` and puts the spot it bought
+back on sale (`available`); a partial refund keeps the spot sold. Late or duplicate payments never held a spot.
+
 ## One fan, two checkouts
 
 A fan can pay in one tab and start a new checkout in another before the webhook lands. Each order stores the

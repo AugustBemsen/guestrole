@@ -1,11 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { PaymentStatus } from '@guestrole/shared';
+import { PaymentStatus, SpotState } from '@guestrole/shared';
 import Stripe from 'stripe';
 import { DataSource, type EntityManager } from 'typeorm';
 import { releaseOrder } from '../checkout/checkout.service';
 import { OrderEvent, recordEvent } from '../events/domain-events';
 import { Order } from '../orders/entities/order.entity';
+import { Spot } from '../roles/entities/spot.entity';
 import { ConnectService } from '../stripe/connect.service';
 import { STRIPE_CONFIG, type StripeConfig } from '../stripe/stripe.config';
 import { StripeGateway, toConnectAccount } from '../stripe/stripe.gateway';
@@ -113,6 +114,9 @@ export class StripeWebhookService {
           refundedCents: Math.min(charge.amount_refunded, order.grossCents),
           ...(fullyRefunded ? { paymentStatus: PaymentStatus.Refunded } : {}),
         });
+        // A fully refunded seat goes back on sale (Daniel, 9 Dec). Only the spot
+        // this order sold is touched; a late or duplicate payment never held one.
+        if (fullyRefunded) await releaseSoldSpot(em, order);
         return;
       }
       case 'charge.dispute.created': {
@@ -210,4 +214,18 @@ function orderIdOf(session: Stripe.Checkout.Session): string | null {
 function idOf(ref: string | { id: string } | null | undefined): string | null {
   if (!ref) return null;
   return typeof ref === 'string' ? ref : ref.id;
+}
+
+/** Puts the spot a refunded order bought back on sale; casting still decides if anyone can buy it. */
+async function releaseSoldSpot(em: EntityManager, order: Order): Promise<void> {
+  await em
+    .createQueryBuilder()
+    .update(Spot)
+    .set({ state: SpotState.Available, orderId: null, reservedUntil: null })
+    .where('id = :spotId AND order_id = :orderId AND state = :sold', {
+      spotId: order.spotId,
+      orderId: order.id,
+      sold: SpotState.Sold,
+    })
+    .execute();
 }

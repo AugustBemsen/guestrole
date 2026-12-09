@@ -368,6 +368,37 @@ describe('Stripe webhook (e2e)', () => {
     expect(stripe.refunds).toHaveLength(1);
   });
 
+  it('puts a fully refunded spot back on sale, but not after a partial refund', async () => {
+    const { order, role } = await pendingOrder();
+    const pi = uniq('pi_');
+    await deliver(
+      stripeEvent('checkout.session.completed', sessionObject(order.id, { payment_intent: pi })),
+    ).expect(200);
+    const refund = (amount: number) =>
+      deliver(
+        stripeEvent('charge.refunded', {
+          id: uniq('ch_'),
+          object: 'charge',
+          payment_intent: pi,
+          amount_refunded: amount,
+        }),
+      ).expect(200);
+    const spot = () => db.getRepository(Spot).findOneByOrFail({ id: order.spotId });
+
+    await refund(1000);
+    expect((await spot()).state).toBe(SpotState.Sold);
+    await refund(2500);
+    expect(await spot()).toMatchObject({ state: SpotState.Available, orderId: null });
+    expect((await reload(order.id)).paymentStatus).toBe(PaymentStatus.Refunded);
+
+    // Another fan can buy it.
+    const next = await makeCompleteParticipant(db, role);
+    const { token } = await app
+      .get(ActionTokensService)
+      .issue(ActionTokenPurpose.ParticipantDraft, next.id, 3600);
+    await request(server()).post('/api/checkout').set('X-Participant-Token', token).expect(200);
+  });
+
   it('records partial refunds and disputes', async () => {
     const { order } = await pendingOrder();
     const pi = uniq('pi_');
