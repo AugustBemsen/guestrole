@@ -1,0 +1,10 @@
+meta {
+  name: Stripe
+  seq: 6
+}
+
+docs {
+  Stripe Connect Express onboarding for the signed-in creator (GR-8). Needs `accessToken` from auth/Login and a
+  verified email. Without STRIPE_SECRET_KEY the start, refresh, sync and dashboard routes answer 503
+  `stripe_not_configured`; status works either way.
+}

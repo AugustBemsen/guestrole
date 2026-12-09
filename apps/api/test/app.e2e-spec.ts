@@ -30,7 +30,7 @@ describe('API (e2e)', () => {
   it('lists public creators with field selection and hides private columns', async () => {
     const server = app.getHttpServer();
     const slug = uniq('c');
-    const creator = await makeCreator(db, { slug, stripeAccountId: 'acct_test' });
+    const creator = await makeCreator(db, { slug, stripeAccountId: uniq('acct') });
 
     const res = await request(server)
       .get('/api/creators')
@@ -52,7 +52,7 @@ describe('API (e2e)', () => {
     expect(fields.body).not.toHaveProperty('stripeAccountId');
     await request(server)
       .get('/api/creators')
-      .query({ filter: 'stripeAccountId||$eq||acct_test' })
+      .query({ filter: `stripeAccountId||$eq||${creator.stripeAccountId}` })
       .expect(400);
 
     // Read-only resource: no write routes.

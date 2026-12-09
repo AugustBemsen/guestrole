@@ -1,0 +1,22 @@
+meta {
+  name: Sync after return
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/stripe/connect/sync
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("re-reads the account and returns readiness", function () {
+    expect([200, 401, 403, 503]).to.include(res.status);
+    if (res.status === 200) expect(res.body).to.have.property("stripeReady");
+  });
+}

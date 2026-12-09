@@ -13,6 +13,7 @@ import { EmailsModule } from './modules/emails/emails.module';
 import { HealthModule } from './modules/health/health.module';
 import { MaterialsModule } from './modules/materials/materials.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { StripeModule } from './modules/stripe/stripe.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
     ActionTokensModule,
     AuthModule,
     MaterialsModule,
+    StripeModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
 })

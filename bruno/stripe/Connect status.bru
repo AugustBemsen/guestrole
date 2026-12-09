@@ -1,0 +1,24 @@
+meta {
+  name: Connect status
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/stripe/connect/status
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns connection and readiness", function () {
+    expect([200, 401, 403]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body).to.have.keys("connected", "stripeReady", "requirementsDue");
+    }
+  });
+}

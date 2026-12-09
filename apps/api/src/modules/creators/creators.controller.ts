@@ -16,7 +16,13 @@ import { CreatorsService } from './creators.service';
   routes: { only: ['getManyBase', 'getOneBase'] },
   query: {
     allow: ['id', 'slug', 'displayName', 'bio', 'links', 'stripeReady', 'createdAt', 'updatedAt'],
-    exclude: ['userId', 'avatarKey', 'stripeAccountId'],
+    exclude: [
+      'userId',
+      'avatarKey',
+      'stripeAccountId',
+      'stripeRequirementsDue',
+      'stripeRequirementsEmailedAt',
+    ],
     join: {},
     sort: [{ field: 'createdAt', order: 'DESC' }],
   },
