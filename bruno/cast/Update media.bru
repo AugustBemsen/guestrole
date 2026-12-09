@@ -1,0 +1,23 @@
+meta {
+  name: Update media
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/cast/{{castToken}}/updates/{{updateId}}/media
+  body: none
+  auth: none
+}
+
+tests {
+  test("opens media of an update this fan received", function () {
+    expect([200, 400, 401, 403, 404, 410]).to.include(res.status);
+    if (res.status === 200) expect(["image", "clip"]).to.include(res.body.kind);
+  });
+}
+
+docs {
+  The casting page lists received updates (`updates[]` in Casting details, with `mediaKind`). This gives a 5-minute
+  inline link to an update's media; 404 for an update this fan didn't receive.
+}

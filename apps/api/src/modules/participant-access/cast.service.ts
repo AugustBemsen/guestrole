@@ -1,14 +1,15 @@
 import {
   ConflictException,
   ForbiddenException,
+  NotFoundException,
   Inject,
   Injectable,
   Logger,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { PaymentStatus, ProjectStatus } from '@guestrole/shared';
-import { DataSource, type EntityManager } from 'typeorm';
+import { PaymentStatus, ProjectStatus, UpdateDeliveryStatus } from '@guestrole/shared';
+import { DataSource, type EntityManager, Not } from 'typeorm';
 import { Creator } from '../creators/creator.entity';
 import { EMAIL_CONFIG, type EmailConfig } from '../emails/email.config';
 import { ParticipantEvent, recordEvent } from '../events/domain-events';
@@ -24,6 +25,8 @@ import { Spot } from '../roles/entities/spot.entity';
 import { StorageService } from '../storage/storage.service';
 import type { CastUploadDto } from './cast.dto';
 import { ReplacementsService, type ReplacementView } from '../materials/replacements.service';
+import { UpdateDelivery } from '../updates/entities/update-delivery.entity';
+import { UpdatesService } from '../updates/updates.service';
 
 /** Materials can change while the project is live and not yet released (GR-53). */
 const MATERIALS_OPEN: readonly ProjectStatus[] = [
@@ -60,7 +63,8 @@ export interface CastDetails {
     promisedAppearance: string | null;
   };
   spotNumber: number | null;
-  updates: { id: string; body: string; sentAt: Date }[];
+  /** Cast updates this fan received (GR-22); open media with `GET …/updates/:id/media`. */
+  updates: { id: string; body: string; sentAt: Date; mediaKind: 'image' | 'clip' | null }[];
   consent: { version: string; recordedAt: Date } | null;
   supportEmail: string;
 }
@@ -106,6 +110,7 @@ export class CastService {
     private readonly media: MediaService,
     private readonly storage: StorageService,
     private readonly replacements: ReplacementsService,
+    private readonly updates: UpdatesService,
   ) {}
 
   async details(participantId: string): Promise<CastDetails> {
@@ -114,10 +119,15 @@ export class CastService {
     const spot = order.spotId
       ? await this.db.getRepository(Spot).findOneBy({ id: order.spotId, orderId: order.id })
       : null;
-    const updates: { id: string; body: string; sent_at: Date }[] = await this.db.query(
-      `SELECT u."id", u."body", d."created_at" AS sent_at
+    const updates: {
+      id: string;
+      body: string;
+      sent_at: Date;
+      media_kind: 'image' | 'clip' | null;
+    }[] = await this.db.query(
+      `SELECT u."id", u."body", d."created_at" AS sent_at, u."media_kind"
          FROM "update_deliveries" d JOIN "updates" u ON u."id" = d."update_id"
-        WHERE d."participant_id" = $1
+        WHERE d."participant_id" = $1 AND d."status" <> 'skipped'
         ORDER BY d."created_at" ASC`,
       [participant.id],
     );
@@ -141,7 +151,12 @@ export class CastService {
         promisedAppearance: order.isGift ? null : order.roleSnapshot.promisedAppearance,
       },
       spotNumber: spot?.spotNumber ?? null,
-      updates: updates.map((u) => ({ id: u.id, body: u.body, sentAt: u.sent_at })),
+      updates: updates.map((u) => ({
+        id: u.id,
+        body: u.body,
+        sentAt: u.sent_at,
+        mediaKind: u.media_kind,
+      })),
       consent: draft.consent
         ? { version: draft.consent.version, recordedAt: draft.consent.recordedAt }
         : null,
@@ -213,6 +228,27 @@ export class CastService {
       );
     }
     return material;
+  }
+
+  /** Media of a cast update this fan received. Ends with a refund or a cancelled project. */
+  async updateMedia(participantId: string, updateId: string) {
+    const ctx = await this.context(participantId);
+    if (
+      ctx.order.paymentStatus !== PaymentStatus.Paid ||
+      ctx.project.status === ProjectStatus.Cancelled
+    ) {
+      throw new ForbiddenException({
+        error: 'not_cast',
+        message: 'There is no casting on this link.',
+      });
+    }
+    const received = await this.db.getRepository(UpdateDelivery).existsBy({
+      updateId,
+      participantId,
+      status: Not(UpdateDeliveryStatus.Skipped),
+    });
+    if (!received) throw new NotFoundException('Update not found');
+    return this.updates.signedMedia(updateId);
   }
 
   /** F04 replacement variant: the request's reason and slots, whatever its status. */

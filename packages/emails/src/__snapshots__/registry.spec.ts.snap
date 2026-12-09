@@ -347,6 +347,60 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > P05 renders 1`] = `
+{
+  "subject": "A private Cast Update from Demo Creator",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+A PRIVATE CAST UPDATE FROM DEMO CREATOR
+
+We wrapped the warehouse scene today!
+
+Your faces are already in the first cut.
+
+There is a private image with this update: view it here https://guestrole.test/u/sample. The link is just for you and works for 30 days.
+
+This update is exclusively for the cast.
+
+Your casting page: https://guestrole.test/cast/sample
+
+View private media https://guestrole.test/u/sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > P06 renders 1`] = `
+{
+  "subject": "A personal update from Demo Creator",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+A PERSONAL UPDATE FROM DEMO CREATOR
+
+Villains, your scene is next week. Here is a sneak peek.
+
+This update was sent specifically to you.
+
+Your casting page: https://guestrole.test/cast/sample
+
+Open your casting page https://guestrole.test/cast/sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > X05 renders 1`] = `
 {
   "subject": "The Midnight Heist has been cancelled",

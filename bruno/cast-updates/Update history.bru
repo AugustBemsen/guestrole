@@ -1,0 +1,33 @@
+meta {
+  name: Update history
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/updates
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("lists sent updates with a delivery summary", function () {
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body).to.be.an("array");
+      for (const u of res.body) {
+        expect(["sending", "sent"]).to.include(u.status);
+        expect(u.deliveries).to.have.keys(["pending", "sent", "failed", "skipped"]);
+      }
+    }
+  });
+}
+
+docs {
+  Newest first. `audienceLabel` reads `All cast` or `Secret Villain #1, #3 · Getaway Driver`. `deliveries.failed`:
+  emails that failed 5 times (an admin alert was logged); `skipped`: the fan left the cast (refund) before sending.
+}

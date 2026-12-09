@@ -1,0 +1,29 @@
+meta {
+  name: Media viewer
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/u/{{updateMediaToken}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("opens the update's media for its recipient", function () {
+    expect([200, 401, 403, 410]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.media.url).to.be.a("string");
+      expect(res.body.supportEmail).to.be.a("string");
+    }
+    if (res.status === 401) expect(res.body.error).to.equal("link_invalid");
+    if (res.status === 410) expect(res.body.error).to.equal("link_expired");
+  });
+}
+
+docs {
+  `/u/{token}` from a P05 or P06 email: one recipient, one update, 30 days. No account. The media link inside lasts
+  5 minutes; reload for a new one. 410 `link_expired` (show the support email), 403 `not_cast` after a refund or a
+  cancelled project. No role name or artwork: the recipient may be a mystery gift.
+}

@@ -1,0 +1,35 @@
+meta {
+  name: Confirm media
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/updates/{{updateId}}/media/confirm
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("checks the file and starts sending", function () {
+    expect([200, 400, 401, 403, 404, 409, 422]).to.include(res.status);
+    if (res.status === 200) expect(["sending", "sent"]).to.include(res.body.status);
+    if (res.status === 422) {
+      expect(["not_uploaded", "file_type_mismatch", "mystery_confirmation_required"]).to.include(res.body.error);
+    }
+  });
+}
+
+docs {
+  Sniffs the uploaded file: a type or size other than declared deletes it and the update (422
+  `file_type_mismatch`); start again with a new idempotency key. Recipients are fixed now, so a gift claimed since
+  creating may ask for `{ "mysteryConfirmed": true }`. Calling it again after sending just returns the update.
+}

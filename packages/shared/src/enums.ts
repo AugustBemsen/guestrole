@@ -101,6 +101,8 @@ export const ActionTokenPurpose = {
   Replacement: 'replacement',
   /** The fan's secure casting page link (/cast/{token}, GR-53). */
   ParticipantAccess: 'participant_access',
+  /** A cast update's private media, one per recipient (`/u/{token}`, GR-22). */
+  UpdateMedia: 'update_media',
 } as const;
 export type ActionTokenPurpose = (typeof ActionTokenPurpose)[keyof typeof ActionTokenPurpose];
 
@@ -134,3 +136,24 @@ export const ExportStatus = {
   Expired: 'expired',
 } as const;
 export type ExportStatus = (typeof ExportStatus)[keyof typeof ExportStatus];
+
+/** A cast update (GR-22). Text-only updates go straight to `sending`. */
+export const UpdateStatus = {
+  /** Created with media; waiting for the upload to be confirmed. */
+  AwaitingMedia: 'awaiting_media',
+  /** Recipients fixed; the delivery job is emailing them. */
+  Sending: 'sending',
+  /** Every delivery ended (sent or failed for good). */
+  Sent: 'sent',
+} as const;
+export type UpdateStatus = (typeof UpdateStatus)[keyof typeof UpdateStatus];
+
+export const UpdateDeliveryStatus = {
+  Pending: 'pending',
+  Sent: 'sent',
+  /** Retried UPDATE_DELIVERY_MAX_ATTEMPTS times without success; an admin alert was logged. */
+  Failed: 'failed',
+  /** The recipient was refunded or lost access before the email went out. */
+  Skipped: 'skipped',
+} as const;
+export type UpdateDeliveryStatus = (typeof UpdateDeliveryStatus)[keyof typeof UpdateDeliveryStatus];

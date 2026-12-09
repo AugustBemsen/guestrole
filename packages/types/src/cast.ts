@@ -25,7 +25,8 @@ export interface CastDetails {
     promisedAppearance: string | null;
   };
   spotNumber: number | null;
-  updates: { id: string; body: string; sentAt: string }[];
+  /** Cast updates this fan received (GR-22); open media with `useCastUpdateMedia`. */
+  updates: { id: string; body: string; sentAt: string; mediaKind: 'image' | 'clip' | null }[];
   /** Read only; withdrawing consent goes through support. */
   consent: { version: string; recordedAt: string } | null;
   supportEmail: string;
