@@ -13,7 +13,7 @@ Express accounts, US only).
    which re-reads the account and stores `stripe_ready` and `stripe_requirements_due`.
 3. If the link expired, Stripe sends the creator to `WEB_URL/studio/stripe/refresh`, which calls
    `POST /api/stripe/connect/refresh` for a new link.
-4. C11 shows `GET /api/stripe/connect/status` and opens the Express dashboard with `POST /api/stripe/connect/dashboard`.
+4. C11 shows `GET /api/stripe/connect/status` and opens the Express dashboard with `POST /api/stripe/connect/dashboard`. The dashboard link answers 409 `stripe_onboarding_incomplete` until the details are submitted.
 
 ## Readiness
 

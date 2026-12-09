@@ -199,13 +199,20 @@ describe('Stripe Connect onboarding (e2e)', () => {
       .expect(404);
   });
 
-  it('returns an Express dashboard login link once connected (C11)', async () => {
+  it('returns an Express dashboard login link only once onboarding is submitted (C11)', async () => {
     const { creator, auth } = await signedInCreator();
     await request(server())
       .post('/api/stripe/connect/start')
       .set('Authorization', auth)
       .expect(200);
     const { stripeAccountId } = await accountIdOf(creator.id);
+    const early = await request(server())
+      .post('/api/stripe/connect/dashboard')
+      .set('Authorization', auth)
+      .expect(409);
+    expect(early.body.error).toBe('stripe_onboarding_incomplete');
+
+    stripe.complete(stripeAccountId!);
     const res = await request(server())
       .post('/api/stripe/connect/dashboard')
       .set('Authorization', auth)

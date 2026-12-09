@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import { Creator } from '../creators/creator.entity';
@@ -103,6 +103,14 @@ export class ConnectService {
       throw new NotFoundException({
         error: 'stripe_not_connected',
         message: 'Connect Stripe first',
+      });
+    }
+    // Stripe only issues Express login links once the details are submitted.
+    const account = await this.stripe.retrieveAccount(creator.stripeAccountId);
+    if (!account.detailsSubmitted) {
+      throw new ConflictException({
+        error: 'stripe_onboarding_incomplete',
+        message: 'Finish Stripe onboarding first',
       });
     }
     return this.stripe.createDashboardLink(creator.stripeAccountId);
