@@ -88,6 +88,18 @@ export class ParticipantsService {
       if (!role) throw new NotFoundException('Role not found');
       const project = await em.findOneByOrFail(Project, { id: role.projectId });
       assertCastingOpen(project);
+      // Every spot sold: say so now, before the fan uploads anything. A
+      // reserved spot can still come back, so that is not sold out.
+      const [open] = await em.query(
+        `SELECT 1 FROM "spots" WHERE "role_id" = $1 AND "state" IN ('available', 'reserved') LIMIT 1`,
+        [role.id],
+      );
+      if (!open) {
+        throw new ConflictException({
+          error: 'sold_out',
+          message: 'Every spot for this role has been taken.',
+        });
+      }
 
       const participant = await em.save(Participant, {
         roleId: role.id,

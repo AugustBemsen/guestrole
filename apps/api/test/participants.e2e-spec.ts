@@ -1,15 +1,23 @@
 import 'reflect-metadata';
 import '../src/common/crud.setup';
 import type { INestApplication } from '@nestjs/common';
-import { ProjectStatus, STANDARD_PHOTO_SLOTS } from '@guestrole/shared';
+import { ProjectStatus, SpotState, STANDARD_PHOTO_SLOTS } from '@guestrole/shared';
 import sharp from 'sharp';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { Consent } from '../src/modules/orders/entities/consent.entity';
+import { Spot } from '../src/modules/roles/entities/spot.entity';
 import { StorageService } from '../src/modules/storage/storage.service';
-import { ALL_CONSENTS, makeCreator, makeProject, makeRole, uploadMaterial } from './fixtures';
+import {
+  ALL_CONSENTS,
+  makeCreator,
+  makeProject,
+  makeRole,
+  occupySpot,
+  uploadMaterial,
+} from './fixtures';
 
 // GR-13 (API side): participant drafts, slot rules and consent. Needs S3 (MinIO or moto).
 describe('participant drafts (e2e)', () => {
@@ -94,6 +102,22 @@ describe('participant drafts (e2e)', () => {
       .post('/api/participants')
       .send({ roleId: draftProject.role.id, name: 'Sam', email: 'sam@example.com' })
       .expect(409);
+  });
+
+  it('refuses a new draft when every spot is sold, but not while one is only reserved', async () => {
+    const { role } = await openRole();
+    const spot = await db.getRepository(Spot).findOneByOrFail({ roleId: role.id });
+    await occupySpot(db, role, spot, SpotState.Reserved);
+    await draft(role.id);
+
+    const sold = await openRole();
+    const soldSpot = await db.getRepository(Spot).findOneByOrFail({ roleId: sold.role.id });
+    await occupySpot(db, sold.role, soldSpot, SpotState.Sold);
+    const res = await request(server())
+      .post('/api/participants')
+      .send({ roleId: sold.role.id, name: 'Sam', email: 'sam@example.com' })
+      .expect(409);
+    expect(res.body.error).toBe('sold_out');
   });
 
   it('needs a valid draft token', async () => {
