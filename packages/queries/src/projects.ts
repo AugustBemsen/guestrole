@@ -1,0 +1,89 @@
+import { apiClient } from '@guestrole/api-client';
+import type { ProjectDetail, ProjectFieldsInput, PublishCheck } from '@guestrole/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
+import { uploadPublicImage } from './public-image';
+
+const projectKey = (projectId: string) => [...PROJECTS_QUERY_KEY, projectId] as const;
+
+/** C08 / C15: the creator's own project with its roles. */
+export function useProject(projectId: string | undefined) {
+  return useQuery({
+    queryKey: projectKey(projectId ?? ''),
+    queryFn: () => apiClient.get<ProjectDetail>(`/projects/${projectId}`),
+    enabled: Boolean(projectId),
+  });
+}
+
+/** The review section: every reason publish would fail. Refetch after each autosave. */
+export function usePublishCheck(projectId: string | undefined) {
+  return useQuery({
+    queryKey: [...projectKey(projectId ?? ''), 'publish-check'],
+    queryFn: () => apiClient.get<PublishCheck>(`/projects/${projectId}/publish-check`),
+    enabled: Boolean(projectId),
+  });
+}
+
+function useProjectSaved() {
+  const queryClient = useQueryClient();
+  return (project: ProjectDetail) => {
+    queryClient.setQueryData(projectKey(project.id), project);
+    void queryClient.invalidateQueries({ queryKey: [...projectKey(project.id), 'publish-check'] });
+    void queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+  };
+}
+
+/** Start a draft. 409 `other_active_project` (with `projectId`) when one is already active. */
+export function useCreateProject() {
+  const onSaved = useProjectSaved();
+  return useMutation({
+    mutationFn: (input: ProjectFieldsInput = {}) =>
+      apiClient.post<ProjectDetail>('/projects', input),
+    onSuccess: onSaved,
+  });
+}
+
+/**
+ * Autosave (on blur and every 10 seconds of change) and C15 edits. Send only what changed, or the whole form:
+ * unchanged locked fields are accepted.
+ */
+export function useUpdateProject(projectId: string) {
+  const onSaved = useProjectSaved();
+  return useMutation({
+    mutationFn: (input: ProjectFieldsInput) =>
+      apiClient.patch<ProjectDetail>(`/projects/${projectId}`, input),
+    onSuccess: onSaved,
+  });
+}
+
+/** Publish (after the confirmation modal). 422 `PublishBlocked` carries `reasons`. */
+export function usePublishProject(projectId: string) {
+  const onSaved = useProjectSaved();
+  return useMutation({
+    mutationFn: () => apiClient.post<ProjectDetail>(`/projects/${projectId}/publish`),
+    onSuccess: onSaved,
+  });
+}
+
+/** Delete a draft (409 once published). */
+export function useDeleteDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (projectId: string) => apiClient.delete<void>(`/projects/${projectId}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY }),
+  });
+}
+
+/** Project artwork (JPEG, PNG or WebP, 10 MB max). Allowed in draft and while casting is open. */
+export function useProjectArtworkUpload(projectId: string) {
+  const onSaved = useProjectSaved();
+  return useMutation({
+    mutationFn: (file: File) =>
+      uploadPublicImage<ProjectDetail>(
+        `/projects/${projectId}/artwork/upload-url`,
+        `/projects/${projectId}/artwork`,
+        file,
+      ),
+    onSuccess: onSaved,
+  });
+}

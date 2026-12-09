@@ -10,3 +10,4 @@ export * from './orders';
 export * from './roles';
 export * from './cast';
 export * from './profile';
+export * from './projects';

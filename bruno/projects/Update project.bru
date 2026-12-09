@@ -1,0 +1,35 @@
+meta {
+  name: Update project
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/projects/{{projectId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "description": "A short film about a cafe that never closes. Now with a twist."
+  }
+}
+
+tests {
+  test("saves the change", function () {
+    expect([200, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.description).to.contain("twist");
+  });
+}
+
+docs {
+  Autosave and C15. While casting is open: 409 `field_locked` (with `fields`) for a changed type, title,
+  disclosures or preview; 409 `closes_at_shortened`; 422 `invalid_field` for a release estimate in the past or
+  before casting closes. Unchanged locked fields are accepted, so the editor can resend the whole form. After
+  casting closes: 409 `project_not_editable`.
+}

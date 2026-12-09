@@ -1,10 +1,5 @@
 import { apiClient } from '@guestrole/api-client';
-import type {
-  AvatarUploadTicket,
-  CreatorProfile,
-  SlugAvailability,
-  UpdateProfileInput,
-} from '@guestrole/types';
+import type { CreatorProfile, SlugAvailability, UpdateProfileInput } from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CREATORS_QUERY_KEY,
@@ -12,6 +7,7 @@ import {
   PROFILE_QUERY_KEY,
   SLUG_AVAILABILITY_QUERY_KEY,
 } from './keys';
+import { uploadPublicImage } from './public-image';
 
 /** The signed-in creator's own profile (C06 setup, C11 settings). */
 export function useMyProfile(options?: { enabled?: boolean }) {
@@ -62,16 +58,12 @@ export function useUpdateProfile() {
 export function useAvatarUpload() {
   const onSaved = useProfileCacheUpdate();
   return useMutation({
-    mutationFn: async (file: File) => {
-      const { key, upload } = await apiClient.post<AvatarUploadTicket>(
+    mutationFn: (file: File) =>
+      uploadPublicImage<CreatorProfile>(
         '/creators/me/avatar/upload-url',
-        { mime: file.type, sizeBytes: file.size },
-      );
-      // The signed URL is the storage provider's, not the API's, so it goes outside apiClient.
-      const put = await fetch(upload.url, { method: 'PUT', headers: upload.headers, body: file });
-      if (!put.ok) throw new Error('upload_failed');
-      return apiClient.post<CreatorProfile>('/creators/me/avatar', { key });
-    },
+        '/creators/me/avatar',
+        file,
+      ),
     onSuccess: onSaved,
   });
 }

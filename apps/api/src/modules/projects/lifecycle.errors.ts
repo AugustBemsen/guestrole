@@ -19,8 +19,16 @@ export class InvalidTransitionError extends ConflictException {
 }
 
 export type PublishBlocker =
+  /** `field` is the API field name: type, title, description, artwork, closesAt, releaseEstimate, modelTraining. */
   | { code: 'missing_field'; field: string }
+  | { code: 'invalid_field'; field: string }
   | { code: 'closes_at_in_past' }
+  /** The release month is before this month. */
+  | { code: 'release_estimate_in_past' }
+  /** The release month is before the month casting closes. */
+  | { code: 'release_before_close' }
+  /** A role misses something a fan needs to see before paying. */
+  | { code: 'role_incomplete'; roleId: string; fields: string[] }
   | { code: 'no_roles' }
   | { code: 'stripe_not_ready' }
   /** Fan links are `/{slug}/...`, so a creator needs a public slug before going live. */

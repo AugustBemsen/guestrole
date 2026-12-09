@@ -2,7 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
   ACTIVE_PROJECT_STATUSES,
+  CONSENT_VERSION,
   MIN_ROLE_PRICE_CENTS,
+  PROJECT_TYPES,
   ProjectStatus,
   PUBLISH_REQUIRED_PROJECT_FIELDS,
   SpotState,
@@ -57,7 +59,10 @@ export class ProjectLifecycleService {
       project.status = ProjectStatus.CastingOpen;
       project.publishedAt = new Date();
       project.releaseEstimateOriginal ??= project.releaseEstimateCurrent;
+      // The AI generation disclosure is always on and shown (GR-9).
+      project.disclosures = { ...project.disclosures, aiGeneration: true };
       await em.save(project);
+      await this.prepareRolesForSale(em, project.id);
       await this.event(em, ProjectEvent.Published, project, trigger);
       return true;
     });
@@ -132,17 +137,69 @@ export class ProjectLifecycleService {
     return !open;
   }
 
+  /**
+   * Roles go on sale with the current fan consent version, and with one spot
+   * row per seat. Roles created through the API already have their spots
+   * (GR-19); this fills any gap, so the invariant holds whatever wrote the role.
+   */
+  private async prepareRolesForSale(em: EntityManager, projectId: string) {
+    await em.update(Role, { projectId }, { consentVersion: CONSENT_VERSION });
+    await em.query(
+      `INSERT INTO "spots" ("role_id", "spot_number", "state")
+       SELECT r."id", g.n, 'available'
+         FROM "roles" r
+         CROSS JOIN LATERAL generate_series(1, r."total_spots") AS g(n)
+        WHERE r."project_id" = $1 AND r."deleted_at" IS NULL
+       ON CONFLICT ("role_id", "spot_number") DO NOTHING`,
+      [projectId],
+    );
+  }
+
   /** Every reason the draft cannot be published, empty when it can. */
   async publishBlockers(em: EntityManager, project: Project): Promise<PublishBlocker[]> {
     const reasons: PublishBlocker[] = [];
     for (const field of PUBLISH_REQUIRED_PROJECT_FIELDS) {
       const value = project[field];
       if (value === null || value === undefined || value === '') {
-        reasons.push({ code: 'missing_field', field });
+        reasons.push({ code: 'missing_field', field: API_FIELD[field] ?? field });
       }
+    }
+    if (project.type && !(PROJECT_TYPES as readonly string[]).includes(project.type)) {
+      reasons.push({ code: 'invalid_field', field: 'type' });
+    }
+    const artwork = await em
+      .getRepository(Project)
+      .createQueryBuilder('p')
+      .select('p.id')
+      .addSelect('p.artworkKey')
+      .where('p.id = :id', { id: project.id })
+      .getOne();
+    if (!artwork?.artworkKey) reasons.push({ code: 'missing_field', field: 'artwork' });
+    if (typeof project.disclosures?.modelTraining !== 'boolean') {
+      reasons.push({ code: 'missing_field', field: 'modelTraining' });
     }
     if (project.closesAt && project.closesAt.getTime() <= Date.now()) {
       reasons.push({ code: 'closes_at_in_past' });
+    }
+    const release = project.releaseEstimateCurrent?.slice(0, 7);
+    if (release) {
+      if (release < new Date().toISOString().slice(0, 7)) {
+        reasons.push({ code: 'release_estimate_in_past' });
+      } else if (project.closesAt && release < project.closesAt.toISOString().slice(0, 7)) {
+        reasons.push({ code: 'release_before_close' });
+      }
+    }
+
+    const incomplete = await em
+      .getRepository(Role)
+      .createQueryBuilder('role')
+      .select(['role.id', 'role.promisedAppearance'])
+      .where('role.projectId = :id', { id: project.id })
+      .andWhere("coalesce(trim(role.promisedAppearance), '') = ''")
+      .orderBy('role.createdAt', 'ASC')
+      .getMany();
+    for (const role of incomplete) {
+      reasons.push({ code: 'role_incomplete', roleId: role.id, fields: ['promisedAppearance'] });
     }
 
     const sellableRoles = await em
@@ -217,3 +274,6 @@ export class ProjectLifecycleService {
     });
   }
 }
+
+/** Entity column to the field name the editor API uses. */
+const API_FIELD: Partial<Record<string, string>> = { releaseEstimateCurrent: 'releaseEstimate' };

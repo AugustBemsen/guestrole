@@ -133,6 +133,13 @@ describe('creator auth (e2e)', () => {
       .post('/api/auth/register')
       .send({ ...base, email: newEmail(), acceptTerms: false })
       .expect(400);
+    // Strings are not consent, even "true" (implicit conversion would turn "false" into true).
+    for (const acceptTerms of ['false', 'true', 'yes', 1]) {
+      await request(server())
+        .post('/api/auth/register')
+        .send({ ...base, email: newEmail(), acceptTerms })
+        .expect(400);
+    }
   });
 
   it('gives the same error for a wrong password and an unknown email', async () => {

@@ -1,0 +1,31 @@
+meta {
+  name: Publish check
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/publish-check
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("lists every reason publish would fail", function () {
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.ready).to.be.a("boolean");
+      expect(res.body.reasons).to.be.an("array");
+    }
+  });
+}
+
+docs {
+  Reasons: `missing_field` (type, title, description, artwork, closesAt, releaseEstimate, modelTraining),
+  `invalid_field`, `closes_at_in_past`, `release_estimate_in_past`, `release_before_close`, `no_roles`,
+  `role_incomplete` (with `roleId` and `fields`), `stripe_not_ready`, `creator_slug_missing`, `other_active_project`.
+}

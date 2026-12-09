@@ -1,0 +1,15 @@
+meta {
+  name: Projects
+  seq: 13
+}
+
+docs {
+  Project draft editor and publish gate (GR-9, C08 and C15). Signed-in creator with a verified email; another
+  creator's project answers 404. Roles live under the Roles folder.
+
+  One active project per creator (draft, casting open or in production): a second Create answers 409
+  `other_active_project` with its `projectId`. A draft takes any field and autosaves; Publish checks everything.
+  Once live, only description, artwork, release estimate and a later closing time can change.
+
+  Set `projectId` to one of your projects.
+}

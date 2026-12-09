@@ -1,0 +1,44 @@
+meta {
+  name: Create project
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/projects
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "type": "film",
+    "title": "Night Shift",
+    "description": "A short film about a cafe that never closes.",
+    "closesAt": "2027-01-15T18:00:00-05:00",
+    "releaseEstimate": "2027-04",
+    "disclosures": { "modelTraining": false }
+  }
+}
+
+tests {
+  test("starts a draft, or says another project is active", function () {
+    expect([201, 401, 403, 409]).to.include(res.status);
+    if (res.status === 201) {
+      expect(res.body.status).to.equal("draft");
+      expect(res.body.disclosures.aiGeneration).to.equal(true);
+      bru.setVar("projectId", res.body.id);
+    }
+    if (res.status === 409) expect(res.body.error).to.equal("other_active_project");
+  });
+}
+
+docs {
+  Every field is optional (autosave). `closesAt` is ISO 8601 with an offset, stored in UTC; `releaseEstimate` is
+  `YYYY-MM`; `type` is film, series_episode, music_video, sketch or other; title up to 80, description up to 2000.
+  `previewUrl` is a beta field and answers 400 `feature_disabled` for now.
+}

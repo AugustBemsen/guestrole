@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY } from '@guestrole/shared';
+import { DEFAULT_CURRENCY, type MaterialSlot } from '@guestrole/shared';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../../common/base.entity';
 import { Project } from '../../projects/entities/project.entity';
@@ -12,6 +12,8 @@ import type { Spot } from './spot.entity';
 @Entity('roles')
 @Check('CHK_roles_price_min', '"price_cents" >= 500')
 @Check('CHK_roles_total_spots_min', '"total_spots" >= 1')
+@Check('CHK_roles_price_max', '"price_cents" <= 1000000')
+@Check('CHK_roles_total_spots_max', '"total_spots" <= 500')
 export class Role extends BaseEntity {
   @Index()
   @Column({ type: 'uuid' })
@@ -51,8 +53,9 @@ export class Role extends BaseEntity {
   @Column({ type: 'jsonb', default: () => "'{}'" })
   voiceRequirements!: Record<string, unknown>;
 
+  /** Creator-defined material slots after the standard ones (GR-9); read through slotsForRole. */
   @Column({ type: 'jsonb', default: () => "'[]'" })
-  extras!: unknown[];
+  extras!: MaterialSlot[];
 
   @Column({ type: 'varchar', length: 20, nullable: true })
   consentVersion!: string | null;

@@ -1,0 +1,31 @@
+meta {
+  name: Publish
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/publish
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("opens casting, or answers every blocking reason", function () {
+    expect([200, 401, 403, 404, 409, 422]).to.include(res.status);
+    if (res.status === 200) expect(res.body.status).to.equal("casting_open");
+    if (res.status === 422) {
+      expect(res.body.error).to.equal("PublishBlocked");
+      expect(res.body.reasons.length).to.be.above(0);
+    }
+  });
+}
+
+docs {
+  Runs the lifecycle publish (GR-5): one spot row per seat, current fan consent version on every role, AI
+  disclosure on. Publishing a live project again is a no-op.
+}

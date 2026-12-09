@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { PaymentStatus, ProjectStatus, SpotState } from '@guestrole/shared';
+import { MAX_ROLE_SPOTS, PaymentStatus, ProjectStatus, SpotState } from '@guestrole/shared';
 import type { EntityManager } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
 import { Role } from './entities/role.entity';
@@ -31,6 +31,8 @@ export type RoleEdit = Partial<
     | 'priceCents'
     | 'consentVersion'
     | 'totalSpots'
+    | 'extras'
+    | 'artworkKey'
   >
 >;
 
@@ -125,6 +127,13 @@ export async function addSpots(em: EntityManager, roleId: string, count: number)
         project.status === ProjectStatus.Draft
           ? 'Edit the spot count directly while the project is a draft.'
           : 'Casting is closed for this project.',
+    });
+  }
+  if (role.totalSpots + count > MAX_ROLE_SPOTS) {
+    throw new ConflictException({
+      error: 'spots_limit',
+      message: `A role can have at most ${MAX_ROLE_SPOTS} spots.`,
+      max: MAX_ROLE_SPOTS,
     });
   }
   const [{ max }] = await em.query(
