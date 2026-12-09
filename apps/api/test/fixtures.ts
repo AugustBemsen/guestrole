@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PaymentStatus, ProjectStatus, SpotState } from '@guestrole/shared';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import request from 'supertest';
 import { DataSource, type EntityManager } from 'typeorm';
 import { Creator } from '../src/modules/creators/creator.entity';
 import { Order } from '../src/modules/orders/entities/order.entity';
@@ -98,3 +99,38 @@ export async function accessTokenFor(app: INestApplication, creator: Creator): P
     .get(JwtService)
     .signAsync({ sub: user.id, cid: creator.id, sv: user.sessionVersion }, { expiresIn: 900 });
 }
+
+/** Uploads and confirms one file into a participant's slot, as the fan's browser does (GR-12/13). */
+export async function uploadMaterial(
+  app: INestApplication,
+  token: string,
+  slot: string,
+  body: Buffer,
+  mime = 'image/jpeg',
+): Promise<string> {
+  const server = app.getHttpServer();
+  const res = await request(server)
+    .post('/api/materials/uploads')
+    .set('X-Participant-Token', token)
+    .send({ slot, mime, sizeBytes: body.length });
+  if (res.status !== 201)
+    throw new Error(`upload ${slot}: ${res.status} ${JSON.stringify(res.body)}`);
+  const put = await fetch(res.body.upload.url, {
+    method: 'PUT',
+    headers: res.body.upload.headers,
+    body: new Uint8Array(body),
+  });
+  if (put.status !== 200) throw new Error(`PUT ${slot}: ${put.status}`);
+  await request(server)
+    .post(`/api/materials/${res.body.materialId}/confirm`)
+    .set('X-Participant-Token', token)
+    .expect(200);
+  return res.body.materialId as string;
+}
+
+export const ALL_CONSENTS = {
+  age18Plus: true,
+  likeness: true,
+  aiDisclosure: true,
+  refundPolicy: true,
+};

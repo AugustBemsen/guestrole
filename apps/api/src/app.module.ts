@@ -12,6 +12,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { EmailsModule } from './modules/emails/emails.module';
 import { HealthModule } from './modules/health/health.module';
 import { MaterialsModule } from './modules/materials/materials.module';
+import { ParticipantsModule } from './modules/participants/participants.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { StripeModule } from './modules/stripe/stripe.module';
 
@@ -39,6 +40,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
     EmailsModule,
     ActionTokensModule,
     AuthModule,
+    ParticipantsModule,
     MaterialsModule,
     StripeModule,
   ],
