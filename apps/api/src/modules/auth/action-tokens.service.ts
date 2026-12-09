@@ -46,6 +46,17 @@ export class ActionTokensService {
     });
   }
 
+  /** The token row for a raw value whatever its state (used, expired, revoked), or null. */
+  lookup(purpose: ActionTokenPurpose, raw: string | undefined): Promise<ActionToken | null> {
+    if (!raw) return Promise.resolve(null);
+    return this.tokens.findOneBy({ purpose, tokenHash: hashToken(raw) });
+  }
+
+  /** How many tokens of a purpose were issued for a subject since a time (rate limits). */
+  countIssuedSince(purpose: ActionTokenPurpose, subjectId: string, since: Date): Promise<number> {
+    return this.tokens.countBy({ purpose, subjectId, createdAt: MoreThan(since) });
+  }
+
   /**
    * Marks a single-use token used. Returns the token only if this call won the
    * race (UPDATE … WHERE used_at IS NULL), so a reused link fails.

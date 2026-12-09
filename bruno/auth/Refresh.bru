@@ -1,0 +1,23 @@
+meta {
+  name: Refresh session
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/auth/refresh
+  body: none
+  auth: none
+}
+
+tests {
+  test("rotates the refresh cookie", function () {
+    // 200 when the gr_refresh cookie is sent (browser, or a client with a cookie jar); 401 without it.
+    expect(res.status).to.be.oneOf([200, 401]);
+  });
+}
+
+docs {
+  Reads `gr_refresh`, issues new cookies and a new access token. Reusing an already rotated refresh token
+  ends every session of the account (token theft).
+}

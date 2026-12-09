@@ -8,6 +8,7 @@ import { QueryFailedFilter } from './common/query-failed.filter';
 import { buildDataSourceOptions } from './database/database.config';
 import { CreatorsModule } from './modules/creators/creators.module';
 import { ActionTokensModule } from './modules/auth/action-tokens.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { EmailsModule } from './modules/emails/emails.module';
 import { HealthModule } from './modules/health/health.module';
 import { MaterialsModule } from './modules/materials/materials.module';
@@ -36,6 +37,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
     ProjectsModule,
     EmailsModule,
     ActionTokensModule,
+    AuthModule,
     MaterialsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],

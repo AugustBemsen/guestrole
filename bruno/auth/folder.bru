@@ -1,0 +1,16 @@
+meta {
+  name: Auth
+  seq: 2
+}
+
+docs {
+  Creator accounts (fans never log in). Sessions use httpOnly cookies (`gr_access`, 15 min; `gr_refresh`,
+  30 days, path `/api/auth`, rotated on every refresh). For API tools, responses also return `accessToken`,
+  which these requests send as a Bearer token (variable `accessToken`).
+
+  Creator routes need a verified email (403 `email_not_verified` otherwise). Links in emails carry a
+  single-use token: verify (24 h), reset (1 h). In dev, read them from the .html files in `apps/api/.emails/`.
+
+  Rate limits: register 5/h per IP, login 10 per 15 min per IP and email, forgot 5 per 15 min per IP,
+  verification resend 3/h per account. Set `RATE_LIMIT_ENABLED=false` locally if you re-run this folder often.
+}

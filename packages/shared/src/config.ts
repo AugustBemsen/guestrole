@@ -43,3 +43,15 @@ export const DOWNLOAD_URL_TTL_SECONDS = 5 * 60;
 
 /** Longest side of the private image preview, in pixels. */
 export const MEDIA_PREVIEW_MAX_PX = 800;
+
+/** Versions of the Terms (W05) and Creator Guidelines (W08) a creator accepts at sign-up. */
+export const TERMS_VERSION = '2026-12';
+export const GUIDELINES_VERSION = '2026-12';
+
+/** Creator auth (GR-6). */
+export const PASSWORD_MIN_LENGTH = 10;
+export const VERIFY_EMAIL_TTL_SECONDS = 24 * 3600;
+export const RESET_PASSWORD_TTL_SECONDS = 3600;
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 3600;
+export const VERIFY_RESEND_MAX_PER_HOUR = 3;
