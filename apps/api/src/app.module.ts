@@ -14,6 +14,7 @@ import { EmailsModule } from './modules/emails/emails.module';
 import { HealthModule } from './modules/health/health.module';
 import { MaterialsModule } from './modules/materials/materials.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { StripeModule } from './modules/stripe/stripe.module';
 
@@ -45,6 +46,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
     MaterialsModule,
     StripeModule,
     CheckoutModule,
+    PaymentsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
 })

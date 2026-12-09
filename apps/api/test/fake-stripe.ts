@@ -17,7 +17,21 @@ export class FakeStripe {
   failNextSession = false;
   expired: string[] = [];
 
+  refunds: { paymentIntentId: string; idempotencyKey: string }[] = [];
+  /** Stripe fee returned for every payment. */
+  feeCents = 88;
+
   install(gateway: StripeGateway) {
+    vi.spyOn(gateway, 'retrievePaymentDetails').mockImplementation(async (pi) => ({
+      chargeId: `ch_for_${pi}`,
+      feeCents: this.feeCents,
+    }));
+    vi.spyOn(gateway, 'refundPayment').mockImplementation(
+      async (paymentIntentId, idempotencyKey) => {
+        this.refunds.push({ paymentIntentId, idempotencyKey });
+        return { id: uniq('re_') };
+      },
+    );
     vi.spyOn(gateway, 'createCheckoutSession').mockImplementation(async (input) => {
       if (this.failNextSession) {
         this.failNextSession = false;

@@ -27,6 +27,7 @@ import { Project } from '../projects/entities/project.entity';
 import { Role } from '../roles/entities/role.entity';
 import { Spot } from '../roles/entities/spot.entity';
 import { StripeGateway } from '../stripe/stripe.gateway';
+import { OrderEvent, recordEvent } from '../events/domain-events';
 import { commissionCents } from './pricing';
 
 export interface CheckoutResult {
@@ -110,41 +111,28 @@ export class CheckoutService {
   async cancel(participantId: string): Promise<{ released: boolean }> {
     const participant = await this.db.getRepository(Participant).findOneBy({ id: participantId });
     if (!participant?.orderId) return { released: false };
-    const released = await this.release(participant.orderId, PaymentStatus.Expired);
+    // The fan chose to leave Stripe, so no "payment not completed" email.
+    const released = await this.release(participant.orderId, PaymentStatus.Expired, {
+      notifyFan: false,
+    });
     return { released };
   }
 
   /**
-   * Frees a pending order's spot. Only a pending order is touched, so a paid
-   * order is never released. Returns true if this call released it.
+   * Frees a pending order's spot and expires its Stripe session. Only a
+   * pending order is touched, so a paid order is never released. Returns true
+   * if this call released it.
    */
-  async release(orderId: string, status: PaymentStatus = PaymentStatus.Expired): Promise<boolean> {
-    const sessionId = await this.db.transaction(async (em) => {
-      const order = await em
-        .getRepository(Order)
-        .createQueryBuilder('o')
-        .addSelect('o.stripeCheckoutSessionId')
-        .setLock('pessimistic_write')
-        .where('o.id = :orderId', { orderId })
-        .getOne();
-      if (!order || order.paymentStatus !== PaymentStatus.Pending) return undefined;
-      await em.update(Order, order.id, { paymentStatus: status });
-      await em
-        .createQueryBuilder()
-        .update(Spot)
-        .set({ state: SpotState.Available, orderId: null, reservedUntil: null })
-        .where('id = :spotId AND order_id = :orderId AND state = :reserved', {
-          spotId: order.spotId,
-          orderId: order.id,
-          reserved: SpotState.Reserved,
-        })
-        .execute();
-      return order.stripeCheckoutSessionId ?? null;
-    });
-    if (sessionId === undefined) return false;
-    if (sessionId) {
+  async release(
+    orderId: string,
+    status: PaymentStatus = PaymentStatus.Expired,
+    options: { notifyFan?: boolean } = {},
+  ): Promise<boolean> {
+    const result = await this.db.transaction((em) => releaseOrder(em, orderId, status, options));
+    if (!result.released) return false;
+    if (result.sessionId) {
       // Best effort: an open session must not take a payment for a released spot.
-      await this.stripe.expireCheckoutSession(sessionId).catch((err: Error) => {
+      await this.stripe.expireCheckoutSession(result.sessionId).catch((err: Error) => {
         this.logger.warn(`Could not expire Stripe session of order ${orderId}: ${err.message}`);
       });
     }
@@ -289,4 +277,43 @@ export function snapshot(role: Role, project: Project, creator: Creator): RoleSn
     creatorDisplayName: creator.displayName,
     releaseEstimate: project.releaseEstimateCurrent,
   };
+}
+
+/**
+ * Releases a pending order inside the caller's transaction: status to
+ * expired or failed, spot back to available if this order still holds it.
+ * With notifyFan and a started Stripe session, F03 goes out through the outbox.
+ */
+export async function releaseOrder(
+  em: EntityManager,
+  orderId: string,
+  status: PaymentStatus,
+  options: { notifyFan?: boolean } = {},
+): Promise<{ released: boolean; sessionId: string | null }> {
+  const order = await em
+    .getRepository(Order)
+    .createQueryBuilder('o')
+    .addSelect('o.stripeCheckoutSessionId')
+    .setLock('pessimistic_write')
+    .where('o.id = :orderId', { orderId })
+    .getOne();
+  if (!order || order.paymentStatus !== PaymentStatus.Pending) {
+    return { released: false, sessionId: null };
+  }
+  await em.update(Order, order.id, { paymentStatus: status });
+  await em
+    .createQueryBuilder()
+    .update(Spot)
+    .set({ state: SpotState.Available, orderId: null, reservedUntil: null })
+    .where('id = :spotId AND order_id = :orderId AND state = :reserved', {
+      spotId: order.spotId,
+      orderId: order.id,
+      reserved: SpotState.Reserved,
+    })
+    .execute();
+  const sessionId = order.stripeCheckoutSessionId ?? null;
+  if (sessionId && options.notifyFan !== false) {
+    await recordEvent(em, OrderEvent.PaymentNotCompleted, 'order', order.id);
+  }
+  return { released: true, sessionId };
 }
