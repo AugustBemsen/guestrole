@@ -15,7 +15,8 @@
     "migration:revert": "pnpm typeorm migration:revert",
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
     "db:seed": "ts-node -r tsconfig-paths/register src/database/seeds/seed.ts",
-    "stripe:spike": "ts-node scripts/stripe-spike/spike.ts"
+    "stripe:spike": "ts-node scripts/stripe-spike/spike.ts",
+    "test:harness": "vitest run -c vitest.e2e.config.ts test/harness"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1187.0",

@@ -192,6 +192,9 @@ export class CheckoutService {
       }
     }
 
+    // Shares the role row with other buyers but waits for, and blocks, a creator
+    // edit, so the price read below is the one the order is made at (GR-17).
+    await em.query(`SELECT "id" FROM "roles" WHERE "id" = $1 FOR SHARE`, [participant.roleId]);
     const role = await em.findOneByOrFail(Role, { id: participant.roleId });
     const project = await em.findOneByOrFail(Project, { id: role.projectId });
     assertCastingOpen(project, now);
