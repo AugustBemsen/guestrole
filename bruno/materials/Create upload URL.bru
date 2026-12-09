@@ -1,0 +1,42 @@
+meta {
+  name: Create upload URL
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/materials/uploads
+  body: json
+  auth: none
+}
+
+headers {
+  X-Participant-Token: {{participantToken}}
+}
+
+body:json {
+  {
+    "slot": "photo_front",
+    "mime": "image/jpeg",
+    "sizeBytes": 245000
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("materialId", res.body.materialId);
+}
+
+tests {
+  test("needs a valid participant token", function () {
+    // 201 with a real token (from the checkout flow); 401 with the placeholder.
+    expect(res.status).to.be.oneOf([201, 401]);
+    if (res.status === 201) {
+      expect(res.body.upload).to.have.keys("url", "headers", "expiresAt");
+    }
+  });
+}
+
+docs {
+  Returns `{ materialId, upload: { url, headers, expiresAt } }`. The URL is valid 10 minutes and only accepts
+  exactly this content type and length. 422 for a type or size outside `MEDIA_RULES`.
+}

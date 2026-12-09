@@ -1,0 +1,13 @@
+meta {
+  name: Materials
+  seq: 4
+}
+
+docs {
+  Fan photos and voice in the private bucket (see docs/storage.md). Every request carries the
+  participant's link token in `X-Participant-Token` (variable `participantToken`); the participant comes
+  from the token, never from the body. Fans never log in.
+
+  Flow: Create upload URL, then PUT the file to `upload.url` with `upload.headers` (outside Bruno), then
+  Confirm upload, then Download URL.
+}

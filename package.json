@@ -14,7 +14,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
-    "db:up": "docker compose up -d postgres",
+    "db:up": "docker compose up -d postgres minio",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @guestrole/api migration:run",
     "db:seed": "pnpm --filter @guestrole/api db:seed",

@@ -51,6 +51,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Start MinIO (S3) for storage tests
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=guestrole -e MINIO_ROOT_PASSWORD=guestrole-secret \
+            minio/minio:latest server /data
+          for i in $(seq 1 30); do curl -sf localhost:9000/minio/health/live && break; sleep 2; done
       - name: Migrate and run API e2e tests
         run: pnpm db:migrate && pnpm test:e2e
       - name: Run the Bruno collection against the API
