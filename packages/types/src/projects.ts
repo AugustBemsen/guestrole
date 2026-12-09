@@ -37,6 +37,8 @@ export interface ProjectDetail {
   disclosures: { aiGeneration: true; modelTraining: boolean | null };
   publishedAt: string | null;
   closedAt: string | null;
+  /** Set once the project is cancelled (GR-24). */
+  cancelledAt: string | null;
   /** Everything in a draft; description, artwork, releaseEstimate and closesAt (later only) once live. */
   editableFields: ProjectField[];
   roles: RoleSummary[];
@@ -113,4 +115,26 @@ export interface FinishCastingPreview {
   unclaimedGifts: number;
   /** Paid cast members whose materials are incomplete or need a replacement; kept into production. */
   incompleteMaterials: number;
+}
+
+/** CM05 (GR-24): `GET /projects/:projectId/cancel`, what cancelling means before the creator confirms. */
+export interface CancelProjectPreview {
+  status: ProjectStatus;
+  /** What the creator types to confirm (compared ignoring case and extra spaces). */
+  title: string;
+  /** Paid orders that will be refunded, gifts included. */
+  paidOrders: number;
+  /** Of those, gift purchases: the buyer is refunded and a recipient who claimed is told. */
+  gifts: number;
+  /** Fans on Stripe right now; their checkouts are cancelled. */
+  pendingCheckouts: number;
+  /** Total to refund per currency, in minor units. */
+  refundTotals: { currency: string; amountCents: number }[];
+  /** `full`: fans get everything back and the platform absorbs the Stripe fee (Q9 default). */
+  refundPolicy: 'full' | 'net_of_stripe_fee';
+}
+
+/** `POST /projects/:projectId/cancel`. */
+export interface CancelProjectInput {
+  confirmTitle: string;
 }

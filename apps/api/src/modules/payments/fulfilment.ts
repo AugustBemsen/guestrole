@@ -4,6 +4,7 @@ import {
   PaymentStatus,
   PayoutStatus,
   ProjectStatus,
+  RefundReason,
   SpotState,
 } from '@guestrole/shared';
 import type { EntityManager } from 'typeorm';
@@ -15,6 +16,7 @@ import { Participant } from '../orders/entities/participant.entity';
 import { Project } from '../projects/entities/project.entity';
 import { Role } from '../roles/entities/role.entity';
 import { Spot } from '../roles/entities/spot.entity';
+import { requestRefund } from './refunds';
 
 export type FulfilResult =
   | {
@@ -163,6 +165,8 @@ async function markForRefund(
     roleId: order.roleId,
     reason,
   });
+  // Owed in full; the refund job sends it after commit and retries until Stripe accepts (GR-24).
+  await requestRefund(em, order.id, RefundReason.LatePayment);
   return { kind: 'late', orderId: order.id, paymentIntentId };
 }
 

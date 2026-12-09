@@ -10,6 +10,7 @@ import { ReplacementRequest } from '../modules/materials/entities/replacement-re
 import { Consent } from '../modules/orders/entities/consent.entity';
 import { Order } from '../modules/orders/entities/order.entity';
 import { Participant } from '../modules/orders/entities/participant.entity';
+import { Refund } from '../modules/payments/entities/refund.entity';
 import { StripeEvent } from '../modules/payments/entities/stripe-event.entity';
 import { JobHeartbeat } from '../modules/ops/job-heartbeat.entity';
 import { Project } from '../modules/projects/entities/project.entity';
@@ -41,6 +42,7 @@ export const ENTITIES = [
   EmailEvent,
   DomainEvent,
   StripeEvent,
+  Refund,
   ActionToken,
   AdminAuditLog,
   JobHeartbeat,

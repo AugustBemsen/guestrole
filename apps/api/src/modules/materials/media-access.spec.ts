@@ -38,6 +38,18 @@ describe('canDownload (GR-12 authz matrix)', () => {
       'not_available',
     ],
     [
+      'creator, project cancelled (GR-24)',
+      creator,
+      { accessState: MaterialAccessState.Revoked },
+      'not_available',
+    ],
+    [
+      'participant, own file after the project was cancelled',
+      { kind: 'participant', participantId: 'p1' },
+      { accessState: MaterialAccessState.Revoked },
+      true,
+    ],
+    [
       'participant, own file before payment',
       { kind: 'participant', participantId: 'p1' },
       { orderPaymentStatus: null, accessState: MaterialAccessState.PendingPayment },

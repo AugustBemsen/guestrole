@@ -62,6 +62,8 @@ export interface ProjectDetail {
   disclosures: { aiGeneration: true; modelTraining: boolean | null };
   publishedAt: string | null;
   closedAt: string | null;
+  /** Set once the project is cancelled (GR-24). */
+  cancelledAt: string | null;
   /** Fields the editor may change in this status; empty once casting is closed. */
   editableFields: ProjectField[];
   roles: RoleSummary[];
@@ -153,9 +155,18 @@ export class ProjectEditorService {
     return this.get(creatorId, projectId);
   }
 
+  /** CM07. Drafts only (409 otherwise); the project's and its roles' artwork files go with it (GR-24). */
   async deleteDraft(creatorId: string, projectId: string): Promise<void> {
     await this.owned(this.db.manager, creatorId, projectId);
+    const roleArtwork: { id: string; key: string }[] = await this.db.query(
+      `SELECT "id", "artwork_key" AS "key" FROM "roles" WHERE "project_id" = $1 AND "artwork_key" IS NOT NULL`,
+      [projectId],
+    );
+    const artworkKey = await this.artworkKey(this.db.manager, projectId);
     await this.lifecycle.deleteDraft(projectId, 'creator');
+    // After commit: a failed delete leaves a harmless public file, never a broken draft.
+    await this.images.remove(artworkKey, projectId);
+    for (const role of roleArtwork) await this.images.remove(role.key, role.id);
   }
 
   async artworkUpload(creatorId: string, projectId: string, mime: string, sizeBytes: number) {
@@ -288,6 +299,7 @@ export class ProjectEditorService {
       },
       publishedAt: project.publishedAt?.toISOString() ?? null,
       closedAt: project.closedAt?.toISOString() ?? null,
+      cancelledAt: project.cancelledAt?.toISOString() ?? null,
       editableFields: this.editableFields(project.status),
       roles: await this.roles.list(project.creatorId, project.id),
       createdAt: project.createdAt.toISOString(),

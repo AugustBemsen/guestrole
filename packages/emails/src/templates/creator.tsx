@@ -193,3 +193,34 @@ export function CastingClosed(data: CastingClosedData) {
     </ActionLayout>
   );
 }
+
+export interface ProjectCancelledCreatorData {
+  project: string;
+  /** Paid orders being refunded. */
+  refunds: number;
+  /** Total refunded per currency, in minor units. */
+  refundTotals: { currency: string; amountCents: number }[];
+  earningsUrl: string;
+}
+/** C-E12: the project was cancelled (GR-24), with what is being refunded. */
+export function ProjectCancelledCreator(data: ProjectCancelledCreatorData) {
+  const totals = data.refundTotals.map((t) => formatMoney(t.amountCents, t.currency)).join(' and ');
+  return (
+    <ActionLayout
+      preview={`${data.project} was cancelled.`}
+      heading="Your project was cancelled"
+      action={{ label: 'View earnings', url: data.earningsUrl }}
+    >
+      <P>
+        {data.project} was cancelled.{' '}
+        {data.refunds
+          ? `${data.refunds} paid order${data.refunds === 1 ? ' is' : 's are'} being refunded (${totals}); each fan is told when their refund starts and when it is confirmed.`
+          : 'No orders needed a refund.'}
+      </P>
+      <P>
+        Your cast’s materials are no longer available to you. You can start a new project at any
+        time.
+      </P>
+    </ActionLayout>
+  );
+}

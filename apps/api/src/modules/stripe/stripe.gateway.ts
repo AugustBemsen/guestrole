@@ -85,8 +85,15 @@ export abstract class StripeGateway {
   abstract retrievePaymentDetails(
     paymentIntentId: string,
   ): Promise<{ chargeId: string | null; feeCents: number | null }>;
-  /** Full refund. The idempotency key makes retries safe. */
-  abstract refundPayment(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }>;
+  /**
+   * Refund of `amountCents`, or of everything left when omitted. The idempotency key makes retries safe; Stripe
+   * keeps keys for 24 hours, after which a repeat fails with `charge_already_refunded` instead.
+   */
+  abstract refundPayment(
+    paymentIntentId: string,
+    idempotencyKey: string,
+    amountCents?: number,
+  ): Promise<{ id: string; status: string | null }>;
 }
 
 export class StripeSdkGateway extends StripeGateway {
@@ -202,11 +209,19 @@ export class StripeSdkGateway extends StripeGateway {
     return { chargeId: charge.id, feeCents: bt && typeof bt !== 'string' ? bt.fee : null };
   }
 
-  async refundPayment(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }> {
+  async refundPayment(
+    paymentIntentId: string,
+    idempotencyKey: string,
+    amountCents?: number,
+  ): Promise<{ id: string; status: string | null }> {
     const refund = await this.stripe.refunds.create(
-      { payment_intent: paymentIntentId, reason: 'requested_by_customer' },
+      {
+        payment_intent: paymentIntentId,
+        reason: 'requested_by_customer',
+        ...(amountCents === undefined ? {} : { amount: amountCents }),
+      },
       { idempotencyKey },
     );
-    return { id: refund.id };
+    return { id: refund.id, status: refund.status };
   }
 }

@@ -1,0 +1,45 @@
+meta {
+  name: Cancel project
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/projects/00000000-0000-0000-0000-000000000000/cancel
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "confirmTitle": "The Midnight Heist"
+  }
+}
+
+tests {
+  test("cancels a live project, or explains why not", function () {
+    expect([200, 400, 401, 403, 404, 409, 422]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.status).to.equal("cancelled");
+      expect(res.body.cancelledAt).to.be.a("string");
+    }
+    if (res.status === 409) expect(["project_is_draft", "InvalidTransition"]).to.include(res.body.error);
+    if (res.status === 422) expect(res.body.error).to.equal("title_mismatch");
+  });
+}
+
+docs {
+  Cancel a live project (GR-24, CM05). `confirmTitle` must match the project title, ignoring case and extra spaces
+  (422 `title_mismatch`). Cancelled is final and frees the creator to start a new project. Idempotent: cancelling
+  again answers 200 whatever is typed. Answers the project detail.
+
+  In one transaction: pending checkouts released, a full refund owed on every paid order, the creator's access to
+  the cast's materials revoked. After commit the refund job sends refunds to Stripe (`refund:{orderId}` idempotency
+  key), retrying failures. Emails: C-E12 to the creator, X05 to the cast, X06 to gift buyers, X07 and X08 per refund.
+
+  This request targets a nil id so running the collection never cancels your project (answers 404).
+}

@@ -17,7 +17,11 @@ export class FakeStripe {
   failNextSession = false;
   expired: string[] = [];
 
-  refunds: { paymentIntentId: string; idempotencyKey: string }[] = [];
+  refunds: { paymentIntentId: string; idempotencyKey: string; amountCents?: number }[] = [];
+  /** Like Stripe: one refund per idempotency key, whatever the number of calls. */
+  refundIds = new Map<string, string>();
+  /** Set to make the next N refundPayment calls fail (Stripe down). */
+  failRefunds = 0;
   /** Stripe fee returned for every payment. */
   feeCents = 88;
 
@@ -27,9 +31,21 @@ export class FakeStripe {
       feeCents: this.feeCents,
     }));
     vi.spyOn(gateway, 'refundPayment').mockImplementation(
-      async (paymentIntentId, idempotencyKey) => {
-        this.refunds.push({ paymentIntentId, idempotencyKey });
-        return { id: uniq('re_') };
+      async (paymentIntentId, idempotencyKey, amountCents) => {
+        if (this.failRefunds > 0) {
+          this.failRefunds--;
+          throw new Error('Stripe is down');
+        }
+        const known = this.refundIds.get(idempotencyKey);
+        if (known) return { id: known, status: 'succeeded' };
+        this.refunds.push({
+          paymentIntentId,
+          idempotencyKey,
+          ...(amountCents === undefined ? {} : { amountCents }),
+        });
+        const id = uniq('re_');
+        this.refundIds.set(idempotencyKey, id);
+        return { id, status: 'succeeded' };
       },
     );
     vi.spyOn(gateway, 'createCheckoutSession').mockImplementation(async (input) => {

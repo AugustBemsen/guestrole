@@ -12,6 +12,7 @@ import { STRIPE_CONFIG, type StripeConfig } from '../stripe/stripe.config';
 import { StripeGateway, toConnectAccount } from '../stripe/stripe.gateway';
 import { StripeEvent } from './entities/stripe-event.entity';
 import { type FulfilResult, fulfilPaidOrder } from './fulfilment';
+import { RefundsService } from './refunds.service';
 
 export class WebhookSignatureError extends Error {}
 export class WebhookNotConfiguredError extends Error {}
@@ -33,6 +34,7 @@ export class StripeWebhookService {
     @Inject(STRIPE_CONFIG) private readonly config: StripeConfig,
     private readonly stripe: StripeGateway,
     private readonly connect: ConnectService,
+    private readonly refunds: RefundsService,
   ) {}
 
   verify(rawBody: Buffer | undefined, signature: string | undefined): Stripe.Event {
@@ -109,14 +111,17 @@ export class StripeWebhookService {
         const charge = event.data.object;
         const order = await this.orderByPaymentIntent(em, idOf(charge.payment_intent));
         if (!order) return;
-        const fullyRefunded = charge.amount_refunded >= order.grossCents;
-        await em.update(Order, order.id, {
-          refundedCents: Math.min(charge.amount_refunded, order.grossCents),
-          ...(fullyRefunded ? { paymentStatus: PaymentStatus.Refunded } : {}),
-        });
-        // A fully refunded seat goes back on sale (Daniel, 9 Dec). Only the spot
-        // this order sold is touched; a late or duplicate payment never held one.
-        if (fullyRefunded) await releaseSoldSpot(em, order);
+        const refunded = await this.refunds.onChargeRefunded(em, order, charge.amount_refunded);
+        // A refunded seat goes back on sale (Daniel, 9 Dec). Only the spot this
+        // order sold is touched; a late or duplicate payment never held one.
+        if (refunded) await releaseSoldSpot(em, order);
+        return;
+      }
+      case 'charge.refund.updated': {
+        const refund = event.data.object;
+        if (refund.status === 'failed') {
+          await this.refunds.onRefundFailed(em, refund.id, refund.failure_reason ?? null);
+        }
         return;
       }
       case 'charge.dispute.created': {
@@ -157,9 +162,12 @@ export class StripeWebhookService {
       );
     }
     if (result.kind === 'late') {
-      const { orderId, paymentIntentId } = result;
+      const { orderId } = result;
       this.logger.error(`ALERT late payment on order ${orderId}: no spot for it, refunding`);
-      after.push(() => this.refundLatePayment(orderId, paymentIntentId));
+      // Sent right after commit; the refund job retries it if Stripe fails.
+      after.push(async () => {
+        await this.refunds.processDue({ orderIds: [orderId] });
+      });
     }
   }
 
@@ -177,22 +185,6 @@ export class StripeWebhookService {
       this.logger.error(
         `ALERT could not read fees for order ${orderId}: ${(err as Error).message}`,
       );
-    }
-  }
-
-  /** Full refund of a payment that can't hold a spot (late or duplicate); X07 once it is created. */
-  async refundLatePayment(orderId: string, paymentIntentId: string | null): Promise<void> {
-    if (!paymentIntentId) {
-      this.logger.error(`ALERT order ${orderId} needs a manual refund (no payment intent)`);
-      return;
-    }
-    try {
-      await this.stripe.refundPayment(paymentIntentId, `order:${orderId}:refund`);
-      await this.db.transaction((em) =>
-        recordEvent(em, OrderEvent.RefundInitiated, 'order', orderId),
-      );
-    } catch (err) {
-      this.logger.error(`ALERT refund failed for order ${orderId}: ${(err as Error).message}`);
     }
   }
 

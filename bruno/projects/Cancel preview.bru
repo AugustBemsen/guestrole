@@ -1,0 +1,33 @@
+meta {
+  name: Cancel preview
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/cancel
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("answers the CM05 counts and refund totals", function () {
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      for (const k of ["paidOrders", "gifts", "pendingCheckouts"]) expect(res.body[k]).to.be.a("number");
+      expect(res.body.gifts).to.be.at.most(res.body.paidOrders);
+      expect(res.body.title).to.be.a("string");
+      expect(res.body.refundTotals).to.be.an("array");
+      expect(["full", "net_of_stripe_fee"]).to.include(res.body.refundPolicy);
+    }
+  });
+}
+
+docs {
+  CM05, shown before the creator cancels (GR-24): paid orders and gifts that will be refunded, fans on Stripe right
+  now, and the total to refund per currency. `title` is what the creator types to confirm.
+}

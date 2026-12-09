@@ -1,12 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { ActionTokenPurpose, PaymentStatus } from '@guestrole/shared';
-import { DataSource, type EntityManager } from 'typeorm';
+import { ActionTokenPurpose, PaymentStatus, RefundStatus } from '@guestrole/shared';
+import { DataSource, type EntityManager, In } from 'typeorm';
 import { Creator } from '../creators/creator.entity';
 import { rolePagePath } from '../creators/slug';
 import { Project } from '../projects/entities/project.entity';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Order } from '../orders/entities/order.entity';
+import { Refund } from './entities/refund.entity';
 
 /** What F06 shows. */
 export type OrderViewStatus = 'pending' | 'paid' | 'failed' | 'refunding' | 'refunded' | 'disputed';
@@ -28,12 +29,16 @@ export interface OrderStatusView {
 
 export const orderRef = (orderId: string) => orderId.slice(0, 8).toUpperCase();
 
-export function viewStatus(order: Pick<Order, 'paymentStatus' | 'needsRefund'>): OrderViewStatus {
+/** `refundOwed`: a refund is on its way for this order (project cancelled, GR-24). */
+export function viewStatus(
+  order: Pick<Order, 'paymentStatus' | 'needsRefund'>,
+  refundOwed = false,
+): OrderViewStatus {
   switch (order.paymentStatus) {
     case PaymentStatus.Pending:
       return 'pending';
     case PaymentStatus.Paid:
-      return order.needsRefund ? 'refunding' : 'paid';
+      return order.needsRefund || refundOwed ? 'refunding' : 'paid';
     case PaymentStatus.Refunded:
       return 'refunded';
     case PaymentStatus.Disputed:
@@ -65,7 +70,13 @@ export class OrderStatusService {
       castingPath: await castingPath(this.db.manager, s.projectId, s.roleId),
       orderId: order.id,
       orderRef: orderRef(order.id),
-      status: viewStatus(order),
+      status: viewStatus(
+        order,
+        await this.db.getRepository(Refund).existsBy({
+          orderId: order.id,
+          status: In([RefundStatus.Pending, RefundStatus.Requested]),
+        }),
+      ),
       role: s.name,
       project: s.projectTitle,
       creator: s.creatorDisplayName,
