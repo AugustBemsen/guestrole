@@ -46,6 +46,7 @@ pnpm db:migrate              # apply migrations
 pnpm db:seed                 # demo creator, draft project and two roles (safe to re-run)
 pnpm db:migration:generate migrations/<Name>   # diff entities against the DB into apps/api/migrations
 pnpm api:test                # run the Bruno collection against the running API (pnpm dev)
+pnpm ledger:reconcile --project <id>  # compare a project's ledger with Stripe (read only; exit 1 on differences)
 pnpm format | format:check
 ```
 

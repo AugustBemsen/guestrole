@@ -18,6 +18,7 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @guestrole/api migration:run",
     "db:seed": "pnpm --filter @guestrole/api db:seed",
+    "ledger:reconcile": "pnpm --filter @guestrole/api ledger:reconcile",
     "db:migration:generate": "pnpm --filter @guestrole/api migration:generate",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

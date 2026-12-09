@@ -9,7 +9,15 @@ import {
   REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
 } from './auth.config';
-import { ForgotPasswordDto, LoginDto, RegisterDto, ResetPasswordDto, TokenDto } from './auth.dto';
+import {
+  ChangeEmailDto,
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  LoginDto,
+  RegisterDto,
+  ResetPasswordDto,
+  TokenDto,
+} from './auth.dto';
 import { AllowUnverified, CreatorAuthGuard, CurrentUser } from './auth.guard';
 import { AuthService, type Session, type SessionUser } from './auth.service';
 
@@ -96,6 +104,38 @@ export class AuthController {
     await this.auth.resetPassword(dto.token, dto.password);
     this.clearCookies(res);
     return { ok: true };
+  }
+
+  /** C11: send a confirmation link to a new login email (needs the current password). 5 per hour. */
+  @Post('email')
+  @HttpCode(200)
+  @UseGuards(CreatorAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: ONE_HOUR } })
+  changeEmail(@CurrentUser() user: SessionUser, @Body() dto: ChangeEmailDto) {
+    return this.auth.requestEmailChange(user.id, dto.newEmail, dto.password);
+  }
+
+  /** The link sent to the new address. No session needed: the token is the credential. */
+  @Post('email/confirm')
+  @HttpCode(200)
+  confirmEmail(@Body() dto: TokenDto) {
+    return this.auth.confirmEmailChange(dto.token);
+  }
+
+  /** C11: ends every other session; this one continues with fresh cookies. 5 per 15 minutes. */
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(CreatorAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES } })
+  async changePassword(
+    @CurrentUser() user: SessionUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.withCookies(
+      res,
+      await this.auth.changePassword(user.id, dto.currentPassword, dto.newPassword),
+    );
   }
 
   @Get('me')

@@ -29,4 +29,12 @@ export class User extends CoreEntity {
   /** Bumped to revoke every session (password reset, logout everywhere). */
   @Column({ type: 'int', default: 0 })
   sessionVersion!: number;
+
+  /** A new login email waiting for its confirmation link (C11). Lowercased. */
+  @Column({ type: 'varchar', length: 320, nullable: true, select: false })
+  pendingEmail!: string | null;
+
+  /** When the creator asked support to delete the account (C11, Q11 default). */
+  @Column({ type: 'timestamptz', nullable: true })
+  deletionRequestedAt!: Date | null;
 }

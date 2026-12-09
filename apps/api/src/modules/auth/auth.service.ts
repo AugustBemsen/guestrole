@@ -6,12 +6,14 @@ import {
   Inject,
   Injectable,
   UnauthorizedException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   ActionTokenPurpose,
+  CHANGE_EMAIL_TTL_SECONDS,
   GUIDELINES_VERSION,
   REFRESH_TOKEN_TTL_SECONDS,
   RESET_PASSWORD_TTL_SECONDS,
@@ -203,6 +205,137 @@ export class AuthService {
       idempotencyKey: `user:${user.id}:C-E03:password:${user.sessionVersion}`,
       data: { changed: 'password', supportEmail: this.emailConfig.supportEmail },
     });
+  }
+
+  /**
+   * C11 change of login email: confirm the password, then send a link to the
+   * new address (C-E01, 24 h). The login email only changes when that link is
+   * used, so a typo can't lock the creator out.
+   */
+  async requestEmailChange(
+    userId: string,
+    newEmail: string,
+    password: string,
+  ): Promise<{ pendingEmail: string }> {
+    const user = await this.withPassword(userId);
+    await this.assertPassword(user, password);
+    if (newEmail === user.email) {
+      throw new UnprocessableEntityException({
+        error: 'same_email',
+        message: 'That is already your email.',
+      });
+    }
+    if (await this.dataSource.getRepository(User).existsBy({ email: newEmail })) {
+      throw new ConflictException({
+        error: 'email_taken',
+        message: 'Another account uses this email.',
+      });
+    }
+    await this.dataSource.getRepository(User).update(user.id, { pendingEmail: newEmail });
+    await this.tokens.revokeAll(ActionTokenPurpose.ChangeEmail, user.id);
+    const { token } = await this.tokens.issue(
+      ActionTokenPurpose.ChangeEmail,
+      user.id,
+      CHANGE_EMAIL_TTL_SECONDS,
+    );
+    await this.emails.send({
+      template: 'C-E01',
+      to: newEmail,
+      idempotencyKey: `user:${user.id}:C-E01:change:${hashToken(token).slice(0, 16)}`,
+      data: {
+        verifyUrl: this.emails.webUrl(`/auth/email/confirm?token=${encodeURIComponent(token)}`),
+      },
+    });
+    return { pendingEmail: newEmail };
+  }
+
+  /** The link from the new address: switch the login email and tell the old address (C-E03). */
+  async confirmEmailChange(rawToken: string): Promise<{ email: string }> {
+    const { user, oldEmail } = await this.dataSource.transaction(async (em) => {
+      const token = await this.tokens.consume(ActionTokenPurpose.ChangeEmail, rawToken, em);
+      if (!token) {
+        throw new GoneException({
+          error: 'link_expired',
+          message: 'This link has expired or was already used',
+        });
+      }
+      const users = em.getRepository(User);
+      const current = await users
+        .createQueryBuilder('u')
+        .addSelect('u.pendingEmail')
+        .setLock('pessimistic_write')
+        .where('u.id = :id', { id: token.subjectId })
+        .getOneOrFail();
+      if (!current.pendingEmail) {
+        throw new GoneException({
+          error: 'link_expired',
+          message: 'This link has expired or was already used',
+        });
+      }
+      if (await users.existsBy({ email: current.pendingEmail })) {
+        throw new ConflictException({
+          error: 'email_taken',
+          message: 'Another account uses this email.',
+        });
+      }
+      await users.update(current.id, {
+        email: current.pendingEmail,
+        pendingEmail: null,
+        emailVerifiedAt: new Date(),
+      });
+      return { user: await users.findOneByOrFail({ id: current.id }), oldEmail: current.email };
+    });
+    await this.emails.send({
+      template: 'C-E03',
+      to: oldEmail,
+      idempotencyKey: `user:${user.id}:C-E03:email:${hashToken(rawToken).slice(0, 16)}`,
+      data: { changed: 'email', supportEmail: this.emailConfig.supportEmail },
+    });
+    return { email: user.email };
+  }
+
+  /** C11 change password: ends every session (this one gets a new one) and sends C-E03. */
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<Session> {
+    const user = await this.withPassword(userId);
+    await this.assertPassword(user, currentPassword);
+    const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+    await this.dataSource.transaction(async (em) => {
+      await em.getRepository(User).update(user.id, {
+        passwordHash,
+        sessionVersion: () => 'session_version + 1',
+      });
+      await this.tokens.revokeAll(ActionTokenPurpose.RefreshSession, user.id, em);
+    });
+    const updated = await this.dataSource.getRepository(User).findOneByOrFail({ id: user.id });
+    await this.emails.send({
+      template: 'C-E03',
+      to: updated.email,
+      idempotencyKey: `user:${user.id}:C-E03:password:${updated.sessionVersion}`,
+      data: { changed: 'password', supportEmail: this.emailConfig.supportEmail },
+    });
+    return this.startSession(user.id);
+  }
+
+  private withPassword(userId: string) {
+    return this.dataSource
+      .getRepository(User)
+      .createQueryBuilder('u')
+      .addSelect('u.passwordHash')
+      .where('u.id = :userId', { userId })
+      .getOneOrFail();
+  }
+
+  private async assertPassword(user: User, password: string) {
+    if (!(await argon2.verify(user.passwordHash, password).catch(() => false))) {
+      throw new UnprocessableEntityException({
+        error: 'wrong_password',
+        message: 'Your current password is not right.',
+      });
+    }
   }
 
   /** Checks an access JWT against the user's current session version. */

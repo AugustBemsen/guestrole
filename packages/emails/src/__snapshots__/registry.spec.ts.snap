@@ -1,5 +1,24 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`email templates > A-DEL renders 1`] = `
+{
+  "subject": "Account deletion request: Demo Creator",
+  "text": "GUESTROLE
+
+
+ACCOUNT DELETION REQUEST
+
+Creator Demo Creator (00000000-0000-0000-0000-000000000001, creator@guestrole.test) asked to delete their account on 9 December 2026. The checks passed: no active project and no refunds in progress.
+
+Confirm with the creator, settle any remaining payouts, then delete the account.
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > C-E01 renders 1`] = `
 {
   "subject": "Verify your email",
@@ -190,6 +209,29 @@ YOUR PROJECT WAS CANCELLED
 The Midnight Heist was cancelled. 3 paid orders are being refunded ($75.00); each fan is told when their refund starts and when it is confirmed.
 
 Your cast’s materials are no longer available to you. You can start a new project at any time.
+
+View earnings https://guestrole.test/studio/earnings
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > C-E13 renders 1`] = `
+{
+  "subject": "Your earnings were updated",
+  "text": "GUESTROLE
+
+
+YOUR EARNINGS WERE UPDATED
+
+$64.41 from 3 orders is now eligible for payout, according to verified payment status.
+
+$21.47 from 1 order has been paid out, according to verified payment status.
+
+Payouts are made by the GuestRole team; there is nothing you need to do.
 
 View earnings https://guestrole.test/studio/earnings
 

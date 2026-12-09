@@ -5,16 +5,30 @@ import type {
   FinishCastingPreview,
   ProjectDetail,
   ProjectFieldsInput,
+  ProjectListItem,
   PublishCheck,
   ReleaseProjectInput,
   ReleaseProjectPreview,
   ReleaseProjectResult,
 } from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HOME_QUERY_KEY, PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
+import {
+  HOME_QUERY_KEY,
+  PROJECTS_LIST_QUERY_KEY,
+  PROJECTS_QUERY_KEY,
+  ROLES_QUERY_KEY,
+} from './keys';
 import { uploadPublicImage } from './public-image';
 
 const projectKey = (projectId: string) => [...PROJECTS_QUERY_KEY, projectId] as const;
+
+/** C09 Projects (GR-26): every project, newest first; released and cancelled are `readOnly`. */
+export function useProjects() {
+  return useQuery({
+    queryKey: PROJECTS_LIST_QUERY_KEY,
+    queryFn: () => apiClient.get<ProjectListItem[]>('/projects'),
+  });
+}
 
 /** C08 / C15: the creator's own project with its roles. */
 export function useProject(projectId: string | undefined) {

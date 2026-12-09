@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type {
+  ChargeSummary,
   CheckoutSession,
   CheckoutSessionInput,
   ConnectAccount,
@@ -24,12 +25,36 @@ export class FakeStripe {
   failRefunds = 0;
   /** Stripe fee returned for every payment. */
   feeCents = 88;
+  /** Charges by payment intent, for the ledger reconcile. Add one with `charge()`. */
+  charges = new Map<string, ChargeSummary>();
+
+  /** Stripe took a payment: the charge the webhook's payment intent points to. */
+  charge(paymentIntentId: string, amountCents: number, currency = 'usd') {
+    this.charges.set(paymentIntentId, {
+      chargeId: `ch_for_${paymentIntentId}`,
+      currency,
+      amountCents,
+      refundedCents: 0,
+      feeCents: this.feeCents,
+      disputed: false,
+    });
+  }
+
+  /** A dispute was opened on the charge. */
+  dispute(paymentIntentId: string) {
+    this.charges.get(paymentIntentId)!.disputed = true;
+  }
 
   install(gateway: StripeGateway) {
     vi.spyOn(gateway, 'retrievePaymentDetails').mockImplementation(async (pi) => ({
       chargeId: `ch_for_${pi}`,
       feeCents: this.feeCents,
     }));
+    vi.spyOn(gateway, 'retrieveChargeSummary').mockImplementation(async (pi) => {
+      const charge = this.charges.get(pi);
+      if (!charge) throw new Error(`No such payment_intent: '${pi}'`);
+      return { ...charge };
+    });
     vi.spyOn(gateway, 'refundPayment').mockImplementation(
       async (paymentIntentId, idempotencyKey, amountCents) => {
         if (this.failRefunds > 0) {
@@ -45,6 +70,10 @@ export class FakeStripe {
         });
         const id = uniq('re_');
         this.refundIds.set(idempotencyKey, id);
+        const charge = this.charges.get(paymentIntentId);
+        if (charge) {
+          charge.refundedCents += amountCents ?? charge.amountCents - charge.refundedCents;
+        }
         return { id, status: 'succeeded' };
       },
     );

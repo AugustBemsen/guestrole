@@ -1,0 +1,33 @@
+meta {
+  name: List projects
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/projects
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("lists the creator's projects with read-only flags and stats", function () {
+    expect([200, 401, 403]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body).to.be.an("array");
+      for (const p of res.body) {
+        expect(p.readOnly).to.equal(p.status === "released" || p.status === "cancelled");
+        expect(p.stats.earnings).to.be.an("array");
+      }
+    }
+  });
+}
+
+docs {
+  C09 Projects (GR-26). Every project of the creator, newest first. Released and cancelled projects are read
+  only. `stats`: live roles, total spots, paid spots (late payments excluded) and ledger totals per currency.
+}

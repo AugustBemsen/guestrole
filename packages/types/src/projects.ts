@@ -1,3 +1,4 @@
+import type { LedgerTotals } from './earnings';
 import type { AvatarUploadTicket } from './profile';
 import type { RoleSummary } from './roles';
 
@@ -174,4 +175,28 @@ export interface ReleaseProjectResult {
   hostKnown: boolean;
   /** False when it was already released: nothing was sent again. */
   changed: boolean;
+}
+
+/** C09 Projects (GR-26): `GET /projects`, every project of the creator, newest first. */
+export interface ProjectListItem {
+  id: string;
+  shortId: string;
+  status: 'draft' | 'casting_open' | 'in_production' | 'released' | 'cancelled';
+  title: string | null;
+  artworkUrl: string | null;
+  /** Released and cancelled projects can't be edited. */
+  readOnly: boolean;
+  createdAt: string;
+  publishedAt: string | null;
+  closedAt: string | null;
+  releasedAt: string | null;
+  cancelledAt: string | null;
+  releaseUrl: string | null;
+  stats: {
+    roles: number;
+    totalSpots: number;
+    /** Paid spots (late payments excluded). */
+    spotsSold: number;
+    earnings: LedgerTotals[];
+  };
 }

@@ -62,3 +62,26 @@ export class ResetPasswordDto extends TokenDto {
   @MaxLength(200)
   password!: string;
 }
+
+/** C11: a new login email, confirmed with the current password. */
+export class ChangeEmailDto {
+  @Transform(lower)
+  @IsEmail()
+  @MaxLength(320)
+  newEmail!: string;
+
+  @IsString()
+  @MaxLength(200)
+  password!: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @MaxLength(200)
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(PASSWORD_MIN_LENGTH)
+  @MaxLength(200)
+  newPassword!: string;
+}

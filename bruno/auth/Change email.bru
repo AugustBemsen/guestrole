@@ -1,0 +1,35 @@
+meta {
+  name: Change email
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/auth/email
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "newEmail": "new-address@example.com",
+    "password": "not the current password"
+  }
+}
+
+tests {
+  test("needs the current password", function () {
+    // With the right password: 200 { pendingEmail } and C-E01 goes to the new address.
+    expect([401, 403, 422]).to.include(res.status);
+    if (res.status === 422) expect(res.body.error).to.equal("wrong_password");
+  });
+}
+
+docs {
+  C11 (GR-26). 422 `wrong_password` or `same_email`, 409 `email_taken`. The login email changes only when the
+  link sent to the new address is used (24 hours). 5 per hour.
+}

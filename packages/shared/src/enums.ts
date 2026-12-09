@@ -103,6 +103,8 @@ export const ActionTokenPurpose = {
   ParticipantAccess: 'participant_access',
   /** A cast update's private media, one per recipient (`/u/{token}`, GR-22). */
   UpdateMedia: 'update_media',
+  /** Confirms a new login email (C11, GR-26); the subject is the user. */
+  ChangeEmail: 'change_email',
 } as const;
 export type ActionTokenPurpose = (typeof ActionTokenPurpose)[keyof typeof ActionTokenPurpose];
 
@@ -157,3 +159,13 @@ export const UpdateDeliveryStatus = {
   Skipped: 'skipped',
 } as const;
 export type UpdateDeliveryStatus = (typeof UpdateDeliveryStatus)[keyof typeof UpdateDeliveryStatus];
+
+/** A payout to a creator recorded by an admin (manual until the P0 payout decision, GR-26). */
+export const PayoutRecordStatus = {
+  /** Recorded; the transfer is not confirmed yet. */
+  Pending: 'pending',
+  /** Transfer made: its orders are `paid`. */
+  Paid: 'paid',
+  Failed: 'failed',
+} as const;
+export type PayoutRecordStatus = (typeof PayoutRecordStatus)[keyof typeof PayoutRecordStatus];

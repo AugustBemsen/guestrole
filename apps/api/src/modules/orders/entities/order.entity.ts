@@ -136,6 +136,10 @@ export class Order extends CoreEntity {
   @Column({ type: 'timestamptz', nullable: true })
   eligibleAt!: Date | null;
 
+  /** The payout status the creator was last emailed about (C-E13, batched daily). */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  payoutNotifiedStatus!: string | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   reservationExpiresAt!: Date | null;
 

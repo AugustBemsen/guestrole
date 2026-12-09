@@ -12,6 +12,8 @@ export const MONITORED_JOBS = {
   'update-deliveries': 20 * 60_000,
   /** Hourly: earnings become payable after the review window (GR-25). */
   'payout-eligibility': 3 * 3600_000,
+  /** Daily at 09:00 UTC: C-E13 earnings notices (GR-26). */
+  'earnings-notices': 26 * 3600_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

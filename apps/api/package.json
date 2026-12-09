@@ -16,6 +16,7 @@
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
     "db:seed": "ts-node -r tsconfig-paths/register src/database/seeds/seed.ts",
     "stripe:spike": "ts-node scripts/stripe-spike/spike.ts",
+    "ledger:reconcile": "ts-node scripts/ledger-reconcile.ts",
     "test:harness": "vitest run -c vitest.e2e.config.ts test/harness"
   },
   "dependencies": {

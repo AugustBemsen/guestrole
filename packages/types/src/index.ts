@@ -14,3 +14,5 @@ export * from './casting';
 export * from './home';
 export * from './materials';
 export * from './updates';
+export * from './earnings';
+export * from './settings';

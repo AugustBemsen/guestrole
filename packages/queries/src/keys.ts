@@ -22,6 +22,12 @@ export const PROFILE_QUERY_KEY = ['profile'] as const;
 export const SLUG_AVAILABILITY_QUERY_KEY = ['profile', 'slug-available'] as const;
 
 export const PROJECTS_QUERY_KEY = ['projects'] as const;
+export const PROJECTS_LIST_QUERY_KEY = ['projects', 'list'] as const;
+
+/** C10 earnings (GR-26): summary and per-order pages. */
+export const EARNINGS_QUERY_KEY = ['earnings'] as const;
+
+export const ACCOUNT_DELETION_QUERY_KEY = ['account', 'deletion'] as const;
 
 /** Public casting pages (GR-11); availability changes, so keep staleTime short. */
 export const PUBLIC_CASTING_QUERY_KEY = ['public-casting'] as const;
