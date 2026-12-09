@@ -7,10 +7,12 @@ import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
 import { ActionTokensService } from '../../src/modules/auth/action-tokens.service';
+import { CheckoutService } from '../../src/modules/checkout/checkout.service';
 import { ReservationSweeperJob } from '../../src/modules/checkout/reservation-sweeper.job';
 import { EmailOutboxJob } from '../../src/modules/emails/email-outbox.job';
 import { EmailEvent } from '../../src/modules/emails/entities/email-event.entity';
 import { Order } from '../../src/modules/orders/entities/order.entity';
+import { Participant } from '../../src/modules/orders/entities/participant.entity';
 import type { Role } from '../../src/modules/roles/entities/role.entity';
 import { Spot } from '../../src/modules/roles/entities/spot.entity';
 import { StripeGateway } from '../../src/modules/stripe/stripe.gateway';
@@ -96,6 +98,40 @@ describe('webhook replay (harness)', () => {
     );
     const emails = await emailsFor(orderId);
     expect(emails.map((e) => e.template).sort()).toEqual(['C-E06', 'F01']);
+  });
+
+  it('one fan paid twice (two tabs), both webhooks at once, 5 rounds: 1 cast order, 1 refund, no deadlock', async () => {
+    for (let round = 0; round < 5; round++) {
+      const role = await openRole(2);
+      const p = await makeCompleteParticipant(db, role);
+      const { token } = await app
+        .get(ActionTokensService)
+        .issue(ActionTokenPurpose.ParticipantDraft, p.id, 3600);
+      const pay = () =>
+        request(server()).post('/api/checkout').set('X-Participant-Token', token).expect(200);
+      const first = (await pay()).body.orderId as string;
+      // Released without Stripe noticing, so the fan can start a second checkout.
+      await app.get(CheckoutService).release(first);
+      const second = (await pay()).body.orderId as string;
+
+      const results = await Promise.all(
+        [first, second].map((id) =>
+          deliver(stripeEvent('checkout.session.completed', sessionObject(id))),
+        ),
+      );
+      expect(results.map((r) => r.status)).toEqual([200, 200]);
+
+      const orders = await db.getRepository(Order).findBy({ roleId: role.id });
+      const kept = orders.filter((o) => o.paymentStatus === PaymentStatus.Paid && !o.needsRefund);
+      const refunded = orders.filter((o) => o.needsRefund);
+      expect(kept).toHaveLength(1);
+      expect(refunded).toHaveLength(1);
+      expect(await db.getRepository(Spot).countBy({ roleId: role.id, state: SpotState.Sold })).toBe(
+        1,
+      );
+      const linked = await db.getRepository(Participant).findOneByOrFail({ id: p.id });
+      expect(linked.orderId).toBe(kept[0].id);
+    }
   });
 
   it('expired then completed, spot still free: paid', async () => {
