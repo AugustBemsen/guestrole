@@ -219,3 +219,10 @@ export const CASTING_CLOSING_NOTICE_HOURS = 24;
 
 /** C-E09: a production reminder after this many days in production without a Cast Update (default). */
 export const PRODUCTION_REMINDER_DAYS = 30;
+
+/** Mystery gifts (GR-29): the claim link works this long after payment (default, P0 gift decision). */
+export const GIFT_CLAIM_TTL_DAYS = 30;
+/** Optional note from the buyer to the recipient. */
+export const GIFT_MESSAGE_MAX_LENGTH = 300;
+/** At most one G01 resend per gift per hour from the management page. */
+export const GIFT_RESEND_WINDOW_SECONDS = 3600;

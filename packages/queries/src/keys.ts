@@ -33,3 +33,6 @@ export const ACCOUNT_DELETION_QUERY_KEY = ['account', 'deletion'] as const;
 export const PUBLIC_CASTING_QUERY_KEY = ['public-casting'] as const;
 
 export const HOME_QUERY_KEY = ['home'] as const;
+
+/** F07 gift management (GR-29), by management token. */
+export const GIFT_MANAGE_QUERY_KEY = ['gifts', 'manage'] as const;

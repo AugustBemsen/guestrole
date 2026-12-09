@@ -11,5 +11,6 @@ import { CastingService } from './casting.service';
     { provide: CASTING_CONFIG, useFactory: () => castingConfigFromEnv() },
     CastingService,
   ],
+  exports: [CASTING_CONFIG],
 })
 export class CastingModule {}

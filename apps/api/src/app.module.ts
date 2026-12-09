@@ -7,6 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { QueryFailedFilter } from './common/query-failed.filter';
 import { buildDataSourceOptions } from './database/database.config';
 import { CheckoutModule } from './modules/checkout/checkout.module';
+import { GiftsModule } from './modules/gifts/gifts.module';
 import { CreatorsModule } from './modules/creators/creators.module';
 import { ActionTokensModule } from './modules/auth/action-tokens.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -58,6 +59,7 @@ import { EarningsModule } from './modules/earnings/earnings.module';
     EarningsModule,
     StripeModule,
     CheckoutModule,
+    GiftsModule,
     PaymentsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],

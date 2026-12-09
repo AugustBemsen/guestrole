@@ -1,4 +1,5 @@
 import {
+  GIFT_CLAIM_TTL_DAYS,
   MaterialAccessState,
   MaterialsStatus,
   PaymentStatus,
@@ -10,6 +11,7 @@ import {
 import type { EntityManager } from 'typeorm';
 import { releaseOrder } from '../checkout/checkout.service';
 import { OrderEvent, recordEvent } from '../events/domain-events';
+import { Gift } from '../gifts/entities/gift.entity';
 import { Material } from '../materials/entities/material.entity';
 import { Order } from '../orders/entities/order.entity';
 import { Participant } from '../orders/entities/participant.entity';
@@ -112,8 +114,42 @@ export async function fulfilPaidOrder(
       { accessState: MaterialAccessState.Available },
     );
   }
+  if (order.isGift) await activateGift(em, order);
   await recordEvent(em, OrderEvent.Paid, 'order', order.id, { roleId: order.roleId });
   return { kind: 'paid', orderId: order.id, paymentIntentId, supersededSessionId };
+}
+
+/**
+ * A paid mystery gift (GR-29): the claim window starts now and the recipient's participant row exists, with no
+ * email yet (the recipient adds it, verifies it and uploads their own photos when they claim, GR-30).
+ */
+async function activateGift(em: EntityManager, order: Order) {
+  const gift = await em
+    .getRepository(Gift)
+    .createQueryBuilder('g')
+    .addSelect('g.recipientName')
+    .setLock('pessimistic_write')
+    .where('g.orderId = :orderId', { orderId: order.id })
+    .getOne();
+  if (!gift) return;
+  if (!gift.claimExpiresAt) {
+    await em
+      .createQueryBuilder()
+      .update(Gift)
+      .set({ claimExpiresAt: () => `now() + interval '${GIFT_CLAIM_TTL_DAYS} days'` })
+      .where('id = :id', { id: gift.id })
+      .execute();
+  }
+  if (!(await em.getRepository(Participant).existsBy({ orderId: order.id }))) {
+    const inserted = await em.getRepository(Participant).insert({
+      roleId: order.roleId,
+      orderId: order.id,
+      name: gift.recipientName,
+      email: null,
+      materialsStatus: MaterialsStatus.Incomplete,
+    });
+    await em.update(Order, order.id, { participantId: inserted.identifiers[0].id as string });
+  }
 }
 
 /** The fan the order was started for (orders before participant_id: by order_id), locked. */

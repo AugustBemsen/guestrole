@@ -34,6 +34,7 @@
         "STRIPE_*",
         "JOBS_ENABLED",
         "GIFTS_ENABLED",
+        "GIFT_TOKEN_SECRET",
         "EMAIL_*",
         "RESEND_API_KEY",
         "SUPPORT_EMAIL",

@@ -15,4 +15,13 @@ export interface OrderStatusView {
   currency: string;
   /** Role page to link back to on failure: `/{slug}/{projectShortId}/roles/{roleId}`. */
   castingPath: string;
+  /**
+   * A mystery gift (GR-29): F06 shows the claim link to copy and share once the payment is confirmed.
+   * Null for a normal order.
+   */
+  gift: {
+    recipientName: string | null;
+    claimUrl: string | null;
+    claimExpiresAt: string | null;
+  } | null;
 }

@@ -203,6 +203,18 @@ export const SAMPLE_DATA: EmailTemplateData = {
     supportEmail: 'support@guestrole.test',
     caseId: 'CASE-1042',
   },
+  G01: {
+    role: 'Getaway Driver',
+    project: 'The Midnight Heist',
+    recipientName: 'Sam',
+    claimUrl: 'https://guestrole.test/claim/sample',
+    manageUrl: 'https://guestrole.test/gift/manage/sample',
+    claimBy: '8 January 2027',
+    orderRef: 'GR-7F3A2C',
+    amountCents: 2500,
+    currency: 'usd',
+    receiptUrl: 'https://guestrole.test/order/o1/status?t=sample',
+  },
   G03: {
     project: 'The Midnight Heist',
     policyText: '[Approved claim deadline, set by GR-18]',

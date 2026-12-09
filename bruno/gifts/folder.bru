@@ -1,0 +1,15 @@
+meta {
+  name: Gifts
+  seq: 20
+}
+
+docs {
+  Mystery gifts (GR-29). No accounts and no participant token: the buyer fills the F05 gift form and pays. The
+  webhook sells the spot, creates the recipient's empty participant and starts the 30-day claim window. The buyer
+  gets G01 with the claim link (to share) and a private management link (F07, `/gift/manage/{token}`).
+
+  `checkoutKey` is a UUID the form generates once; the same key reuses the open Stripe session. Set `giftCheckoutKey`
+  and `giftManageToken` in the environment to try these against a real gift.
+
+  Errors: `gifts_disabled` (404), `link_invalid` (404), `gift_not_active` (409), and the checkout codes.
+}
