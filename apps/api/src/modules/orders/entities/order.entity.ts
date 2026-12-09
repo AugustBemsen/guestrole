@@ -1,0 +1,115 @@
+import { DEFAULT_CURRENCY, PaymentStatus, PayoutStatus } from '@guestrole/shared';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { CoreEntity } from '../../../common/core.entity';
+import { Role } from '../../roles/entities/role.entity';
+import { Spot } from '../../roles/entities/spot.entity';
+
+/** Immutable copy of the role as the buyer saw it at checkout. */
+export interface RoleSnapshot {
+  roleId: string;
+  projectId: string;
+  name: string;
+  typeLabel: string | null;
+  description: string | null;
+  promisedAppearance: string | null;
+  priceCents: number;
+  currency: string;
+  projectTitle: string | null;
+  creatorDisplayName: string;
+  releaseEstimate: string | null;
+}
+
+/**
+ * A purchase of one spot. The migration adds a partial unique index so a spot
+ * has at most one live (pending or paid) order. Amounts are integer cents;
+ * the server computes them, never the client.
+ */
+@Entity('orders')
+@Index('UQ_orders_one_live_per_spot', ['spotId'], {
+  unique: true,
+  where: `"payment_status" IN ('pending', 'paid')`,
+})
+@Check(
+  'CHK_orders_amounts',
+  `"gross_cents" >= 0 AND "commission_cents" >= 0 AND "commission_cents" <= "gross_cents" AND "refunded_cents" >= 0 AND "refunded_cents" <= "gross_cents" AND ("stripe_fee_cents" IS NULL OR "stripe_fee_cents" >= 0)`,
+)
+export class Order extends CoreEntity {
+  @Index()
+  @Column({ type: 'uuid' })
+  roleId!: string;
+
+  @ManyToOne(() => Role, { onDelete: 'RESTRICT' })
+  @JoinColumn()
+  role?: Role;
+
+  @Column({ type: 'uuid' })
+  spotId!: string;
+
+  @ManyToOne(() => Spot, { onDelete: 'RESTRICT' })
+  @JoinColumn()
+  spot?: Spot;
+
+  @Column({ default: false })
+  isGift!: boolean;
+
+  @Column({ length: 120 })
+  buyerName!: string;
+
+  @Column({ length: 320, select: false })
+  buyerEmail!: string;
+
+  @Column({ type: 'jsonb' })
+  roleSnapshot!: RoleSnapshot;
+
+  @Index({ unique: true, where: '"stripe_checkout_session_id" IS NOT NULL' })
+  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
+  stripeCheckoutSessionId!: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
+  stripePaymentIntentId!: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
+  stripeChargeId!: string | null;
+
+  @Column({ type: 'int' })
+  grossCents!: number;
+
+  @Column({ type: 'int' })
+  commissionCents!: number;
+
+  @Column({ type: 'int', nullable: true })
+  stripeFeeCents!: number | null;
+
+  @Column({ type: 'int', default: 0 })
+  refundedCents!: number;
+
+  @Column({ type: 'int', nullable: true })
+  netCents!: number | null;
+
+  @Column({ type: 'char', length: 3, default: DEFAULT_CURRENCY })
+  currency!: string;
+
+  @Index()
+  @Column({
+    type: 'enum',
+    enum: Object.values(PaymentStatus),
+    enumName: 'payment_status',
+    default: PaymentStatus.Pending,
+  })
+  paymentStatus!: PaymentStatus;
+
+  @Column({
+    type: 'enum',
+    enum: Object.values(PayoutStatus),
+    enumName: 'payout_status',
+    default: PayoutStatus.Pending,
+  })
+  payoutStatus!: PayoutStatus;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  reservationExpiresAt!: Date | null;
+
+  /** Paid after its spot was gone (late payment): refund in full, never oversell. */
+  @Column({ default: false })
+  needsRefund!: boolean;
+}

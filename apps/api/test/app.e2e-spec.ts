@@ -4,17 +4,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { createApp } from '../src/app';
+import { makeCreator, uniq } from './fixtures';
 
 // Needs a migrated Postgres (pnpm db:up && pnpm db:migrate, or the CI service).
-// Rows get a run-unique handle so the test never touches your local data.
+// Rows get run-unique values so the test never touches your local data.
 describe('API (e2e)', () => {
   let app: INestApplication;
-  const run = Date.now().toString(36);
+  let db: DataSource;
 
   beforeAll(async () => {
     app = await createApp();
     await app.init();
+    db = app.get(DataSource);
   });
 
   afterAll(() => app.close());
@@ -24,39 +27,36 @@ describe('API (e2e)', () => {
     expect(res.body.status).toBe('ok');
   });
 
-  it('creates, filters with field selection, and rejects bad input', async () => {
+  it('lists public creators with field selection and hides private columns', async () => {
     const server = app.getHttpServer();
-    const active = `t${run}-a`;
-    const inactive = `t${run}-b`;
-    await request(server)
-      .post('/api/creators')
-      .send({ displayName: 'A', handle: active })
-      .expect(201);
-    await request(server)
-      .post('/api/creators')
-      .send({ displayName: 'B', handle: inactive, isActive: false })
-      .expect(201);
+    const slug = uniq('c');
+    const creator = await makeCreator(db, { slug, stripeAccountId: 'acct_test' });
 
     const res = await request(server)
       .get('/api/creators')
-      .query({ fields: 'handle', filter: [`handle||$starts||t${run}`, 'isActive||$eq||true'] })
+      .query({ fields: 'slug', filter: [`slug||$eq||${slug}`] })
       .expect(200);
     expect(res.body.total).toBe(1);
-    expect(res.body.data[0]).toEqual({ id: expect.any(String), handle: active });
+    expect(res.body.data[0]).toEqual({ id: creator.id, slug });
 
-    // Unique handle -> 409, unknown/read-only fields -> 400
+    const one = await request(server).get(`/api/creators/${creator.id}`).expect(200);
+    expect(one.body).not.toHaveProperty('stripeAccountId');
+    expect(one.body).not.toHaveProperty('userId');
+    expect(one.body).not.toHaveProperty('avatarKey');
+
+    // Private columns can't be selected or filtered on.
+    const fields = await request(server)
+      .get(`/api/creators/${creator.id}`)
+      .query({ fields: 'stripeAccountId' })
+      .expect(200);
+    expect(fields.body).not.toHaveProperty('stripeAccountId');
     await request(server)
-      .post('/api/creators')
-      .send({ displayName: 'C', handle: active })
-      .expect(409);
-    await request(server)
-      .post('/api/creators')
-      .send({ displayName: 'D', handle: `t${run}-d`, id: 'x' })
+      .get('/api/creators')
+      .query({ filter: 'stripeAccountId||$eq||acct_test' })
       .expect(400);
 
-    // Soft delete hides the row from reads
-    const id = res.body.data[0].id;
-    await request(server).delete(`/api/creators/${id}`).expect(200);
-    await request(server).get(`/api/creators/${id}`).expect(404);
+    // Read-only resource: no write routes.
+    await request(server).post('/api/creators').send({ displayName: 'X' }).expect(404);
+    await request(server).delete(`/api/creators/${creator.id}`).expect(404);
   });
 });

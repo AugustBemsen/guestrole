@@ -16,13 +16,10 @@ import { HealthModule } from './modules/health/health.module';
       envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '..', '..', '.env')],
     }),
     TypeOrmModule.forRootAsync({
-      // Entities come from TypeOrmModule.forFeature() in each module.
       useFactory: () => {
         const options = buildDataSourceOptions();
         return {
           ...options,
-          entities: [],
-          autoLoadEntities: true,
           // Tests run from .ts sources and migrate up front with the CLI instead.
           migrations: options.migrationsRun ? options.migrations : [],
         };

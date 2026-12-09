@@ -1,0 +1,46 @@
+import { MaterialAccessState } from '@guestrole/shared';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { BaseEntity } from '../../../common/base.entity';
+import { Participant } from '../../orders/entities/participant.entity';
+
+/**
+ * One uploaded file (photo, voice, extra) in a private bucket. The object key
+ * never leaves the API; clients get short-lived signed URLs (GR-12).
+ * deleted_at is kept for the abandoned-upload retention job (Q13).
+ */
+@Entity('materials')
+@Index('IDX_materials_participant_slot', ['participantId', 'slot'])
+export class Material extends BaseEntity {
+  @Column({ type: 'uuid' })
+  participantId!: string;
+
+  @ManyToOne(() => Participant, { onDelete: 'CASCADE' })
+  @JoinColumn()
+  participant?: Participant;
+
+  @Column({ length: 40 })
+  slot!: string;
+
+  @Column({ type: 'text', select: false })
+  objectKey!: string;
+
+  @Column({ length: 100 })
+  mime!: string;
+
+  @Column({ type: 'int' })
+  sizeBytes!: number;
+
+  @Column({ type: 'int', default: 1 })
+  version!: number;
+
+  @Column({
+    type: 'enum',
+    enum: Object.values(MaterialAccessState),
+    enumName: 'material_access_state',
+    default: MaterialAccessState.PendingPayment,
+  })
+  accessState!: MaterialAccessState;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  replacementState!: string | null;
+}

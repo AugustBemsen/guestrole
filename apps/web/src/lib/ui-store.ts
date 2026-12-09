@@ -5,11 +5,12 @@ import { create } from 'zustand';
  * TanStack Query, never here.
  */
 interface UiState {
-  showInactiveCreators: boolean;
-  toggleShowInactiveCreators: () => void;
+  onlyStripeReadyCreators: boolean;
+  toggleOnlyStripeReadyCreators: () => void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
-  showInactiveCreators: false,
-  toggleShowInactiveCreators: () => set((s) => ({ showInactiveCreators: !s.showInactiveCreators })),
+  onlyStripeReadyCreators: false,
+  toggleOnlyStripeReadyCreators: () =>
+    set((s) => ({ onlyStripeReadyCreators: !s.onlyStripeReadyCreators })),
 }));

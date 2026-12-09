@@ -1,21 +1,28 @@
 meta {
   name: Search creators
   type: http
-  seq: 3
+  seq: 2
 }
 
 get {
-  url: {{baseUrl}}/creators?fields=handle&or=handle||$contL||ada&or=displayName||$contL||ada&page=1&limit=25
+  url: {{baseUrl}}/creators?fields=slug&or=slug||$contL||demo&or=displayName||$contL||demo&page=1&limit=25
   body: none
   auth: none
 }
 
 params:query {
-  fields: handle
-  or: handle||$contL||ada
-  or: displayName||$contL||ada
+  fields: slug
+  or: slug||$contL||demo
+  or: displayName||$contL||demo
   page: 1
   limit: 25
+}
+
+tests {
+  test("searches by slug or name", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+  });
 }
 
 docs {

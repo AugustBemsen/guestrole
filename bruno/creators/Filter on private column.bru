@@ -1,0 +1,21 @@
+meta {
+  name: Filter on private column
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/creators?filter=stripeAccountId||$notnull
+  body: none
+  auth: none
+}
+
+params:query {
+  filter: stripeAccountId||$notnull
+}
+
+tests {
+  test("rejects a filter on a private column", function () {
+    expect(res.status).to.equal(400);
+  });
+}
