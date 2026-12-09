@@ -22,6 +22,16 @@ full on Stripe (idempotency key `order:{id}:refund`), and the fan gets X07. Such
 one-live-order-per-spot index excludes `needs_refund`), so a role is never oversold. If the refund call fails, the
 order keeps `needs_refund` for an admin.
 
+## One fan, two checkouts
+
+A fan can pay in one tab and start a new checkout in another before the webhook lands. Each order stores the
+`participant_id` it was started from, and fulfilment locks that participant before the order, so:
+
+- A payment for an older order makes it the fan's order again (cast record, materials available to the creator). The
+  newer pending order is released and its Stripe session expired after commit, so the fan is not charged twice.
+- If the fan already has another paid order, the new payment is a duplicate: it never takes a spot, and is refunded
+  like a late payment (`order.late_payment` with `reason: duplicate`).
+
 ## Emails
 
 Order emails go through the domain event outbox (`order.paid`, `order.payment_processing`,

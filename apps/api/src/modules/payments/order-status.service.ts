@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { ActionTokenPurpose, PaymentStatus } from '@guestrole/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { Creator } from '../creators/creator.entity';
+import { rolePagePath } from '../creators/slug';
 import { Project } from '../projects/entities/project.entity';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Order } from '../orders/entities/order.entity';
@@ -88,5 +89,7 @@ export async function castingPath(em: EntityManager, projectId: string, roleId: 
       where: { id: project.creatorId },
       select: { id: true, slug: true },
     }));
-  return `/${creator?.slug ?? ''}/${projectId}/roles/${roleId}`;
+  // Never `//{projectId}/...`: browsers read that as a link to another host.
+  if (!creator?.slug) return '/';
+  return rolePagePath(creator.slug, projectId, roleId);
 }

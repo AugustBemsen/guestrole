@@ -13,6 +13,7 @@ import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { ActionTokensService } from '../src/modules/auth/action-tokens.service';
+import { CheckoutService } from '../src/modules/checkout/checkout.service';
 import { ReservationSweeperJob } from '../src/modules/checkout/reservation-sweeper.job';
 import { Creator } from '../src/modules/creators/creator.entity';
 import { EmailProvider } from '../src/modules/emails/email.provider';
@@ -20,6 +21,7 @@ import { EmailOutboxJob } from '../src/modules/emails/email-outbox.job';
 import type { PreviewEmailProvider } from '../src/modules/emails/preview.provider';
 import { Material } from '../src/modules/materials/entities/material.entity';
 import { Order } from '../src/modules/orders/entities/order.entity';
+import { Participant } from '../src/modules/orders/entities/participant.entity';
 import { StripeEvent } from '../src/modules/payments/entities/stripe-event.entity';
 import { Role } from '../src/modules/roles/entities/role.entity';
 import { Spot } from '../src/modules/roles/entities/spot.entity';
@@ -82,10 +84,26 @@ describe('Stripe webhook (e2e)', () => {
     const order = await db.getRepository(Order).findOneByOrFail({ id: res.body.orderId });
     const session = [...stripe.sessions.values()].at(-1)!;
     const viewToken = new URL(session.input.successUrl).searchParams.get('t')!;
-    return { creator, project, role, participant, order, viewToken, email: participant.email! };
+    return {
+      creator,
+      project,
+      role,
+      participant,
+      order,
+      viewToken,
+      token,
+      email: participant.email!,
+    };
   }
 
   const reload = (id: string) => db.getRepository(Order).findOneByOrFail({ id });
+  const orderWithSession = (id: string) =>
+    db
+      .getRepository(Order)
+      .createQueryBuilder('o')
+      .addSelect('o.stripeCheckoutSessionId')
+      .where('o.id = :id', { id })
+      .getOneOrFail();
   const emailsTo = (to: string, template: string) =>
     outbox.filter((e) => e.to === to && e.template === template);
   const sendOutbox = () => app.get(EmailOutboxJob).run(500);
@@ -266,6 +284,74 @@ describe('Stripe webhook (e2e)', () => {
       paymentStatus: PaymentStatus.Refunded,
       refundedCents: 2500,
     });
+  });
+
+  it('links a payment to the fan after they moved on to a newer order, and refunds a second payment', async () => {
+    const { role, participant, order: first, token, email } = await pendingOrder(2);
+    const pay = () => request(server()).post('/api/checkout').set('X-Participant-Token', token);
+    // Tab A is paying on Stripe; tab B's cancel released the order before Stripe knew.
+    await app.get(CheckoutService).release(first.id);
+    const second = (await pay().expect(200)).body.orderId as string;
+    const secondSession = (await orderWithSession(second)).stripeCheckoutSessionId!;
+
+    // Tab A's payment lands.
+    const piFirst = uniq('pi_');
+    await deliver(
+      stripeEvent(
+        'checkout.session.completed',
+        sessionObject(first.id, { payment_intent: piFirst }),
+      ),
+    ).expect(200);
+    expect(await reload(first.id)).toMatchObject({
+      paymentStatus: PaymentStatus.Paid,
+      needsRefund: false,
+    });
+    expect(await reload(second)).toMatchObject({ paymentStatus: PaymentStatus.Expired });
+    expect(stripe.expired).toContain(secondSession);
+    const linked = await db.getRepository(Participant).findOneByOrFail({ id: participant.id });
+    expect(linked).toMatchObject({ orderId: first.id, materialsStatus: 'submitted' });
+    const materials = await db.getRepository(Material).findBy({ participantId: participant.id });
+    expect(materials.every((m) => m.accessState === MaterialAccessState.Available)).toBe(true);
+    const spots = await db.getRepository(Spot).findBy({ roleId: role.id });
+    expect(spots.filter((s) => s.state === SpotState.Sold)).toHaveLength(1);
+    expect(spots.filter((s) => s.state === SpotState.Available)).toHaveLength(1);
+    // The fan is not offered a second charge.
+    expect((await pay().expect(409)).body.error).toBe('already_paid');
+
+    // Tab B was paid too before its session could be expired: refunded, no second spot.
+    const piSecond = uniq('pi_');
+    await deliver(
+      stripeEvent(
+        'checkout.session.completed',
+        sessionObject(second, { payment_intent: piSecond }),
+      ),
+    ).expect(200);
+    expect(await reload(second)).toMatchObject({
+      paymentStatus: PaymentStatus.Paid,
+      needsRefund: true,
+    });
+    expect(stripe.refunds).toEqual([
+      { paymentIntentId: piSecond, idempotencyKey: `order:${second}:refund` },
+    ]);
+    expect(await db.getRepository(Spot).countBy({ roleId: role.id, state: SpotState.Sold })).toBe(
+      1,
+    );
+    expect(
+      (await db.getRepository(Participant).findOneByOrFail({ id: participant.id })).orderId,
+    ).toBe(first.id);
+    await sendOutbox();
+    expect(emailsTo(email, 'F01')).toHaveLength(1);
+    expect(emailsTo(email, 'X07')).toHaveLength(1);
+  });
+
+  it('never builds a protocol-relative casting link', async () => {
+    const { order, creator, viewToken } = await pendingOrder();
+    await db.getRepository(Creator).update(creator.id, { slug: null });
+    const res = await request(server())
+      .get(`/api/orders/${order.id}/status`)
+      .query({ t: viewToken })
+      .expect(200);
+    expect(res.body.castingPath).toBe('/');
   });
 
   it('refunds a late payment after casting closed', async () => {

@@ -141,9 +141,20 @@ export class StripeWebhookService {
       const { orderId, paymentIntentId } = result;
       after.push(() => this.recordFees(orderId, paymentIntentId));
     }
+    if (result.kind === 'paid' && result.supersededSessionId) {
+      // The fan's newer checkout must not take a second payment.
+      const { orderId, supersededSessionId } = result;
+      after.push(() =>
+        this.stripe.expireCheckoutSession(supersededSessionId).catch((err: Error) => {
+          this.logger.warn(
+            `Could not expire superseded session for order ${orderId}: ${err.message}`,
+          );
+        }),
+      );
+    }
     if (result.kind === 'late') {
       const { orderId, paymentIntentId } = result;
-      this.logger.error(`ALERT late payment on order ${orderId}: spot gone, refunding`);
+      this.logger.error(`ALERT late payment on order ${orderId}: no spot for it, refunding`);
       after.push(() => this.refundLatePayment(orderId, paymentIntentId));
     }
   }
@@ -165,7 +176,7 @@ export class StripeWebhookService {
     }
   }
 
-  /** Full refund of a payment that came in after its spot was gone; X07 once it is created. */
+  /** Full refund of a payment that can't hold a spot (late or duplicate); X07 once it is created. */
   async refundLatePayment(orderId: string, paymentIntentId: string | null): Promise<void> {
     if (!paymentIntentId) {
       this.logger.error(`ALERT order ${orderId} needs a manual refund (no payment intent)`);

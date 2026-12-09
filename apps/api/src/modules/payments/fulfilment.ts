@@ -7,6 +7,7 @@ import {
   SpotState,
 } from '@guestrole/shared';
 import type { EntityManager } from 'typeorm';
+import { releaseOrder } from '../checkout/checkout.service';
 import { OrderEvent, recordEvent } from '../events/domain-events';
 import { Material } from '../materials/entities/material.entity';
 import { Order } from '../orders/entities/order.entity';
@@ -16,7 +17,13 @@ import { Role } from '../roles/entities/role.entity';
 import { Spot } from '../roles/entities/spot.entity';
 
 export type FulfilResult =
-  | { kind: 'paid'; orderId: string; paymentIntentId: string | null }
+  | {
+      kind: 'paid';
+      orderId: string;
+      paymentIntentId: string | null;
+      /** Stripe session of a newer pending order this payment replaced: expire it after commit. */
+      supersededSessionId: string | null;
+    }
   | { kind: 'late'; orderId: string; paymentIntentId: string | null }
   | { kind: 'noop' };
 
@@ -28,20 +35,33 @@ export type FulfilResult =
  * - The reservation was released (late payment): the order takes its old spot
  *   or another free spot of the role if casting is still open; otherwise it is
  *   marked paid with needs_refund and never takes a spot. Never oversells.
+ * - The fan moved on to a newer order meanwhile (paid in one tab, pressed back
+ *   in another): the paid order becomes the fan's order again and the newer
+ *   pending one is released. If the fan already has another paid order, this
+ *   payment is a duplicate and is refunded.
  * - Already paid, refunded or disputed: nothing to do (duplicate or replay).
+ *
+ * Locks the participant before the order, like checkout does, so two payments
+ * for one fan can't deadlock.
  */
 export async function fulfilPaidOrder(
   em: EntityManager,
   orderId: string,
   paymentIntentId: string | null,
 ): Promise<FulfilResult> {
+  const ref = await em.findOne(Order, {
+    where: { id: orderId },
+    select: { id: true, participantId: true },
+  });
+  if (!ref) return { kind: 'noop' };
+  const participant = await lockParticipant(em, ref);
+
   const order = await em
     .getRepository(Order)
     .createQueryBuilder('o')
     .setLock('pessimistic_write')
     .where('o.id = :orderId', { orderId })
-    .getOne();
-  if (!order) return { kind: 'noop' };
+    .getOneOrFail();
   if (
     order.paymentStatus !== PaymentStatus.Pending &&
     order.paymentStatus !== PaymentStatus.Expired &&
@@ -50,16 +70,16 @@ export async function fulfilPaidOrder(
     return { kind: 'noop' };
   }
 
-  const spotId = await claimSpot(em, order);
-  if (!spotId) {
-    await em.update(Order, order.id, {
-      paymentStatus: PaymentStatus.Paid,
-      needsRefund: true,
-      stripePaymentIntentId: paymentIntentId,
-    });
-    await recordEvent(em, OrderEvent.LatePayment, 'order', order.id, { roleId: order.roleId });
-    return { kind: 'late', orderId: order.id, paymentIntentId };
+  const otherOrderId =
+    participant?.orderId && participant.orderId !== order.id ? participant.orderId : null;
+  if (otherOrderId && (await isPaid(em, otherOrderId))) {
+    // Charged twice for one cast record: keep the first, refund this one.
+    await releaseOwnSpot(em, order);
+    return markForRefund(em, order, paymentIntentId, 'duplicate');
   }
+
+  const spotId = await claimSpot(em, order);
+  if (!spotId) return markForRefund(em, order, paymentIntentId, 'spot_gone');
 
   await em.update(Spot, spotId, { state: SpotState.Sold, orderId: order.id, reservedUntil: null });
   await em.update(Order, order.id, {
@@ -71,9 +91,19 @@ export async function fulfilPaidOrder(
   });
   await em.update(Role, order.roleId, { locked: true });
 
-  const participant = await em.findOneBy(Participant, { orderId: order.id });
+  let supersededSessionId: string | null = null;
   if (participant) {
-    await em.update(Participant, participant.id, { materialsStatus: MaterialsStatus.Submitted });
+    if (otherOrderId) {
+      // The newer order is still pending (or already ended): its spot goes back.
+      const released = await releaseOrder(em, otherOrderId, PaymentStatus.Expired, {
+        notifyFan: false,
+      });
+      supersededSessionId = released.sessionId;
+    }
+    await em.update(Participant, participant.id, {
+      orderId: order.id,
+      materialsStatus: MaterialsStatus.Submitted,
+    });
     await em.update(
       Material,
       { participantId: participant.id, accessState: MaterialAccessState.PendingPayment },
@@ -81,7 +111,59 @@ export async function fulfilPaidOrder(
     );
   }
   await recordEvent(em, OrderEvent.Paid, 'order', order.id, { roleId: order.roleId });
-  return { kind: 'paid', orderId: order.id, paymentIntentId };
+  return { kind: 'paid', orderId: order.id, paymentIntentId, supersededSessionId };
+}
+
+/** The fan the order was started for (orders before participant_id: by order_id), locked. */
+async function lockParticipant(
+  em: EntityManager,
+  ref: Pick<Order, 'id' | 'participantId'>,
+): Promise<Participant | null> {
+  const qb = em.getRepository(Participant).createQueryBuilder('p').setLock('pessimistic_write');
+  return ref.participantId
+    ? qb.where('p.id = :id', { id: ref.participantId }).getOne()
+    : qb.where('p.orderId = :orderId', { orderId: ref.id }).getOne();
+}
+
+async function isPaid(em: EntityManager, orderId: string): Promise<boolean> {
+  const other = await em.findOne(Order, {
+    where: { id: orderId },
+    select: { id: true, paymentStatus: true, needsRefund: true },
+  });
+  return other?.paymentStatus === PaymentStatus.Paid && !other.needsRefund;
+}
+
+/** Frees the order's spot if it still holds the reservation. */
+async function releaseOwnSpot(em: EntityManager, order: Order) {
+  await em
+    .createQueryBuilder()
+    .update(Spot)
+    .set({ state: SpotState.Available, orderId: null, reservedUntil: null })
+    .where('id = :spotId AND order_id = :orderId AND state = :reserved', {
+      spotId: order.spotId,
+      orderId: order.id,
+      reserved: SpotState.Reserved,
+    })
+    .execute();
+}
+
+/** Paid but must not hold a spot: flag for a full refund (done after commit). */
+async function markForRefund(
+  em: EntityManager,
+  order: Order,
+  paymentIntentId: string | null,
+  reason: 'spot_gone' | 'duplicate',
+): Promise<FulfilResult> {
+  await em.update(Order, order.id, {
+    paymentStatus: PaymentStatus.Paid,
+    needsRefund: true,
+    stripePaymentIntentId: paymentIntentId,
+  });
+  await recordEvent(em, OrderEvent.LatePayment, 'order', order.id, {
+    roleId: order.roleId,
+    reason,
+  });
+  return { kind: 'late', orderId: order.id, paymentIntentId };
 }
 
 /** The spot this payment can have, locked; null if none (late payment with nothing free). */
