@@ -81,6 +81,12 @@ export abstract class StripeGateway {
   abstract createCheckoutSession(input: CheckoutSessionInput): Promise<CheckoutSession>;
   abstract retrieveCheckoutSession(sessionId: string): Promise<CheckoutSession>;
   abstract expireCheckoutSession(sessionId: string): Promise<void>;
+  /** Charge ID and the actual Stripe fee of a succeeded payment. */
+  abstract retrievePaymentDetails(
+    paymentIntentId: string,
+  ): Promise<{ chargeId: string | null; feeCents: number | null }>;
+  /** Full refund. The idempotency key makes retries safe. */
+  abstract refundPayment(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }>;
 }
 
 export class StripeSdkGateway extends StripeGateway {
@@ -182,5 +188,25 @@ export class StripeSdkGateway extends StripeGateway {
 
   async expireCheckoutSession(sessionId: string): Promise<void> {
     await this.stripe.checkout.sessions.expire(sessionId);
+  }
+
+  async retrievePaymentDetails(
+    paymentIntentId: string,
+  ): Promise<{ chargeId: string | null; feeCents: number | null }> {
+    const pi = await this.stripe.paymentIntents.retrieve(paymentIntentId, {
+      expand: ['latest_charge.balance_transaction'],
+    });
+    const charge = pi.latest_charge as Stripe.Charge | string | null;
+    if (!charge || typeof charge === 'string') return { chargeId: charge ?? null, feeCents: null };
+    const bt = charge.balance_transaction as Stripe.BalanceTransaction | string | null;
+    return { chargeId: charge.id, feeCents: bt && typeof bt !== 'string' ? bt.fee : null };
+  }
+
+  async refundPayment(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }> {
+    const refund = await this.stripe.refunds.create(
+      { payment_intent: paymentIntentId, reason: 'requested_by_customer' },
+      { idempotencyKey },
+    );
+    return { id: refund.id };
   }
 }

@@ -1,0 +1,13 @@
+meta {
+  name: Payments
+  seq: 9
+}
+
+docs {
+  Stripe webhook and the F06 order status (GR-15). Locally, forward test-mode events with
+  `stripe listen --forward-to localhost:3000/api/stripe/webhook` and put the printed signing secret in
+  STRIPE_WEBHOOK_SECRET. Bruno cannot sign events, so the webhook request here only checks that unsigned
+  requests are refused.
+
+  Order status needs the order view token (`orderToken`) from the Stripe success URL or the F01 email.
+}

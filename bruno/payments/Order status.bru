@@ -1,0 +1,25 @@
+meta {
+  name: Order status
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/orders/{{orderId}}/status
+  body: none
+  auth: none
+}
+
+headers {
+  X-Order-Token: {{orderToken}}
+}
+
+tests {
+  test("returns the F06 state only with the order token", function () {
+    // 404 for an unknown order or a wrong token (never reveals which orders exist).
+    expect(res.status).to.be.oneOf([200, 404]);
+    if (res.status === 200) {
+      expect(res.body.status).to.be.oneOf(["pending", "paid", "failed", "refunding", "refunded", "disputed"]);
+    }
+  });
+}

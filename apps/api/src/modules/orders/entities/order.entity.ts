@@ -21,14 +21,15 @@ export interface RoleSnapshot {
 }
 
 /**
- * A purchase of one spot. The migration adds a partial unique index so a spot
- * has at most one live (pending or paid) order. Amounts are integer cents;
+ * A purchase of one spot. A partial unique index keeps a spot to at most one
+ * live (pending or paid, not being refunded) order. Amounts are integer cents;
  * the server computes them, never the client.
  */
 @Entity('orders')
 @Index('UQ_orders_one_live_per_spot', ['spotId'], {
   unique: true,
-  where: `"payment_status" IN ('pending', 'paid')`,
+  // A late payment flagged needs_refund never holds the spot (GR-15).
+  where: `"payment_status" IN ('pending', 'paid') AND "needs_refund" = false`,
 })
 @Check(
   'CHK_orders_amounts',
@@ -79,6 +80,11 @@ export class Order extends CoreEntity {
   @Column({ type: 'varchar', length: 255, nullable: true, select: false })
   stripeCheckoutSessionId!: string | null;
 
+  /** Refund and dispute webhooks find the order by it (GR-15). */
+  @Index('UQ_orders_payment_intent', {
+    unique: true,
+    where: '"stripe_payment_intent_id" IS NOT NULL',
+  })
   @Column({ type: 'varchar', length: 255, nullable: true, select: false })
   stripePaymentIntentId!: string | null;
 
