@@ -58,12 +58,20 @@ describe('creator auth (e2e)', () => {
     return { email, res };
   }
 
+  it('gives each creator a unique public slug, even with the same name', async () => {
+    const a = await register();
+    const b = await register();
+    const slugs = [a.res.body.user.creator.slug, b.res.body.user.creator.slug];
+    for (const slug of slugs) expect(slug).toMatch(/^ada(-[0-9a-f]{6})?$/);
+    expect(slugs[0]).not.toBe(slugs[1]);
+  });
+
   it('registers, verifies the email, logs in and reads me', async () => {
     const { email, res } = await register();
     expect(res.body.user).toMatchObject({
       email,
       emailVerified: false,
-      creator: { slug: null, displayName: 'Ada' },
+      creator: { slug: expect.stringMatching(/^ada(-[0-9a-f]{6})?$/), displayName: 'Ada' },
     });
     const set = cookies(res).join(';');
     expect(set).toContain('gr_access=');
