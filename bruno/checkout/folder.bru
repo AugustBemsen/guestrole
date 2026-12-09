@@ -1,0 +1,12 @@
+meta {
+  name: Checkout
+  seq: 8
+}
+
+docs {
+  F05 Pay (GR-14). Uses the participant draft token (`participantToken`, from Participants/Create draft). The draft
+  must be complete (five photos, consent). No request body: price, commission and spot come from the server.
+
+  Reservation: 30 minutes on Stripe (plus 1 minute so the session meets Stripe's minimum), and the spot is held
+  5 more minutes for late webhooks. The sweeper job frees expired reservations every 5 minutes.
+}
