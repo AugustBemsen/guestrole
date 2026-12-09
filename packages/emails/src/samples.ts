@@ -1,0 +1,32 @@
+import type { EmailTemplateData } from './registry.js';
+
+/** Example data per template, for previews and snapshot tests. */
+export const SAMPLE_DATA: EmailTemplateData = {
+  'C-E01': { verifyUrl: 'https://guestrole.test/verify?t=sample' },
+  'C-E02': { resetUrl: 'https://guestrole.test/reset?t=sample' },
+  'C-E03': { changed: 'password', supportEmail: 'support@guestrole.test' },
+  'C-E04': { homeUrl: 'https://guestrole.test/studio' },
+  'C-E05': { manageUrl: 'https://guestrole.test/studio/payouts' },
+  'C-E06': {
+    kind: 'sold',
+    project: 'The Midnight Heist',
+    role: 'Getaway Driver',
+    amountCents: 2500,
+    currency: 'usd',
+    projectUrl: 'https://guestrole.test/studio/projects/p1',
+  },
+  F01: {
+    role: 'Getaway Driver',
+    project: 'The Midnight Heist',
+    orderRef: 'GR-7F3A2C',
+    passUrl: 'https://guestrole.test/order/o1/status?t=sample',
+    brand: { creatorName: 'Demo Creator' },
+  },
+  F02: { project: 'The Midnight Heist' },
+  F03: {
+    role: 'Getaway Driver',
+    project: 'The Midnight Heist',
+    castingUrl: 'https://guestrole.test/demo-creator',
+  },
+  X07: { amountCents: 2500, currency: 'usd', orderRef: 'GR-7F3A2C' },
+};

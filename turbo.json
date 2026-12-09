@@ -32,7 +32,11 @@
         "WEB_ORIGINS",
         "API_PROXY_TARGET",
         "STRIPE_*",
-        "JOBS_ENABLED"
+        "JOBS_ENABLED",
+        "EMAIL_*",
+        "RESEND_API_KEY",
+        "SUPPORT_EMAIL",
+        "WEB_URL"
       ]
     }
   }

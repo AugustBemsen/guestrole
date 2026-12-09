@@ -81,6 +81,9 @@ export const EmailStatus = {
   Queued: 'queued',
   Sent: 'sent',
   Failed: 'failed',
+  Delivered: 'delivered',
+  Bounced: 'bounced',
+  Complained: 'complained',
 } as const;
 export type EmailStatus = (typeof EmailStatus)[keyof typeof EmailStatus];
 

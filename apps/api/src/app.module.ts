@@ -7,6 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { QueryFailedFilter } from './common/query-failed.filter';
 import { buildDataSourceOptions } from './database/database.config';
 import { CreatorsModule } from './modules/creators/creators.module';
+import { EmailsModule } from './modules/emails/emails.module';
 import { HealthModule } from './modules/health/health.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 
@@ -31,6 +32,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
     HealthModule,
     CreatorsModule,
     ProjectsModule,
+    EmailsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
 })
