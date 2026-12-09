@@ -6,6 +6,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       include: ['test/**/*.e2e-spec.ts'],
+      setupFiles: ['test/setup-storage.ts'],
       testTimeout: 30_000,
       fileParallelism: false,
       // Tests can't load .ts migrations at boot; run `pnpm migration:run` first.
