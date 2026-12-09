@@ -82,6 +82,7 @@ export type PublishBlocker =
   | { code: 'role_incomplete'; roleId: string; fields: string[] }
   /** Link to the Stripe Connect flow (useStripeOnboardingLink). */
   | { code: 'stripe_not_ready' }
+  | { code: 'creator_restricted' }
   | { code: 'creator_slug_missing' }
   | { code: 'other_active_project'; projectId: string };
 

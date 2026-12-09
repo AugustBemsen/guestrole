@@ -24,6 +24,7 @@ import { RolesModule } from './modules/roles/roles.module';
 import { StripeModule } from './modules/stripe/stripe.module';
 import { UpdatesModule } from './modules/updates/updates.module';
 import { EarningsModule } from './modules/earnings/earnings.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { EarningsModule } from './modules/earnings/earnings.module';
     CheckoutModule,
     GiftsModule,
     PaymentsModule,
+    AdminModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
 })

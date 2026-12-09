@@ -31,6 +31,8 @@ export type PublishBlocker =
   | { code: 'role_incomplete'; roleId: string; fields: string[] }
   | { code: 'no_roles' }
   | { code: 'stripe_not_ready' }
+  /** An admin restricted the account (GR-32). */
+  | { code: 'creator_restricted' }
   /** Fan links are `/{slug}/...`, so a creator needs a public slug before going live. */
   | { code: 'creator_slug_missing' }
   | { code: 'other_active_project'; projectId: string };

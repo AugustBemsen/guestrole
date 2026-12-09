@@ -1,0 +1,34 @@
+meta {
+  name: Reissue link
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/admin/orders/{{orderId}}/reissue-link
+  body: json
+  auth: bearer
+}
+
+body:json {
+  {
+    "link": "cast",
+    "reason": "Fan wrote to support (ticket 42)"
+  }
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  `cast`: every cast link of the fan dies, a new one goes out (F04). `gift`: the gift's token version moves on, so
+  the old claim and management links die; the buyer gets G10 (claim link only while the gift is unclaimed).
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Order detail
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/admin/orders/{{orderId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  Payment (Stripe link), refund, gift, cast member, material slots (no file links), spot, payout and the email
+  history of the order. Logged.
+}

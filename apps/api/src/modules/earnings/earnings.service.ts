@@ -182,7 +182,8 @@ export class EarningsService {
               o."stripe_fee_cents" AS "stripeFeeCents", o."refunded_cents" AS "refundedCents",
               o."currency", o."payment_status" AS "paymentStatus", o."payout_status" AS "payoutStatus",
               o."needs_refund" AS "needsRefund", o."is_gift" AS "isGift", o."eligible_at" AS "eligibleAt",
-              rf."status" AS "refundStatus",
+              rf."status" AS "refundStatus", rf."reason" AS "refundReason",
+              rf."amount_cents" AS "refundAmountCents",
               pr."id" AS "projectId", pr."title" AS "projectTitle", pr."status" AS "projectStatus",
               r."name" AS "roleName", s."spot_number" AS "spotNumber"
          FROM "orders" o

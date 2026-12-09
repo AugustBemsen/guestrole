@@ -1,0 +1,26 @@
+meta {
+  name: Creator detail
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/admin/creators/{{creatorId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  Profile, login email, restriction, Stripe account with a dashboard link, projects and payouts. Logged.
+}

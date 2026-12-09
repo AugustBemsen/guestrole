@@ -39,3 +39,6 @@ export const GIFT_MANAGE_QUERY_KEY = ['gifts', 'manage'] as const;
 
 /** F08 claim link (GR-30), by claim token. */
 export const CLAIM_QUERY_KEY = ['claim'] as const;
+
+/** Admin console (GR-32). */
+export const ADMIN_QUERY_KEY = ['admin'] as const;

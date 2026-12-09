@@ -42,18 +42,21 @@ export class EarningsNoticeJob {
   async run(): Promise<{ creators: number; orders: number }> {
     const changed: Changed[] = await this.db.query(
       `SELECT o."id", pr."creator_id" AS "creatorId", u."email", o."payout_status" AS "payoutStatus",
-              o."currency", o."net_cents" AS "netCents"
+              o."currency", o."net_cents" - COALESCE(rf."amount_cents", 0) AS "netCents"
          FROM "orders" o
          JOIN "roles" r ON r."id" = o."role_id"
          JOIN "projects" pr ON pr."id" = r."project_id"
          JOIN "creators" c ON c."id" = pr."creator_id"
          JOIN "users" u ON u."id" = c."user_id"
+         LEFT JOIN "refunds" rf ON rf."order_id" = o."id"
+                               AND rf."status" IN ('pending', 'requested', 'succeeded')
         WHERE o."payout_status" IN ('eligible', 'paid')
           AND o."payout_notified_status" IS DISTINCT FROM o."payout_status"::text
-          -- Only orders still earning: not refunded, refunding or disputed (ledger.ts).
-          AND o."payment_status" = 'paid' AND o."needs_refund" = false AND o."refunded_cents" = 0
-          AND NOT EXISTS (SELECT 1 FROM "refunds" rf WHERE rf."order_id" = o."id"
-                           AND rf."status" IN ('pending', 'requested', 'succeeded'))
+          -- Only orders still earning: not refunded, refunding or disputed (ledger.ts). An admin's partial
+          -- refund (GR-32) keeps the order earning, less the refunded part.
+          AND o."payment_status" = 'paid' AND o."needs_refund" = false
+          AND ((rf."id" IS NULL AND o."refunded_cents" = 0)
+               OR (rf."reason" = 'admin' AND rf."amount_cents" < o."gross_cents"))
         ORDER BY pr."creator_id", o."id"`,
     );
     const byCreator = new Map<string, Changed[]>();

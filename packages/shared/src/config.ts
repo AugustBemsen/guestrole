@@ -235,3 +235,8 @@ export const GIFT_CLAIM_CODE_MAX_ATTEMPTS = 5;
 export const GIFT_CLAIM_CODES_PER_HOUR = 5;
 /** Longest recipient disclosure a creator can write on a role (Q19 default: short and consent safe). */
 export const RECIPIENT_DISCLOSURE_MAX_LENGTH = 500;
+
+/** Admin sessions (GR-32) end after this long: the admin signs in again (no refresh). */
+export const ADMIN_SESSION_TTL_SECONDS = 12 * 3600;
+/** Every admin action needs a reason this long at least. */
+export const ADMIN_REASON_MIN_LENGTH = 5;

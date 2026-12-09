@@ -241,4 +241,10 @@ export const SAMPLE_DATA: EmailTemplateData = {
     project: 'The Midnight Heist',
     castUrl: 'https://guestrole.test/cast/sample',
   },
+  G10: {
+    project: 'The Midnight Heist',
+    claimUrl: 'https://guestrole.test/claim/sample-2',
+    manageUrl: 'https://guestrole.test/gift/manage/sample-2',
+    claimBy: '8 January 2027',
+  },
 };

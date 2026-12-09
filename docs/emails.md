@@ -48,7 +48,7 @@ named ticket), **deferred** (not in the beta; how it is handled instead).
 | G07 | Recipient's materials and consent complete | `GiftReadyForCast` | `order:{id}:G07`                                           | built       |
 | G08 | Recipient's materials still missing        | —                  | —                                                          | later GR-30 |
 | G09 | Gift link no longer valid                  | —                  | —                                                          | later GR-30 |
-| G10 | Replacement gift link                      | —                  | —                                                          | later GR-30 |
+| G10 | Replacement gift link                      | `GiftLinkReissued` | `order:{id}:G10:{tokenVersion}`                            | built       |
 
 The gift tickets add their templates, triggers and keys to this table. G02 goes out when the recipient verifies
 their email (its copy says "we'll guide them through their participation requirements"), not when they submit.

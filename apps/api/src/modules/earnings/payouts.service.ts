@@ -47,11 +47,13 @@ export class PayoutsService {
             .getMany()
         : [];
       if (orders.length !== ids.length) throw new NotFoundException({ error: 'order_not_found' });
-      const refunds: { orderId: string; status: string }[] = await em.query(
-        `SELECT "order_id" AS "orderId", "status" FROM "refunds" WHERE "order_id" = ANY($1::uuid[])`,
-        [ids],
-      );
-      const refundOf = new Map(refunds.map((r) => [r.orderId, r.status]));
+      const refunds: { orderId: string; status: string; reason: string; amountCents: number }[] =
+        await em.query(
+          `SELECT "order_id" AS "orderId", "status", "reason", "amount_cents" AS "amountCents"
+             FROM "refunds" WHERE "order_id" = ANY($1::uuid[])`,
+          [ids],
+        );
+      const refundOf = new Map(refunds.map((r) => [r.orderId, r]));
       const already: { id: string }[] = await em.query(
         `SELECT "id" FROM "payouts" WHERE "order_ids" && $1::uuid[] AND "status" <> 'failed'`,
         [ids],
@@ -60,7 +62,12 @@ export class PayoutsService {
       let amount = 0;
       for (const o of orders) {
         const line = inLedger(o)
-          ? ledgerLine({ ...o, refundStatus: refundOf.get(o.id) ?? null })
+          ? ledgerLine({
+              ...o,
+              refundStatus: refundOf.get(o.id)?.status ?? null,
+              refundReason: refundOf.get(o.id)?.reason ?? null,
+              refundAmountCents: refundOf.get(o.id)?.amountCents ?? null,
+            })
           : null;
         if (!line || line.state !== 'earning' || o.payoutStatus !== PayoutStatus.Eligible) {
           throw new UnprocessableEntityException({ error: 'order_not_eligible', orderId: o.id });

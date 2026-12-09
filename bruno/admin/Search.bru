@@ -1,0 +1,28 @@
+meta {
+  name: Search
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/admin/search?q={{creatorEmail}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  Exact match only (min 2 characters): creator slug or login email, project title or short ID, order ID, Stripe
+  payment intent ID, or a fan's, buyer's or gift recipient's email. Logged as `view.search` with a hash of the
+  query, never the query itself.
+}

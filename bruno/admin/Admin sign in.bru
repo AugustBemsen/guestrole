@@ -1,0 +1,39 @@
+meta {
+  name: Admin sign in
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/admin/session
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{adminEmail}}",
+    "password": "{{adminPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setVar("adminToken", res.body.token);
+}
+
+tests {
+  test("signs in an admin, or the same 401 for anyone else", function () {
+    expect([200, 401]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.admin.email).to.equal(bru.getEnvVar("adminEmail"));
+      expect(res.headers["set-cookie"].join(";")).to.contain("Path=/api/admin");
+    } else {
+      expect(res.body.message).to.equal("Incorrect email or password");
+    }
+  });
+}
+
+docs {
+  5 per 15 minutes per IP. Creators cannot sign in here (same 401) and admins cannot sign in to the studio.
+  Answers `{ admin, expiresAt, token }` and sets the `gr_admin` cookie.
+}

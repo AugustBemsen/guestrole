@@ -500,6 +500,31 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > G10 renders 1`] = `
+{
+  "subject": "Your replacement gift link",
+  "text": "GUESTROLE
+
+
+YOUR REPLACEMENT GIFT LINK
+
+Here is the new claim link for your gift in The Midnight Heist. Share it with your recipient:
+
+https://guestrole.test/claim/sample-2
+
+It works until 8 January 2027.
+
+The previous links are no longer valid. Keep the management link to yourself.
+
+Manage gift https://guestrole.test/gift/manage/sample-2
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > P01 renders 1`] = `
 {
   "subject": "New casting materials requested",

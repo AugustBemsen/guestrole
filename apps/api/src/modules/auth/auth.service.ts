@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   GoneException,
   HttpException,
   HttpStatus,
@@ -19,10 +20,11 @@ import {
   RESET_PASSWORD_TTL_SECONDS,
   TERMS_VERSION,
   VERIFY_EMAIL_TTL_SECONDS,
+  UserRole,
   VERIFY_RESEND_MAX_PER_HOUR,
 } from '@guestrole/shared';
 import * as argon2 from 'argon2';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource, type EntityManager, IsNull, Not } from 'typeorm';
 import { CreatorSlugHistory } from '../creators/creator-slug-history.entity';
 import { Creator } from '../creators/creator.entity';
 import { slugCandidates } from '../creators/slug';
@@ -97,13 +99,18 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<Session> {
-    const user = await this.dataSource
-      .getRepository(User)
-      .findOne({ where: { email: dto.email }, select: { id: true, passwordHash: true } });
+    const user = await this.dataSource.getRepository(User).findOne({
+      where: { email: dto.email },
+      select: { id: true, passwordHash: true, role: true },
+    });
     // Verify against a dummy hash when the user doesn't exist, so timing doesn't leak accounts.
     const hash = user?.passwordHash ?? DUMMY_HASH;
     const ok = await argon2.verify(hash, dto.password).catch(() => false);
-    if (!user || !ok) throw new UnauthorizedException(INVALID_LOGIN);
+    // Admin logins have no creator profile: they sign in to the admin console only (GR-32).
+    if (!user || !ok || user.role !== UserRole.Creator) {
+      throw new UnauthorizedException(INVALID_LOGIN);
+    }
+    await this.assertNotRestricted(user.id);
     return this.startSession(user.id);
   }
 
@@ -115,6 +122,7 @@ export class AuthService {
       if (known?.usedAt) await this.revokeAllSessions(known.subjectId);
       throw new UnauthorizedException('Session expired');
     }
+    await this.assertNotRestricted(used.subjectId);
     return this.startSession(used.subjectId);
   }
 
@@ -348,12 +356,29 @@ export class AuthService {
       return null;
     }
     const user = await this.dataSource.getRepository(User).findOneBy({ id: claims.sub });
-    if (!user || user.sessionVersion !== claims.sv) return null;
+    if (!user || user.sessionVersion !== claims.sv || user.role !== UserRole.Creator) return null;
+    const restricted = await this.dataSource
+      .getRepository(Creator)
+      .existsBy({ userId: user.id, restrictedAt: Not(IsNull()) });
+    if (restricted) return null;
     return this.describe(user);
   }
 
   async me(userId: string): Promise<SessionUser> {
     return this.describe(await this.dataSource.getRepository(User).findOneByOrFail({ id: userId }));
+  }
+
+  /** A restricted creator (GR-32) cannot sign in or refresh a session. */
+  private async assertNotRestricted(userId: string) {
+    const restricted = await this.dataSource
+      .getRepository(Creator)
+      .existsBy({ userId, restrictedAt: Not(IsNull()) });
+    if (restricted) {
+      throw new ForbiddenException({
+        error: 'account_restricted',
+        message: 'This account is restricted. Contact support.',
+      });
+    }
   }
 
   private async startSession(userId: string): Promise<Session> {
@@ -414,7 +439,7 @@ export class AuthService {
 }
 
 /** argon2id hash of a random string, used to keep login timing flat for unknown emails. */
-const DUMMY_HASH =
+export const DUMMY_HASH =
   '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$Vn1H2Wl2lE7p1M8+0pY2kq9Qh0h7c9U8m3jZ2c5H6dA';
 
 /**
