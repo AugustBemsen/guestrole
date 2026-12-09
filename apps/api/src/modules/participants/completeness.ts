@@ -15,7 +15,7 @@ interface StoredExtra {
 
 const isKind = (k: unknown): k is MediaKind => typeof k === 'string' && k in MEDIA_RULES;
 
-/** The five standard photos plus the role's extra slots. Malformed extras are skipped. */
+/** The standard photo slots (selfie required) plus the role's extra slots. Malformed extras are skipped. */
 export function slotsForRole(role: { extras: unknown[] }): MaterialSlot[] {
   const extras: MaterialSlot[] = [];
   for (const raw of role.extras ?? []) {

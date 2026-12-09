@@ -71,16 +71,19 @@ export interface MaterialSlot {
   required: boolean;
 }
 
-/** The five standard photos every personal role asks for (F04). Labels are placeholders until Figma copy. */
+/**
+ * Standard photo slots on F04. Only the selfie is required (team decision, 9 Dec); the
+ * other angles are optional and help the creator. Labels are placeholders until Figma copy.
+ */
 export const STANDARD_PHOTO_SLOTS: readonly MaterialSlot[] = [
-  { slot: 'photo_front', label: 'Face, straight on', kind: 'photo', required: true },
-  { slot: 'photo_left', label: 'Face, left profile', kind: 'photo', required: true },
-  { slot: 'photo_right', label: 'Face, right profile', kind: 'photo', required: true },
+  { slot: 'photo_selfie', label: 'Selfie, face straight on', kind: 'photo', required: true },
+  { slot: 'photo_left', label: 'Face, left profile', kind: 'photo', required: false },
+  { slot: 'photo_right', label: 'Face, right profile', kind: 'photo', required: false },
   {
     slot: 'photo_three_quarter',
     label: 'Face, three-quarter angle',
     kind: 'photo',
-    required: true,
+    required: false,
   },
-  { slot: 'photo_full_body', label: 'Full body, standing', kind: 'photo', required: true },
+  { slot: 'photo_full_body', label: 'Full body, standing', kind: 'photo', required: false },
 ];
