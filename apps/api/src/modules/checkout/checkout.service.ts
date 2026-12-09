@@ -191,6 +191,22 @@ export class CheckoutService {
     }
     if (order.paymentStatus !== PaymentStatus.Pending) return null;
 
+    // Past the deadline an open session must not be handed back (GR-23): free the spot and refuse.
+    const project = await this.db
+      .getRepository(Project)
+      .createQueryBuilder('p')
+      .innerJoin(Role, 'r', 'r.project_id = p.id')
+      .where('r.id = :roleId', { roleId: order.roleId })
+      .withDeleted()
+      .getOne();
+    try {
+      if (!project) throw new ConflictException({ error: 'project_closed' });
+      assertCastingOpen(project, now);
+    } catch (err) {
+      await this.release(order.id, PaymentStatus.Expired, { notifyFan: false });
+      throw err;
+    }
+
     if (order.stripeCheckoutSessionId) {
       const session = await this.stripe.retrieveCheckoutSession(order.stripeCheckoutSessionId);
       if (session.status === 'open' && session.url && session.expiresAt > now) {
@@ -239,6 +255,10 @@ export class CheckoutService {
         message: 'This role is no longer available.',
       });
     }
+    // FOR SHARE: Finish casting holds the project FOR UPDATE while it releases
+    // pending orders (GR-23), so a reservation either lands before the close
+    // (and is released by it) or sees the closed project. Never one in between.
+    await em.query(`SELECT "id" FROM "projects" WHERE "id" = $1 FOR SHARE`, [role.projectId]);
     const project = await em.findOneByOrFail(Project, { id: role.projectId });
     assertCastingOpen(project, now);
 

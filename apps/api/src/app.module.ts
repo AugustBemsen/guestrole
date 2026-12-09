@@ -17,6 +17,7 @@ import { ParticipantAccessModule } from './modules/participant-access/participan
 import { ParticipantsModule } from './modules/participants/participants.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { CastingModule } from './modules/casting/casting.module';
+import { OpsModule } from './modules/ops/ops.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { StripeModule } from './modules/stripe/stripe.module';
@@ -39,6 +40,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
       },
     }),
     ScheduleModule.forRoot(),
+    OpsModule,
     HealthModule,
     CreatorsModule,
     ProjectsModule,

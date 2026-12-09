@@ -14,7 +14,9 @@ import { DomainEvent } from '../events/entities/domain-event.entity';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Order } from '../orders/entities/order.entity';
 import { Participant } from '../orders/entities/participant.entity';
+import { castingPagePath } from '../creators/slug';
 import { castPath } from '../participant-access/cast-link.service';
+import { EmailEvent } from './entities/email-event.entity';
 import { Role } from '../roles/entities/role.entity';
 import { castingPath, orderRef } from '../payments/order-status.service';
 import { Project } from '../projects/entities/project.entity';
@@ -35,6 +37,7 @@ export class EmailOutboxJob {
   private readonly logger = new Logger(EmailOutboxJob.name);
   private readonly handlers: Partial<Record<string, Handler>> = {
     [ProjectEvent.Published]: (event, em) => this.castingLive(event, em),
+    [ProjectEvent.CastingFinished]: (event, em) => this.castingFinished(event, em),
     [OrderEvent.Paid]: (event, em) => this.orderPaid(event, em),
     [OrderEvent.PaymentProcessing]: (event, em) => this.paymentProcessing(event, em),
     [OrderEvent.PaymentNotCompleted]: (event, em) => this.paymentNotCompleted(event, em),
@@ -105,10 +108,95 @@ export class EmailOutboxJob {
       data: {
         kind: 'live',
         project: project.title ?? 'Your project',
-        castingUrl: this.emails.webUrl(`/${creator.slug ?? ''}`),
+        castingUrl: this.emails.webUrl(
+          creator.slug ? castingPagePath(creator.slug, project.shortId) : '/',
+        ),
         projectUrl: this.emails.webUrl(`/studio/projects/${project.id}`),
       },
     });
+  }
+
+  /**
+   * Casting finished (GR-23): C-E08 to the creator with what is outstanding,
+   * and P04 to every paid cast member (a gift only once its recipient claimed
+   * it), each with a fresh casting page link. Keys are per order, so a retry
+   * after a partial run sends only what is missing.
+   */
+  private async castingFinished(event: DomainEvent, em: EntityManager) {
+    const project = await em.getRepository(Project).findOneBy({ id: event.aggregateId });
+    if (!project) return;
+    const creator = await em.getRepository(Creator).findOne({
+      where: { id: project.creatorId },
+      select: { id: true, userId: true, displayName: true },
+    });
+    if (!creator) return;
+    const title = project.title ?? 'Your project';
+
+    const [stats] = await em.query(
+      `WITH project_roles AS (SELECT "id", "total_spots", "deleted_at" FROM "roles" WHERE "project_id" = $1),
+       paid AS (
+         SELECT o."id" FROM "orders" o WHERE o."role_id" IN (SELECT "id" FROM project_roles)
+            AND o."payment_status" = 'paid' AND o."needs_refund" = false
+       )
+       SELECT (SELECT count(*) FROM paid)::int AS "spotsSold",
+              (SELECT coalesce(sum("total_spots"), 0) FROM project_roles WHERE "deleted_at" IS NULL)::int AS "totalSpots",
+              (SELECT count(*) FROM "gifts" g JOIN paid ON paid."id" = g."order_id"
+                WHERE g."claim_status" = 'unclaimed')::int AS "unclaimedGifts",
+              (SELECT count(*) FROM "participants" pa JOIN paid ON paid."id" = pa."order_id"
+                WHERE pa."materials_status" <> 'submitted')::int AS "incompleteMaterials"`,
+      [project.id],
+    );
+    const user = await em.getRepository(User).findOneBy({ id: creator.userId });
+    if (user) {
+      await this.emails.send({
+        template: 'C-E08',
+        to: user.email,
+        idempotencyKey: `project:${project.id}:C-E08:closed`,
+        data: {
+          project: title,
+          ...stats,
+          projectUrl: this.emails.webUrl(`/studio/projects/${project.id}`),
+        },
+      });
+    }
+
+    const cast: {
+      orderId: string;
+      participantId: string;
+      email: string | null;
+      buyerEmail: string;
+      isGift: boolean;
+      claimStatus: string | null;
+    }[] = await em.query(
+      `SELECT o."id" AS "orderId", pa."id" AS "participantId", pa."email", o."buyer_email" AS "buyerEmail",
+              o."is_gift" AS "isGift", g."claim_status" AS "claimStatus"
+         FROM "orders" o
+         JOIN "roles" r ON r."id" = o."role_id"
+         JOIN "participants" pa ON pa."order_id" = o."id"
+         LEFT JOIN "gifts" g ON g."order_id" = o."id"
+        WHERE r."project_id" = $1 AND o."payment_status" = 'paid' AND o."needs_refund" = false
+        ORDER BY o."created_at"`,
+      [project.id],
+    );
+    for (const member of cast) {
+      if (member.isGift && member.claimStatus !== 'claimed') continue;
+      // The gift buyer is not the cast member: a gift goes to the recipient's own address only.
+      const to = member.email ?? (member.isGift ? null : member.buyerEmail);
+      if (!to) continue;
+      const key = `order:${member.orderId}:P04`;
+      if (await em.getRepository(EmailEvent).existsBy({ idempotencyKey: key })) continue;
+      await this.emails.send({
+        template: 'P04',
+        to,
+        idempotencyKey: key,
+        data: {
+          project: title,
+          creator: creator.displayName,
+          castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, member.participantId)),
+          brand: { creatorName: creator.displayName },
+        },
+      });
+    }
   }
 
   private order(em: EntityManager, id: string) {

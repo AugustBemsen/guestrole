@@ -1,0 +1,33 @@
+meta {
+  name: Finish casting preview
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/finish-casting
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("answers the CM03 counts", function () {
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      for (const k of ["spotsSold", "totalSpots", "pendingCheckouts", "unclaimedGifts", "incompleteMaterials"]) {
+        expect(res.body[k]).to.be.a("number");
+      }
+      expect(res.body.spotsSold).to.be.at.most(res.body.totalSpots);
+    }
+  });
+}
+
+docs {
+  CM03, shown before the creator confirms Finish casting (GR-23). `pendingCheckouts` are fans on Stripe right now:
+  closing cancels their checkouts and frees the spots. Unclaimed gifts and incomplete materials stay outstanding
+  into production.
+}

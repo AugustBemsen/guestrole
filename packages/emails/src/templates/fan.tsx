@@ -129,3 +129,27 @@ export function CastLink({ role, project, castUrl, brand }: CastLinkData) {
     </ActionLayout>
   );
 }
+
+export interface InProductionData {
+  project: string;
+  creator: string;
+  /** The fan's secure casting page (GR-53): details, photos, and later Cast Updates. */
+  castUrl: string;
+  brand?: EmailBrand;
+}
+/** P04: casting has finished (GR-23). To paid cast members; gift recipients only once claimed. */
+export function InProduction({ project, creator, castUrl, brand }: InProductionData) {
+  return (
+    <ActionLayout
+      preview={`Casting for ${project} has finished.`}
+      heading="We’re in production!"
+      brand={brand}
+      action={{ label: 'Open my casting page', url: castUrl }}
+    >
+      <P>
+        Casting for {project} has finished. {creator} is bringing the video to life. Look out for
+        private Cast Updates.
+      </P>
+    </ActionLayout>
+  );
+}

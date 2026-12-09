@@ -137,6 +137,27 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > C-E08 renders 1`] = `
+{
+  "subject": "Casting for The Midnight Heist has finished",
+  "text": "GUESTROLE
+
+
+CASTING HAS FINISHED
+
+Casting for The Midnight Heist has finished with 7 of 10 spots sold. Your project is now in production.
+
+Still outstanding: 2 cast members still owe materials; 1 gift is not claimed yet.
+
+View project https://guestrole.test/studio/projects/p1
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > F-LINK renders 1`] = `
 {
   "subject": "Your casting page: Getaway Driver",
@@ -213,6 +234,27 @@ YOUR PAYMENT WASN’T COMPLETED
 Your purchase of Getaway Driver in The Midnight Heist was not confirmed. Availability may have changed.
 
 Return to casting page https://guestrole.test/demo-creator
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > P04 renders 1`] = `
+{
+  "subject": "We’re in production!",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+WE’RE IN PRODUCTION!
+
+Casting for The Midnight Heist has finished. Demo Creator is bringing the video to life. Look out for private Cast Updates.
+
+Open my casting page https://guestrole.test/cast/sample
 
 ----------------------------------------
 

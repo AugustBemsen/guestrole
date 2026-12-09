@@ -153,3 +153,43 @@ export function MaterialsUpdated({ project, role, slots, projectUrl }: Materials
     </ActionLayout>
   );
 }
+
+export interface CastingClosedData {
+  project: string;
+  spotsSold: number;
+  totalSpots: number;
+  /** Paid cast members whose materials are incomplete or need a replacement. */
+  incompleteMaterials: number;
+  /** Paid gifts not claimed yet. */
+  unclaimedGifts: number;
+  projectUrl: string;
+  artworkUrl?: string;
+}
+/** C-E08: casting has finished (GR-23), with what is still outstanding. */
+export function CastingClosed(data: CastingClosedData) {
+  const outstanding: string[] = [];
+  if (data.incompleteMaterials) {
+    outstanding.push(
+      `${data.incompleteMaterials} cast member${data.incompleteMaterials === 1 ? '' : 's'} still owe materials`,
+    );
+  }
+  if (data.unclaimedGifts) {
+    outstanding.push(
+      `${data.unclaimedGifts} gift${data.unclaimedGifts === 1 ? ' is' : 's are'} not claimed yet`,
+    );
+  }
+  return (
+    <ActionLayout
+      preview={`Casting for ${data.project} has finished.`}
+      heading="Casting has finished"
+      brand={{ artworkUrl: data.artworkUrl }}
+      action={{ label: 'View project', url: data.projectUrl }}
+    >
+      <P>
+        Casting for {data.project} has finished with {data.spotsSold} of {data.totalSpots} spots
+        sold. Your project is now in production.
+      </P>
+      {outstanding.length ? <P>Still outstanding: {outstanding.join('; ')}.</P> : null}
+    </ActionLayout>
+  );
+}

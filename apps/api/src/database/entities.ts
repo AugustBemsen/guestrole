@@ -11,6 +11,7 @@ import { Consent } from '../modules/orders/entities/consent.entity';
 import { Order } from '../modules/orders/entities/order.entity';
 import { Participant } from '../modules/orders/entities/participant.entity';
 import { StripeEvent } from '../modules/payments/entities/stripe-event.entity';
+import { JobHeartbeat } from '../modules/ops/job-heartbeat.entity';
 import { Project } from '../modules/projects/entities/project.entity';
 import { Role } from '../modules/roles/entities/role.entity';
 import { Spot } from '../modules/roles/entities/spot.entity';
@@ -42,4 +43,5 @@ export const ENTITIES = [
   StripeEvent,
   ActionToken,
   AdminAuditLog,
+  JobHeartbeat,
 ];

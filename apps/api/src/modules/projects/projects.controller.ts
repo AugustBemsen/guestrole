@@ -13,6 +13,7 @@ import {
 import { CreatorAuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.service';
 import { ArtworkConfirmDto, ArtworkUploadDto } from '../storage/public-images.dto';
+import { CastingCloseService } from './casting-close.service';
 import { ProjectEditorService } from './project-editor.service';
 import { ProjectFieldsDto } from './projects.dto';
 
@@ -24,7 +25,10 @@ import { ProjectFieldsDto } from './projects.dto';
 @Controller('projects')
 @UseGuards(CreatorAuthGuard)
 export class ProjectsController {
-  constructor(private readonly editor: ProjectEditorService) {}
+  constructor(
+    private readonly editor: ProjectEditorService,
+    private readonly close: CastingCloseService,
+  ) {}
 
   @Post()
   create(@CurrentUser() user: SessionUser, @Body() dto: ProjectFieldsDto) {
@@ -58,6 +62,26 @@ export class ProjectsController {
   @HttpCode(200)
   publish(@CurrentUser() user: SessionUser, @Param('projectId', ParseUUIDPipe) projectId: string) {
     return this.editor.publish(user.creator.id, projectId);
+  }
+
+  /** CM03: sold, pending checkouts, unclaimed gifts and incomplete materials before confirming (GR-23). */
+  @Get(':projectId/finish-casting')
+  finishPreview(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    return this.close.preview(user.creator.id, projectId);
+  }
+
+  /** Finish casting now. Idempotent; answers the project in production. */
+  @Post(':projectId/finish-casting')
+  @HttpCode(200)
+  async finishCasting(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    await this.close.finishByCreator(user.creator.id, projectId);
+    return this.editor.get(user.creator.id, projectId);
   }
 
   @Delete(':projectId')
