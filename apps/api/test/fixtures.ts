@@ -147,7 +147,7 @@ export const ALL_CONSENTS = {
 };
 
 /**
- * A participant draft ready for checkout, written straight to the DB (five
+ * A participant draft ready for checkout, written straight to the DB (selfie, optional angles
  * verified photos and full consent), so concurrency tests skip the uploads.
  */
 export async function makeCompleteParticipant(
