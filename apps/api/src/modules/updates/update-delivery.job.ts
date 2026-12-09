@@ -173,6 +173,7 @@ export class UpdateDeliveryJob {
             idempotencyKey,
             data,
             retryFailed: true,
+            mysteryCheck: { participantId: d.participantId, creatorText: [ctx.body] },
           })
         : await this.emails.send({
             template: 'P06',
@@ -180,8 +181,18 @@ export class UpdateDeliveryJob {
             idempotencyKey,
             data,
             retryFailed: true,
+            mysteryCheck: { participantId: d.participantId, creatorText: [ctx.body] },
           });
 
+    if (event.status === EmailStatus.Suppressed) {
+      // The update named a mystery recipient's role (GR-31): never sent, and kept off their cast page too.
+      await this.db.getRepository(UpdateDelivery).update(d.id, {
+        status: UpdateDeliveryStatus.Skipped,
+        emailEventId: event.id,
+        lastError: 'mystery_leak',
+      });
+      return false;
+    }
     if (event.status === EmailStatus.Failed || event.status === EmailStatus.Queued) {
       // Queued: another worker is sending this key right now; look again later.
       await this.failed(

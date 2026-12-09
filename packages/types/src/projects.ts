@@ -95,6 +95,7 @@ export interface PublishCheck {
  * Project editor errors: 409 `other_active_project` (with `projectId`), `field_locked` (with `fields`),
  * `closes_at_shortened`, `project_not_editable`; 422 `invalid_field` (live date rules) and `PublishBlocked`
  * (with `reasons`); 400 `feature_disabled`; artwork 422 `not_your_upload`, `not_uploaded`, `file_type_mismatch`.
+ * 422 `names_mystery_role`: the estimate change reason names a role a gift recipient must not know (GR-31).
  */
 export type ProjectErrorCode =
   | 'other_active_project'
@@ -103,7 +104,8 @@ export type ProjectErrorCode =
   | 'project_not_editable'
   | 'invalid_field'
   | 'PublishBlocked'
-  | 'feature_disabled';
+  | 'feature_disabled'
+  | 'names_mystery_role';
 
 /** Signed upload for a public image: PUT the file, then confirm with `key`. */
 export type ImageUploadTicket = AvatarUploadTicket;

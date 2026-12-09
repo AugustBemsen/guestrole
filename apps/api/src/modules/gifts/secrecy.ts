@@ -1,4 +1,6 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import type { MaterialSlot } from '@guestrole/shared';
+import type { EntityManager } from 'typeorm';
 import { slotsForRole, type ConsentRequirements } from '../participants/completeness';
 import type { Role } from '../roles/entities/role.entity';
 
@@ -45,4 +47,46 @@ export interface MysteryCard {
   role: RecipientSafeRole;
   /** Which optional consent boxes become required (training, voice). */
   consentRequirements: ConsentRequirements;
+}
+
+/** Whole-word, case-insensitive: "Villain" matches "the villain!" but not "villainous". Names under 3 characters
+ * are ignored (too likely to be an ordinary word). */
+export function namesRole(text: string, roleName: string | null | undefined): boolean {
+  const name = roleName?.trim();
+  if (!name || name.length < 3) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+}
+
+/**
+ * Creator text that will reach mystery gift recipients (a replacement reason, a release estimate reason) must not
+ * name their role: 422 `names_mystery_role`, so the creator rewords it before anything is sent (GR-31). Cast
+ * updates use the creator's explicit mystery confirmation instead (GR-22), plus the send-time check.
+ */
+export function assertNoMysteryRoleNamed(
+  texts: (string | null | undefined)[],
+  roleNames: (string | null | undefined)[],
+) {
+  const text = texts.filter((t): t is string => !!t).join('\n');
+  if (!text) return;
+  if (roleNames.some((name) => namesRole(text, name))) {
+    throw new UnprocessableEntityException({
+      error: 'names_mystery_role',
+      message: 'This text names a role a gift recipient must not know yet. Please reword it.',
+    });
+  }
+}
+
+/** Names (current and as sold) of the roles of claimed mystery gifts in a project. */
+export async function mysteryRoleNames(em: EntityManager, projectId: string): Promise<string[]> {
+  const rows: { current: string; sold: string | null }[] = await em.query(
+    `SELECT DISTINCT r."name" AS "current", o."role_snapshot"->>'name' AS "sold"
+       FROM "orders" o
+       JOIN "roles" r ON r."id" = o."role_id"
+       JOIN "gifts" g ON g."order_id" = o."id"
+      WHERE r."project_id" = $1 AND o."is_gift" = true AND o."payment_status" = 'paid'
+        AND g."claim_status" = 'claimed'`,
+    [projectId],
+  );
+  return rows.flatMap((r) => [r.current, r.sold ?? r.current]);
 }
