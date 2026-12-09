@@ -66,6 +66,22 @@ export const SAMPLE_DATA: EmailTemplateData = {
     project: 'The Midnight Heist',
     castUrl: 'https://guestrole.test/cast/sample',
   },
+  P01: {
+    creator: 'Demo Creator',
+    project: 'The Midnight Heist',
+    items: ['Selfie, face straight on', 'Face, left profile'],
+    reason: 'The selfie is blurry; please use daylight.',
+    castUrl: 'https://guestrole.test/cast/sample?request=r1',
+    dueOn: '16 December 2026',
+    brand: { creatorName: 'Demo Creator' },
+  },
+  P02: {
+    project: 'The Midnight Heist',
+    castUrl: 'https://guestrole.test/cast/sample?request=r1',
+    dueOn: '16 December 2026',
+    brand: { creatorName: 'Demo Creator' },
+  },
+  P03: { project: 'The Midnight Heist' },
   P04: {
     project: 'The Midnight Heist',
     creator: 'Demo Creator',

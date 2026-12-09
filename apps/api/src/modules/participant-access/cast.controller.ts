@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentParticipant } from '../participants/participant.guard';
 import { CastLinkGuard } from './cast-link.guard';
@@ -54,5 +63,28 @@ export class CastController {
   @Throttle({ default: { limit: 30, ttl: ONE_MINUTE } })
   confirm(@CurrentParticipant() participantId: string, @Body() dto: CastConfirmDto) {
     return this.cast.confirmUpload(participantId, dto.materialId);
+  }
+
+  /** F04 replacement variant (GR-21): `/cast/{token}?request={id}`. */
+  @Get(':token/replacements/:requestId')
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 60, ttl: ONE_MINUTE } })
+  replacement(
+    @CurrentParticipant() participantId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ) {
+    return this.cast.replacement(participantId, requestId);
+  }
+
+  /** Submit once every requested slot has a new file. */
+  @Post(':token/replacements/:requestId/submit')
+  @HttpCode(200)
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 10, ttl: ONE_MINUTE } })
+  submitReplacement(
+    @CurrentParticipant() participantId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ) {
+    return this.cast.submitReplacement(participantId, requestId);
   }
 }

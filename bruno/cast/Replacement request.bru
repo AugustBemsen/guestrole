@@ -1,0 +1,30 @@
+meta {
+  name: Replacement request
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/cast/{{castToken}}/replacements/{{replacementRequestId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("shows the request's reason and slots", function () {
+    expect([200, 400, 401, 403, 404, 410]).to.include(res.status);
+    if (res.status === 200) {
+      expect(["open", "fulfilled", "cancelled", "expired"]).to.include(res.body.status);
+      expect(res.body.slots).to.be.an("array");
+    }
+  });
+}
+
+docs {
+  F04 replacement variant: the page is `/cast/{token}?request={id}` (the link in P01 and P02). Answers whatever the
+  status, so the page can say "This request has expired" or "Thanks, already received". Another cast member's
+  request is a 404.
+
+  Upload through the usual Upload URL with `"requestId"` in the body: slots outside the request answer 422
+  `slot_not_requested`. Uploads under an open request don't notify the creator until the fan submits.
+}

@@ -17,6 +17,8 @@ auth:bearer {
 script:post-response {
   const first = res.body?.roles?.[0]?.members?.[0]?.slots?.find((s) => s.file);
   if (first) bru.setVar("materialId", first.file.id);
+  const member = res.body?.roles?.[0]?.members?.[0];
+  if (member) bru.setVar("participantId", member.participantId);
 }
 
 tests {

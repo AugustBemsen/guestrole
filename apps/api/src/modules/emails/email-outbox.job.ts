@@ -17,6 +17,8 @@ import { Participant } from '../orders/entities/participant.entity';
 import { castingPagePath } from '../creators/slug';
 import { castPath } from '../participant-access/cast-link.service';
 import { EmailEvent } from './entities/email-event.entity';
+import { ReplacementRequest } from '../materials/entities/replacement-request.entity';
+import { slotsForRole } from '../participants/completeness';
 import { Role } from '../roles/entities/role.entity';
 import { castingPath, orderRef } from '../payments/order-status.service';
 import { Project } from '../projects/entities/project.entity';
@@ -51,6 +53,9 @@ export class EmailOutboxJob {
     },
     [ParticipantEvent.MaterialsUpdated]: (event, em) => this.materialsUpdated(event, em),
     [ParticipantEvent.CastLinkRequested]: (event, em) => this.castLinkRequested(event, em),
+    [ParticipantEvent.ReplacementRequested]: (event, em) => this.replacementRequested(event, em),
+    [ParticipantEvent.ReplacementReminder]: (event, em) => this.replacementReminder(event, em),
+    [ParticipantEvent.ReplacementFulfilled]: (event, em) => this.replacementFulfilled(event, em),
     [OrderEvent.LatePayment]: async (event) => {
       // Admin alert until the admin console exists (GR-36): the log line is the alert.
       this.logger.error(`ALERT late payment needs refund: order=${event.aggregateId}`);
@@ -478,6 +483,98 @@ export class EmailOutboxJob {
     });
   }
 
+  /** The request, its cast member (with email) and the project, for P01 to P03. */
+  private async replacementContext(event: DomainEvent, em: EntityManager) {
+    const requestId = (event.payload as { requestId: string }).requestId;
+    const request = await em.getRepository(ReplacementRequest).findOneBy({ id: requestId });
+    const participant = await em
+      .getRepository(Participant)
+      .createQueryBuilder('p')
+      .addSelect('p.email')
+      .where('p.id = :id', { id: event.aggregateId })
+      .getOne();
+    if (!request || !participant?.email) return null;
+    const role = await em
+      .getRepository(Role)
+      .findOne({ where: { id: participant.roleId }, withDeleted: true });
+    const project = role && (await em.getRepository(Project).findOneBy({ id: role.projectId }));
+    const creator =
+      project &&
+      (await em.getRepository(Creator).findOne({
+        where: { id: project.creatorId },
+        select: { id: true, displayName: true, userId: true },
+      }));
+    if (!role || !project || !creator) return null;
+    const castUrl = async () =>
+      this.emails.webUrl(
+        `${await this.castLinkForParticipant(em, participant.id)}?request=${encodeURIComponent(request.id)}`,
+      );
+    return { request, participant, role, project, creator, castUrl, email: participant.email };
+  }
+
+  /** P01: the creator asked for replacements (GR-21). No role name: a gift may be a mystery (GR-31). */
+  private async replacementRequested(event: DomainEvent, em: EntityManager) {
+    const ctx = await this.replacementContext(event, em);
+    if (!ctx) return;
+    const labels = new Map(slotsForRole(ctx.role).map((s) => [s.slot, s.label]));
+    await this.emails.send({
+      template: 'P01',
+      to: ctx.email,
+      idempotencyKey: `replacement:${ctx.request.id}:P01`,
+      data: {
+        creator: ctx.creator.displayName,
+        project: ctx.project.title ?? 'the project',
+        items: ctx.request.slots.map((s) => labels.get(s) ?? s),
+        reason: ctx.request.reason ?? '',
+        castUrl: await ctx.castUrl(),
+        dueOn: formatDay(ctx.request.expiresAt),
+        brand: { creatorName: ctx.creator.displayName },
+      },
+    });
+  }
+
+  /** P02: still open after 3 days. */
+  private async replacementReminder(event: DomainEvent, em: EntityManager) {
+    const ctx = await this.replacementContext(event, em);
+    if (!ctx || ctx.request.status !== 'open') return;
+    await this.emails.send({
+      template: 'P02',
+      to: ctx.email,
+      idempotencyKey: `replacement:${ctx.request.id}:P02`,
+      data: {
+        project: ctx.project.title ?? 'the project',
+        castUrl: await ctx.castUrl(),
+        dueOn: formatDay(ctx.request.expiresAt),
+        brand: { creatorName: ctx.creator.displayName },
+      },
+    });
+  }
+
+  /** P03 to the fan and C-E07 to the creator, once per request. */
+  private async replacementFulfilled(event: DomainEvent, em: EntityManager) {
+    const ctx = await this.replacementContext(event, em);
+    if (!ctx) return;
+    await this.emails.send({
+      template: 'P03',
+      to: ctx.email,
+      idempotencyKey: `replacement:${ctx.request.id}:P03`,
+      data: { project: ctx.project.title ?? 'the project' },
+    });
+    const creatorUser = await em.getRepository(User).findOneBy({ id: ctx.creator.userId });
+    if (!creatorUser) return;
+    await this.emails.send({
+      template: 'C-E07',
+      to: creatorUser.email,
+      idempotencyKey: `replacement:${ctx.request.id}:C-E07`,
+      data: {
+        project: ctx.project.title ?? 'Your project',
+        role: ctx.role.name,
+        slots: ctx.request.slots,
+        projectUrl: this.emails.webUrl(`/studio/projects/${ctx.project.id}`),
+      },
+    });
+  }
+
   /** F-LINK: a fresh casting page link the fan asked for. */
   private async castLinkRequested(event: DomainEvent, em: EntityManager) {
     const participant = await em
@@ -513,4 +610,15 @@ export class EmailOutboxJob {
     const user = creator && (await em.getRepository(User).findOneBy({ id: creator.userId }));
     return user?.email ?? null;
   }
+}
+
+/** "16 December 2026" (UTC): the fan's time zone is not known. */
+function formatDay(date: Date | null): string {
+  if (!date) return 'soon';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
 }

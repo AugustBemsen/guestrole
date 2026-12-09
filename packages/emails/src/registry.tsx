@@ -39,6 +39,12 @@ import {
   type RefundConfirmedData,
   RefundInitiated,
   type RefundInitiatedData,
+  ReplacementReceived,
+  type ReplacementReceivedData,
+  ReplacementReminder,
+  type ReplacementReminderData,
+  ReplacementRequested,
+  type ReplacementRequestedData,
 } from './templates/fan.js';
 
 /** Template id (from the Email Reference) to its data shape. */
@@ -60,6 +66,9 @@ export interface EmailTemplateData {
   X07: RefundInitiatedData;
   X08: RefundConfirmedData;
   'F-LINK': CastLinkData;
+  P01: ReplacementRequestedData;
+  P02: ReplacementReminderData;
+  P03: ReplacementReceivedData;
   P04: InProductionData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
@@ -121,6 +130,21 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
   X07: { version: 1, subject: () => 'Your refund has been initiated', component: RefundInitiated },
   X08: { version: 1, subject: () => 'Your refund has been processed', component: RefundConfirmed },
   'F-LINK': { version: 1, subject: (d) => `Your casting page: ${d.role}`, component: CastLink },
+  P01: {
+    version: 1,
+    subject: () => 'New casting materials requested',
+    component: ReplacementRequested,
+  },
+  P02: {
+    version: 1,
+    subject: () => 'A reminder about your casting materials',
+    component: ReplacementReminder,
+  },
+  P03: {
+    version: 1,
+    subject: () => 'Replacement materials received',
+    component: ReplacementReceived,
+  },
   P04: { version: 1, subject: () => 'We’re in production!', component: InProduction },
 };
 

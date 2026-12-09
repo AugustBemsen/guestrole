@@ -8,17 +8,46 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { IsOptional, IsUUID } from 'class-validator';
+import { REPLACEMENT_REASON_MAX_LENGTH } from '@guestrole/shared';
+import { Transform } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { CreatorAuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.service';
 import { CreatorMaterialsService } from './creator-materials.service';
 import { MaterialExportsService } from './material-exports.service';
+import { ReplacementsService } from './replacements.service';
 
 export class CreateExportDto {
   /** Omit for the whole project. */
   @IsOptional()
   @IsUUID()
   roleId?: string;
+}
+
+/** CM02: the slots to replace (or add) and why. */
+export class ReplacementRequestDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Matches(/^[a-z0-9_]{1,40}$/, { each: true })
+  slots!: string[];
+
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(REPLACEMENT_REASON_MAX_LENGTH)
+  reason!: string;
 }
 
 /**
@@ -31,6 +60,7 @@ export class CreatorMaterialsController {
   constructor(
     private readonly materials: CreatorMaterialsService,
     private readonly exportsService: MaterialExportsService,
+    private readonly replacements: ReplacementsService,
   ) {}
 
   @Get()
@@ -57,6 +87,17 @@ export class CreatorMaterialsController {
     @Param('participantId', ParseUUIDPipe) participantId: string,
   ) {
     return this.materials.markSeen(user.creator.id, projectId, participantId);
+  }
+
+  /** CM02 (GR-21): ask a cast member to replace or add specific files. 409 if one is already open. */
+  @Post('cast/:participantId/replacements')
+  requestReplacement(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('participantId', ParseUUIDPipe) participantId: string,
+    @Body() dto: ReplacementRequestDto,
+  ) {
+    return this.replacements.request(user.creator.id, projectId, participantId, dto);
   }
 
   /** Start a ZIP of the project or one role; poll the export until `ready`. */

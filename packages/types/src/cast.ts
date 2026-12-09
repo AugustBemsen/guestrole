@@ -1,3 +1,5 @@
+import type { ReplacementRequestView } from './materials';
+
 /**
  * The fan's casting page behind the secure email link `/cast/{token}` (GR-53).
  * Fans have no accounts: the token in the URL is the only credential.
@@ -47,12 +49,16 @@ export interface CastMaterials {
   /** Add or replace photos: casting open or in production, and the order is paid. */
   canChange: boolean;
   slots: CastMaterialSlot[];
+  /** The creator's open replacement request (GR-21): highlight these slots. */
+  replacement: ReplacementRequestView | null;
 }
 
 /**
  * Errors: 401 `link_invalid` (unknown, expired or revoked) and 410 `link_expired` (project ended
  * over 30 days ago): show "Send me a new link". 403 `not_cast`, 409 `materials_locked`,
- * 422 `unknown_slot` / `wrong_kind_for_slot` / `file_type_mismatch`.
+ * 422 `unknown_slot` / `wrong_kind_for_slot` / `file_type_mismatch`. Replacements (GR-21):
+ * 422 `slot_not_requested` (upload outside the request), 422 `replacement_incomplete` (submit with
+ * `missing` slots), 409 `replacement_closed` (request no longer open).
  */
 export type CastErrorCode =
   | 'link_invalid'
@@ -61,4 +67,7 @@ export type CastErrorCode =
   | 'materials_locked'
   | 'unknown_slot'
   | 'wrong_kind_for_slot'
-  | 'file_type_mismatch';
+  | 'file_type_mismatch'
+  | 'slot_not_requested'
+  | 'replacement_incomplete'
+  | 'replacement_closed';

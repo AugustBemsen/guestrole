@@ -90,6 +90,11 @@ export type MediaKind = keyof typeof MEDIA_RULES;
 /** Signed URL lifetimes, in seconds. */
 export const UPLOAD_URL_TTL_SECONDS = 10 * 60;
 export const DOWNLOAD_URL_TTL_SECONDS = 5 * 60;
+/** Replacement requests (GR-21, Q15 defaults): open for 7 days, P02 reminder after 3, reason up to 500 characters. */
+export const REPLACEMENT_TTL_DAYS = 7;
+export const REPLACEMENT_REMINDER_DAYS = 3;
+export const REPLACEMENT_REASON_MAX_LENGTH = 500;
+
 /** Materials ZIP exports (GR-20): the download link lasts 15 minutes, the file 24 hours. */
 export const EXPORT_URL_TTL_SECONDS = 15 * 60;
 export const EXPORT_RETENTION_SECONDS = 24 * 3600;
