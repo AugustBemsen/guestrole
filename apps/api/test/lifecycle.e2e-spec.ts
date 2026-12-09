@@ -116,7 +116,7 @@ describe('project lifecycle (e2e)', () => {
   });
 
   it('lists every publish blocker', async () => {
-    const creator = await makeCreator(db, { stripeReady: false });
+    const creator = await makeCreator(db, { stripeReady: false, slug: null });
     const project = await makeProject(db, creator.id, {
       title: null,
       closesAt: new Date(Date.now() - 1000),
@@ -129,6 +129,7 @@ describe('project lifecycle (e2e)', () => {
         { code: 'closes_at_in_past' },
         { code: 'no_roles' },
         { code: 'stripe_not_ready' },
+        { code: 'creator_slug_missing' },
       ]),
     );
     expect((await db.getRepository(Project).findOneByOrFail({ id: project.id })).status).toBe(

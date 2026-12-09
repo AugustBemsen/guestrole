@@ -156,6 +156,7 @@ export class ProjectLifecycleService {
 
     const creator = await em.getRepository(Creator).findOneBy({ id: project.creatorId });
     if (!creator?.stripeReady) reasons.push({ code: 'stripe_not_ready' });
+    if (!creator?.slug) reasons.push({ code: 'creator_slug_missing' });
 
     // The partial unique index is the final guard; this gives a friendly reason.
     const other = await em.getRepository(Project).findOne({

@@ -23,6 +23,8 @@ export type PublishBlocker =
   | { code: 'closes_at_in_past' }
   | { code: 'no_roles' }
   | { code: 'stripe_not_ready' }
+  /** Fan links are `/{slug}/...`, so a creator needs a public slug before going live. */
+  | { code: 'creator_slug_missing' }
   | { code: 'other_active_project'; projectId: string };
 
 /** Publish requirements not met; `reasons` lets the UI show each one (422). */
