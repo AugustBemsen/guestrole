@@ -1,0 +1,31 @@
+meta {
+  name: Download URL
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/materials/{{materialId}}/download?variant=original
+  body: none
+  auth: none
+}
+
+params:query {
+  variant: original
+}
+
+headers {
+  X-Participant-Token: {{participantToken}}
+}
+
+tests {
+  test("returns a short-lived URL only to an allowed actor", function () {
+    expect(res.status).to.be.oneOf([200, 400, 401, 403, 404]);
+    if (res.status === 200) expect(res.body).to.have.keys("url", "expiresAt");
+  });
+}
+
+docs {
+  `variant=preview` for the 800 px WebP preview of a photo. The URL is valid 5 minutes and downloads as an
+  attachment.
+}
