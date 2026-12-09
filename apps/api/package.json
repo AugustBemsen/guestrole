@@ -19,6 +19,7 @@
   "dependencies": {
     "@dataui/crud": "^5.3.6",
     "@dataui/crud-typeorm": "^5.3.6",
+    "@guestrole/emails": "workspace:*",
     "@guestrole/shared": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",

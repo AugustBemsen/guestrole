@@ -1,0 +1,32 @@
+meta {
+  name: Delivery webhook (unsigned)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/emails/webhook
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "type": "email.delivered",
+    "data": { "email_id": "not-a-real-id" }
+  }
+}
+
+tests {
+  test("rejects a request without a valid Svix signature", function () {
+    // 400 when EMAIL_WEBHOOK_SECRET is set, 503 when the webhook is not configured.
+    expect(res.status).to.be.oneOf([400, 503]);
+  });
+}
+
+docs {
+  Resend delivery events (`email.delivered`, `email.bounced`, `email.complained`), signed with Svix
+  (`svix-id`, `svix-timestamp`, `svix-signature`, secret `EMAIL_WEBHOOK_SECRET`). Updates
+  `email_events.status` by provider message ID. Other event types are acknowledged and ignored.
+  Point the Resend webhook at `https://<api>/api/emails/webhook`.
+}

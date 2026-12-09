@@ -6,3 +6,6 @@ dist
 coverage
 *.log
 .DS_Store
+
+# Emails written by the preview provider in dev
+.emails
