@@ -1,0 +1,35 @@
+meta {
+  name: Create creator
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/creators
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "displayName": "Ada Lovelace",
+    "handle": "ada-{{$timestamp}}",
+    "bio": "First programmer"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("creatorId", res.body.id);
+}
+
+tests {
+  test("creates the creator", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.id).to.be.a("string");
+  });
+}
+
+docs {
+  `displayName` (max 120) and `handle` (unique, `^[a-z0-9_-]{2,40}$`) are required; `bio` and `isActive` optional.
+  Unknown or read-only fields (`id`, `createdAt`, …) are a 400. A taken handle is a 409.
+}

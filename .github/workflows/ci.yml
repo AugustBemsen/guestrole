@@ -53,10 +53,8 @@ jobs:
       - run: pnpm test
       - name: Migrate and run API e2e tests
         run: pnpm db:migrate && pnpm test:e2e
-      - name: Generated API client is up to date
+      - name: Run the Bruno collection against the API
         run: |
-          pnpm api:generate
-          git diff --exit-code -- packages/api-client || {
-            echo "::error::packages/api-client is stale. Run pnpm api:generate and commit the result."
-            exit 1
-          }
+          pnpm --filter @guestrole/api start > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:3000/api/health > /dev/null && break; sleep 2; done
+          pnpm api:test || { cat /tmp/api.log; exit 1; }

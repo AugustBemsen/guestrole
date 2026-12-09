@@ -1,0 +1,22 @@
+meta {
+  name: Health check
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("API and database are up", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("ok");
+  });
+}
+
+docs {
+  Pings Postgres. 200 with `status: ok` when up, 503 when a check fails.
+}

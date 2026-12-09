@@ -13,7 +13,6 @@
     "migration:generate": "pnpm typeorm migration:generate",
     "migration:run": "pnpm typeorm migration:run",
     "migration:revert": "pnpm typeorm migration:revert",
-    "openapi:export": "ts-node -r tsconfig-paths/register src/openapi-export.ts",
     "test:e2e": "vitest run -c vitest.e2e.config.ts"
   },
   "dependencies": {
@@ -23,7 +22,6 @@
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
-    "@nestjs/swagger": "^12.1.3",
     "@nestjs/terminus": "^12.2.1",
     "@nestjs/typeorm": "^12.0.3",
     "class-transformer": "^0.5.1",

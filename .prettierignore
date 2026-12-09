@@ -1,6 +1,4 @@
 pnpm-lock.yaml
 dist
 coverage
-packages/api-client/src/generated
-packages/api-client/openapi.json
 apps/web/src/routeTree.gen.ts

@@ -1,4 +1,3 @@
-export * from './generated/endpoints';
-export * from './generated/model';
-export { ApiError, configureApiClient } from './fetcher';
-export * from './crud-query';
+export { apiClient, configureApiClient } from './client';
+export { ApiError, HttpClient, type ApiClientConfig } from './http-client';
+export * from './query-string';

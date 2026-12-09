@@ -1,0 +1,17 @@
+meta {
+  name: Get creator
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/creators/{{creatorId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("finds the creator", function () {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,19 @@
+docs {
+  # GuestRole API
+
+  REST API under `/api`. Pick the **Local** environment (API from `pnpm dev`, port 3000).
+
+  CRUD resources (`@dataui/crud`) all take the same GET query params:
+
+  - `fields=a,b` only these columns (`id` always comes back)
+  - `filter=field||$op||value` AND conditions, repeat the param for more
+  - `or=field||$op||value` OR conditions
+  - `sort=field,ASC|DESC` repeatable
+  - `join=relation` repeatable
+  - `limit`, `page`, `offset` (max 100, default 25)
+
+  Operators: `$eq $ne $gt $lt $gte $lte $starts $ends $cont $excl $in $notin $isnull $notnull $between`,
+  plus case-insensitive `$eqL $contL …`. Lists return `{ data, count, total, page, pageCount }`.
+
+  When an endpoint changes, update its request here in the same PR.
+}
