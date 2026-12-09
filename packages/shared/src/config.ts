@@ -106,6 +106,12 @@ export const EXPORT_URL_TTL_SECONDS = 15 * 60;
 export const EXPORT_RETENTION_SECONDS = 24 * 3600;
 
 /**
+ * Q13 default (GR-34): uploads nobody paid for are deleted after this many days without activity, and upload
+ * slots never confirmed are removed after the same time. Creators never see either.
+ */
+export const ABANDONED_UPLOAD_RETENTION_DAYS = 7;
+
+/**
  * Cast updates (GR-22): a message up to 2000 characters, plus an optional image (10 MB) or clip (mp4, 100 MB)
  * in private media. Fans view media through a per-recipient `/u/{token}` link valid 30 days.
  */

@@ -4,7 +4,8 @@ import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { QueryFailedFilter } from './common/query-failed.filter';
+import { AppExceptionFilter } from './common/app-exception.filter';
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { buildDataSourceOptions } from './database/database.config';
 import { CheckoutModule } from './modules/checkout/checkout.module';
 import { GiftsModule } from './modules/gifts/gifts.module';
@@ -44,6 +45,7 @@ import { AdminModule } from './modules/admin/admin.module';
       },
     }),
     ScheduleModule.forRoot(),
+    RateLimitModule,
     OpsModule,
     HealthModule,
     CreatorsModule,
@@ -64,6 +66,6 @@ import { AdminModule } from './modules/admin/admin.module';
     PaymentsModule,
     AdminModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: QueryFailedFilter }],
+  providers: [{ provide: APP_FILTER, useClass: AppExceptionFilter }],
 })
 export class AppModule {}

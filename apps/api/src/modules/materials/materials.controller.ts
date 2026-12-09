@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -52,6 +53,8 @@ export class MaterialsController {
   ) {}
 
   /** The slot must be one of the role's slots and the file must be that slot's kind (GR-13). */
+  /** 30 upload URLs a minute per IP (GR-34): a full casting is about 10 files. */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('uploads')
   async createUpload(@CurrentParticipant() participantId: string, @Body() body: CreateUploadDto) {
     const slot = await this.participants.slotFor(participantId, body.slot);

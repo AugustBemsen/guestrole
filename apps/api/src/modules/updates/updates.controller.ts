@@ -8,7 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { UPDATE_BODY_MAX_LENGTH } from '@guestrole/shared';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -126,6 +126,7 @@ export class UpdatesController {
 
   /** Text only: sends now (201). With `media`: answers a signed upload; then call `…/media/confirm`. */
   @Post()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   create(
     @CurrentUser() user: SessionUser,
     @Param('projectId', ParseUUIDPipe) projectId: string,
@@ -170,7 +171,6 @@ export class UpdatesController {
 
 /** `/u/{token}`: the media viewer linked from P05 and P06. No account; the token is the credential. */
 @Controller('u')
-@UseGuards(ThrottlerGuard)
 export class UpdateViewerController {
   constructor(private readonly viewer: UpdateViewerService) {}
 

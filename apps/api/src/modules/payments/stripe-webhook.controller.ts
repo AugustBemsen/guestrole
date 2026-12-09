@@ -1,3 +1,4 @@
+import { SkipThrottle } from '@nestjs/throttler';
 import {
   BadRequestException,
   Controller,
@@ -20,6 +21,8 @@ import {
  * in createApp). 400 for a bad signature; any processing error is a 500 so
  * Stripe retries, and the event row rolls back with it.
  */
+// Webhooks retry in bursts and health checks poll: no rate limit (GR-34).
+@SkipThrottle()
 @Controller('stripe')
 export class StripeWebhookController {
   constructor(private readonly webhooks: StripeWebhookService) {}

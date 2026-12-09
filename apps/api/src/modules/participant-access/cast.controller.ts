@@ -9,7 +9,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentParticipant } from '../participants/participant.guard';
 import { ConsentDto } from '../participants/participants.dto';
 import { CastLinkGuard } from './cast-link.guard';
@@ -25,7 +25,6 @@ const ONE_MINUTE = 60_000;
  * ID from the request. Token lookups are rate limited per IP.
  */
 @Controller('cast')
-@UseGuards(ThrottlerGuard)
 export class CastController {
   constructor(private readonly cast: CastService) {}
 

@@ -1,14 +1,5 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ClaimStartDto, ClaimVerifyDto } from './claim.dto';
 import { ClaimService } from './claim.service';
 
@@ -20,7 +11,6 @@ const ONE_MINUTE = 60_000;
  * verifies an email; once verified, the recipient continues on their private cast link.
  */
 @Controller('claim')
-@UseGuards(ThrottlerGuard)
 export class ClaimController {
   constructor(private readonly claims: ClaimService) {}
 

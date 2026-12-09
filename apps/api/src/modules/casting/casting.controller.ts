@@ -1,5 +1,5 @@
-import { Controller, Get, Header, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Controller, Get, Header, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CastingService } from './casting.service';
 
 /** Availability may be at most this old (GR-11: no long caching of spots left). */
@@ -11,7 +11,6 @@ const CACHE = 'public, max-age=10';
  * creator; the response's `creator.slug` is the one to show in the URL.
  */
 @Controller('public/creators/:slug')
-@UseGuards(ThrottlerGuard)
 @Throttle({ default: { limit: 300, ttl: 60_000 } })
 export class CastingController {
   constructor(private readonly casting: CastingService) {}

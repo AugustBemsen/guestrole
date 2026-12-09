@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -58,6 +59,7 @@ export class RolesController {
     return this.roles.addSpots(user.creator.id, roleId, dto);
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('roles/:roleId/artwork/upload-url')
   artworkUpload(
     @CurrentUser() user: SessionUser,

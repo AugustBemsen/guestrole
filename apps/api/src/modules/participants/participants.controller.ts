@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, HttpCode, Inject, Ip, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { PARTICIPANT_DRAFT_TTL_SECONDS } from '@guestrole/shared';
@@ -19,6 +20,8 @@ export class ParticipantsController {
     @Inject(AUTH_CONFIG) private readonly auth: AuthConfig,
   ) {}
 
+  /** 20 new drafts an hour per IP (GR-34). */
+  @Throttle({ default: { limit: 20, ttl: 3600_000 } })
   @Post()
   async create(@Body() dto: CreateParticipantDto, @Res({ passthrough: true }) res: Response) {
     const { token, draft } = await this.participants.createDraft(dto);

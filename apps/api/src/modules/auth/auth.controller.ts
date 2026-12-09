@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
+import { LoginRateLimit } from '../../common/rate-limit/rate-limit.decorators';
 import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from '@guestrole/shared';
 import type { CookieOptions, Request, Response } from 'express';
 import {
@@ -30,9 +31,6 @@ const ONE_HOUR = 3600_000;
  * access token for API tools. Rate limits use @nestjs/throttler.
  */
 @Controller('auth')
-@UseGuards(ThrottlerGuard)
-// The per IP and email login limit applies to login only.
-@SkipThrottle({ login: true })
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
@@ -49,7 +47,7 @@ export class AuthController {
   /** 10 per 15 minutes per IP and email. Same error for a wrong email or password. */
   @Post('login')
   @HttpCode(200)
-  @SkipThrottle({ login: false })
+  @LoginRateLimit()
   @Throttle({ login: { limit: 10, ttl: FIFTEEN_MINUTES } })
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     return this.withCookies(res, await this.auth.login(dto));

@@ -1,8 +1,11 @@
+import { SkipThrottle } from '@nestjs/throttler';
 import { Controller, Get, Res } from '@nestjs/common';
 import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
 import type { Response } from 'express';
 import { HeartbeatService } from '../ops/heartbeat.service';
 
+// Webhooks retry in bursts and health checks poll: no rate limit (GR-34).
+@SkipThrottle()
 @Controller('health')
 export class HealthController {
   constructor(

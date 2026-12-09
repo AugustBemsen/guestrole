@@ -205,9 +205,8 @@ export class StripeWebhookService {
         netCents: feeCents === null ? null : order.grossCents - order.commissionCents - feeCents,
       });
     } catch (err) {
-      this.logger.error(
-        `ALERT could not read fees for order ${orderId}: ${(err as Error).message}`,
-      );
+      // The ledger shows the fee as pending until it is read; someone should look (GR-34).
+      await this.emails.alert('fee_read_failed', `order ${orderId}`, (err as Error).message);
     }
   }
 

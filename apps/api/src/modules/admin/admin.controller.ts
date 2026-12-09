@@ -12,7 +12,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { ADMIN_SESSION_TTL_SECONDS } from '@guestrole/shared';
 import type { CookieOptions, Response } from 'express';
 import { AUTH_CONFIG, type AuthConfig } from '../auth/auth.config';
@@ -43,7 +43,6 @@ const FIFTEEN_MINUTES = 15 * 60_000;
 
 /** Admin sign-in (GR-32). The only admin route open to anyone, and rate limited. */
 @Controller('admin/session')
-@UseGuards(ThrottlerGuard)
 export class AdminSessionController {
   constructor(
     private readonly auth: AdminAuthService,

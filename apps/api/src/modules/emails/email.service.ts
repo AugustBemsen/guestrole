@@ -1,3 +1,4 @@
+import { redactForLogs } from '../../common/safe-logger';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -168,8 +169,9 @@ export class EmailService {
    * idempotency key part, so a retried failure never alerts twice). `ref` and `detail` carry IDs
    * and technical messages only: never emails, names or tokenised URLs. Never throws.
    */
-  async alert(kind: AdminAlertKind, ref: string, rawDetail: string): Promise<void> {
-    const detail = redact(rawDetail);
+  async alert(kind: AdminAlertKind, rawRef: string, rawDetail: string): Promise<void> {
+    const detail = redactForLogs(redact(rawDetail));
+    const ref = redactForLogs(rawRef);
     this.logger.error(`ALERT ${kind} ${ref}: ${detail}`);
     try {
       await this.send({
