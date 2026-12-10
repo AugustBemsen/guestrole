@@ -26,9 +26,12 @@ named ticket), **deferred** (not in the beta; how it is handled instead).
 | F05 | Support request received                                  | —                     | —                                | deferred |
 | F06 | Support reply                                             | —                     | —                                | deferred |
 | F07 | Materials confirmed                                       | merged into F01       | —                                | built    |
+| F08 | `participant.material_rejected` (malware scan, GR-39)     | `FileRejected`        | `material:{materialId}:F08`      | built    |
 
 - F02 and F03 come before the fan is in the cast, so they link to the order status page and the casting page
   instead of a cast link. F03 carries no cast link on purpose: the fan did not get the spot.
+- F08 goes only to a cast member with a paid order; a fan still before checkout sees the slot marked `rejected` on
+  the page instead. It never names the role (it is a recipient template) and the slot label is checked at send.
 - F04 replaces the earlier `F-LINK` id. It names the role, except for a gift recipient.
 - F05 and F06: support runs from the support inbox for the beta, and replies are plain email. A case system with
   these templates is after beta.
@@ -137,6 +140,8 @@ technical messages only, never personal data:
 | `server_error`    | The API answered a 5xx; one per route and error type per hour, route pattern only (GR-34)      |
 | `fee_read_failed` | Stripe fees for a paid order could not be read; the ledger shows the fee as pending (GR-34)    |
 | `late_payment`    | A payment arrived after the spot was gone; the refund job returns it automatically             |
+| `malware_found`   | The malware scan rejected an upload; the file is deleted and the fan asked again (GR-39)       |
+| `scan_failed`     | A file is still unscanned after 5 tries (clamd down?); at most one alert an hour (GR-39)       |
 
 Overdue fulfilment and unsafe content alerts belong to the admin console (GR-32 onwards); stale jobs are already
 reported by `GET /api/health/jobs`.

@@ -107,6 +107,15 @@ export function checkProductionEnv(env: NodeJS.ProcessEnv = process.env): EnvRep
   if (env.STORAGE_CREATE_BUCKETS === 'true')
     errors.push('STORAGE_CREATE_BUCKETS is for local MinIO only');
 
+  // Malware scanning (GR-39): optional for the beta, needs a reachable clamd when on.
+  if (env.MALWARE_SCAN === 'clamd') {
+    need('CLAMD_HOST', 'clamd host for MALWARE_SCAN=clamd');
+  } else if (env.MALWARE_SCAN && env.MALWARE_SCAN !== 'off') {
+    errors.push('MALWARE_SCAN must be off or clamd');
+  } else {
+    warnings.push('MALWARE_SCAN is off: fan uploads are not scanned for malware');
+  }
+
   // Hardening (GR-34).
   if (env.RATE_LIMIT_ENABLED === 'false') errors.push('RATE_LIMIT_ENABLED cannot be false');
   if (env.RATE_LIMIT_STORE === 'memory')

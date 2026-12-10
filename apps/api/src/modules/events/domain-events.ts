@@ -50,6 +50,8 @@ export const ParticipantEvent = {
   ReplacementReminder: 'participant.replacement_reminder',
   /** The fan submitted the replacements: P03 to the fan, C-E07 to the creator. */
   ReplacementFulfilled: 'participant.replacement_fulfilled',
+  /** The malware scan rejected an upload (GR-39): F08 asks the fan to upload that file again. */
+  MaterialRejected: 'participant.material_rejected',
 } as const;
 export type ParticipantEvent = (typeof ParticipantEvent)[keyof typeof ParticipantEvent];
 

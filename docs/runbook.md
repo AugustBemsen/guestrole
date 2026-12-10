@@ -60,6 +60,15 @@ The hourly cleanup job deletes the files of fans who uploaded but never paid, af
 (`ABANDONED_UPLOAD_RETENTION_DAYS`), and clears their name and email. Fans with an order in progress or paid are
 never touched. Upload slots never confirmed are removed after 7 days. Material rows stay, marked `deleted`.
 
+## Malware scanning (`malware_found`, `scan_failed`)
+
+`malware_found`: nothing to undo. The file is already deleted, the fan was emailed (F08) and the creator never saw
+it. If one fan keeps hitting it, contact them through support. `scan_failed`: uploads are waiting in
+`pending_scan` and nobody can see them. Check that clamd is up and reachable from the API (`CLAMD_HOST`,
+`CLAMD_PORT`), that its signatures update, and that `StreamMaxLength` is at least `30M`. Waiting files retry on
+their own (backoff up to an hour); to retry at once: `UPDATE materials SET scan_next_at = now() WHERE access_state
+= 'pending_scan'`. Never set them `available` by hand.
+
 ## The API does not start after a deploy
 
 With `NODE_ENV=production` the API checks its environment first and exits with every problem listed in the deploy

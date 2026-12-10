@@ -29,6 +29,8 @@ function readyEnv(): NodeJS.ProcessEnv {
     S3_SECRET_ACCESS_KEY: secret(),
     PUBLIC_ASSETS_URL: 'https://assets.guestrole.example',
     STORAGE_CREATE_BUCKETS: 'false',
+    MALWARE_SCAN: 'clamd',
+    CLAMD_HOST: 'clamav.internal.example',
   };
 }
 
@@ -126,6 +128,22 @@ describe('checkProductionEnv (GR-35)', () => {
     });
     expect(errors).toEqual([]);
     expect(warnings).toHaveLength(3);
+  });
+
+  it('checks the malware scanner settings (GR-39)', () => {
+    const off = checkProductionEnv({
+      ...readyEnv(),
+      MALWARE_SCAN: undefined,
+      CLAMD_HOST: undefined,
+    });
+    expect(off.errors).toEqual([]);
+    expect(off.warnings.join()).toMatch(/MALWARE_SCAN is off/);
+    expect(checkProductionEnv({ ...readyEnv(), CLAMD_HOST: '' }).errors.join()).toMatch(
+      /CLAMD_HOST is required/,
+    );
+    expect(checkProductionEnv({ ...readyEnv(), MALWARE_SCAN: 'true' }).errors.join()).toMatch(
+      /MALWARE_SCAN must be off or clamd/,
+    );
   });
 });
 

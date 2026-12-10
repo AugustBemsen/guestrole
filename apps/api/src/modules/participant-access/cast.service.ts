@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
+  MaterialAccessState,
   MaterialsStatus,
   PaymentStatus,
   ProjectStatus,
@@ -202,6 +203,7 @@ export class CastService {
         label: slot.label,
         kind: slot.kind,
         required: slot.required,
+        rejected: slot.rejected,
         material: material
           ? {
               ...material,
@@ -235,21 +237,28 @@ export class CastService {
     return this.media.createUploadUrl({ participantId, ...upload });
   }
 
-  /** Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). */
+  /**
+   * Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). With malware
+   * scanning on (GR-39) the creator is told when the scan finds the file clean, never before.
+   */
   async confirmUpload(participantId: string, materialId: string): Promise<Material> {
     const ctx = await this.context(participantId);
     assertCanChange(ctx);
     const before = await this.db.getRepository(Material).findOne({
       where: { id: materialId, participantId },
-      select: { id: true, verifiedAt: true },
+      select: { id: true, verifiedAt: true, slot: true },
     });
-    const material = await this.media.confirmUpload(materialId, participantId);
     // A replacement upload is reported once, when the fan submits the request (GR-21).
-    const replacing = (await this.replacements.open(participantId))?.slots.includes(material.slot);
+    const replacing =
+      before && (await this.replacements.open(participantId))?.slots.includes(before.slot);
     // A gift recipient still onboarding is reported once, on submit (GR-30).
     const onboarding =
       ctx.order.isGift && ctx.participant.materialsStatus === MaterialsStatus.Incomplete;
-    if (before && !before.verifiedAt && !replacing && !onboarding) {
+    const notify = Boolean(before && !before.verifiedAt && !replacing && !onboarding);
+    const material = await this.media.confirmUpload(materialId, participantId, {
+      notifyCreator: notify,
+    });
+    if (notify && material.accessState !== MaterialAccessState.PendingScan) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
           projectId: ctx.project.id,

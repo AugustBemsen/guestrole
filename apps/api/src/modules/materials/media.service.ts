@@ -17,11 +17,13 @@ import {
 } from '@guestrole/shared';
 import { fileTypeFromBuffer } from 'file-type';
 import sharp from 'sharp';
-import { DataSource, In, IsNull, Not } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { Order } from '../orders/entities/order.entity';
 import { Participant } from '../orders/entities/participant.entity';
 import { type SignedUpload, StorageService } from '../storage/storage.service';
 import { Material } from './entities/material.entity';
+import { MalwareScanJob } from './malware/malware-scan.job';
+import { lockParticipant, nextVersion, promoteMaterial } from './material-versions';
 import { canDownload, type MaterialAccessFacts, type MediaActor } from './media-access';
 
 /** Bytes needed by file-type to sniff every allowed format. */
@@ -54,6 +56,7 @@ export class MediaService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly storage: StorageService,
+    private readonly scans: MalwareScanJob,
   ) {}
 
   async createUploadUrl(req: UploadRequest): Promise<{ materialId: string; upload: SignedUpload }> {
@@ -93,9 +96,17 @@ export class MediaService {
   /**
    * Checks the uploaded bytes. A file whose magic bytes are not an allowed
    * type of the declared kind is deleted and rejected (422). A valid photo
-   * gets a private preview. The new file supersedes earlier ones in its slot.
+   * gets a private preview. With malware scanning off, the new file supersedes
+   * earlier ones in its slot at once; with it on (GR-39) the file waits in
+   * `pending_scan`, hidden from everyone, and the scan job promotes it when clean.
+   * `notifyCreator` asks for C-E07 once the file is clean (the caller records it
+   * itself when scanning is off).
    */
-  async confirmUpload(materialId: string, participantId: string): Promise<Material> {
+  async confirmUpload(
+    materialId: string,
+    participantId: string,
+    opts: { notifyCreator?: boolean } = {},
+  ): Promise<Material> {
     const repo = this.dataSource.getRepository(Material);
     const material = await repo.findOne({
       where: { id: materialId, participantId },
@@ -133,27 +144,17 @@ export class MediaService {
     }
 
     const previewKey = kind === 'photo' ? await this.makePreview(material.objectKey) : null;
+    const scanning = this.scans.enabled;
 
     await this.dataSource.transaction(async (em) => {
-      const previous = await em.getRepository(Material).find({
-        where: {
-          participantId,
-          slot: material.slot,
-          id: Not(material.id),
-          verifiedAt: Not(IsNull()),
-          accessState: In([MaterialAccessState.PendingPayment, MaterialAccessState.Available]),
-        },
-        select: { id: true, version: true },
+      await lockParticipant(em, participantId);
+      const current = await em.getRepository(Material).findOne({
+        where: { id: material.id },
+        select: { id: true, verifiedAt: true, accessState: true },
       });
-      const version = Math.max(0, ...previous.map((m) => m.version)) + 1;
-      if (previous.length) {
-        await em
-          .getRepository(Material)
-          .update(
-            { id: In(previous.map((m) => m.id)) },
-            { accessState: MaterialAccessState.Superseded },
-          );
-      }
+      // A concurrent confirm of the same file got here first.
+      if (!current || current.verifiedAt) return;
+      const version = await nextVersion(em, participantId, material.slot);
       await em.getRepository(Material).update(material.id, {
         verifiedAt: new Date(),
         mime: detected,
@@ -161,9 +162,21 @@ export class MediaService {
         previewKey,
         version,
         // Uploaded by a paid cast member (cast link): New in Studio until the creator opens it (GR-20).
-        newForCreator: material.accessState === MaterialAccessState.Available,
+        newForCreator: current.accessState === MaterialAccessState.Available,
+        ...(scanning
+          ? {
+              accessState: MaterialAccessState.PendingScan,
+              scanNextAt: new Date(),
+              scanAttempts: 0,
+              notifyOnClean: opts.notifyCreator === true,
+            }
+          : {}),
       });
+      if (!scanning) {
+        await promoteMaterial(em, { id: material.id, participantId, slot: material.slot, version });
+      }
     });
+    if (scanning) this.scans.kick();
     return this.publicView(material.id);
   }
 

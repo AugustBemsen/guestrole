@@ -205,10 +205,10 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_4e396129b7b9c14ab2d4139ee1" ON "gift_claim_verifications" ("gift_id", "created_at") `,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'revoked', 'deleted')`,
+      `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'revoked', 'deleted', 'pending_scan', 'infected')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "preview_key" text, "verified_at" TIMESTAMP WITH TIME ZONE, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), "new_for_creator" boolean NOT NULL DEFAULT false, CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "preview_key" text, "verified_at" TIMESTAMP WITH TIME ZONE, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), "new_for_creator" boolean NOT NULL DEFAULT false, "scan_attempts" integer NOT NULL DEFAULT '0', "scan_next_at" TIMESTAMP WITH TIME ZONE, "scanned_at" TIMESTAMP WITH TIME ZONE, "scan_signature" character varying(120), "notify_on_clean" boolean NOT NULL DEFAULT false, CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_441126f2e49a2ebf871331779f" ON "materials" ("created_at") `,
@@ -218,6 +218,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_materials_participant_slot" ON "materials" ("participant_id", "slot") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_materials_scan_queue" ON "materials" ("scan_next_at") WHERE "access_state" = 'pending_scan' AND "deleted_at" IS NULL`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."export_status" AS ENUM('pending', 'building', 'ready', 'failed', 'expired')`,
@@ -490,6 +493,7 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_1f4409c52647fba8e538d7554d"`);
     await queryRunner.query(`DROP TABLE "exports"`);
     await queryRunner.query(`DROP TYPE "public"."export_status"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_materials_scan_queue"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_materials_participant_slot"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_3391cd8c2b84bdd5d9939a73aa"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_441126f2e49a2ebf871331779f"`);

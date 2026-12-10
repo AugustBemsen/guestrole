@@ -64,6 +64,37 @@ describe('canDownload (GR-12 authz matrix)', () => {
       'not_available',
     ],
     ['anyone, deleted file', { kind: 'admin', userId: 'a1' }, { deleted: true }, 'not_available'],
+    // GR-39: unscanned and infected files are closed to every actor, the uploader and admin included.
+    ...(['creator', 'participant', 'admin'] as const).flatMap(
+      (kind): [string, MediaActor, Partial<MaterialAccessFacts>, string][] => {
+        const actor: MediaActor =
+          kind === 'creator'
+            ? creator
+            : kind === 'participant'
+              ? { kind, participantId: 'p1' }
+              : { kind, userId: 'a1' };
+        return [
+          [
+            `${kind}, file waiting for the malware scan`,
+            actor,
+            { accessState: MaterialAccessState.PendingScan },
+            'scan_pending',
+          ],
+          [
+            `${kind}, infected file`,
+            actor,
+            { accessState: MaterialAccessState.Infected },
+            'not_available',
+          ],
+          [
+            `${kind}, infected and soft-deleted`,
+            actor,
+            { accessState: MaterialAccessState.Infected, deleted: true },
+            'not_available',
+          ],
+        ];
+      },
+    ),
   ])('%s', (_name, actor, facts, expected) => {
     const decision = canDownload(actor, { ...paidMaterial, ...facts });
     if (expected === true) expect(decision).toEqual({ allowed: true });

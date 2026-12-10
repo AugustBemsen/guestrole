@@ -43,6 +43,8 @@
         "S3_*",
         "PUBLIC_ASSETS_URL",
         "STORAGE_CREATE_BUCKETS",
+        "MALWARE_SCAN",
+        "CLAMD_*",
         "JWT_SECRET",
         "COOKIE_SECURE",
         "RATE_LIMIT_ENABLED",

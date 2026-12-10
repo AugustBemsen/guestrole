@@ -368,6 +368,29 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > F08 renders 1`] = `
+{
+  "subject": "Please upload that file again",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+PLEASE UPLOAD THAT FILE AGAIN
+
+Our automatic security check could not accept the file you uploaded for Selfie, face straight on in The Midnight Heist, so we deleted it. Nobody else saw it.
+
+Please upload a different file, straight from your camera or phone gallery if you can. If this keeps happening, reply to this email and we will help.
+
+Upload a new file https://guestrole.test/cast/sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > G01 renders 1`] = `
 {
   "subject": "Your mystery gift is ready",

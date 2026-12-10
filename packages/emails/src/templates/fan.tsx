@@ -861,3 +861,34 @@ export function GiftLinkReissued({
     </ActionLayout>
   );
 }
+
+export interface FileRejectedData {
+  project: string;
+  /** The slot's label, e.g. "Selfie, face straight on". */
+  item: string;
+  castUrl: string;
+  brand?: EmailBrand;
+}
+/**
+ * F08: the malware scan rejected an upload and it was deleted (GR-39). Never names the role (mystery gifts,
+ * GR-31); the item label is checked against the role name at send time.
+ */
+export function FileRejected({ project, item, castUrl, brand }: FileRejectedData) {
+  return (
+    <ActionLayout
+      preview={`Please upload your ${item} for ${project} again.`}
+      heading="Please upload that file again"
+      brand={brand}
+      action={{ label: 'Upload a new file', url: castUrl }}
+    >
+      <P>
+        Our automatic security check could not accept the file you uploaded for {item} in {project},
+        so we deleted it. Nobody else saw it.
+      </P>
+      <P>
+        Please upload a different file, straight from your camera or phone gallery if you can. If
+        this keeps happening, reply to this email and we will help.
+      </P>
+    </ActionLayout>
+  );
+}
