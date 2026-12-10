@@ -25,6 +25,10 @@ export interface MaterialFileView {
   sizeBytes: number;
   /** 5-minute signed thumbnail (photos with a preview); null otherwise. */
   previewUrl: string | null;
+  /** Voice (GR-38): 5-minute signed URL to play the recording in C14; null for photos. */
+  playUrl: string | null;
+  /** Voice (GR-38): length in milliseconds; null for photos. */
+  durationMs: number | null;
   replacementState: string | null;
   /** Added or replaced after the cast member paid, not opened by the creator yet. */
   isNew: boolean;
@@ -251,6 +255,11 @@ export class CreatorMaterialsService {
       previewUrl: f.previewKey
         ? await this.storage.signView('private', f.previewKey, DOWNLOAD_URL_TTL_SECONDS)
         : null,
+      playUrl:
+        kindOf(f.mime) === 'voice'
+          ? await this.storage.signView('private', f.objectKey, DOWNLOAD_URL_TTL_SECONDS, f.mime)
+          : null,
+      durationMs: f.durationMs ?? null,
       replacementState: f.replacementState,
       isNew: f.newForCreator,
       uploadedAt: new Date(f.verifiedAt).toISOString(),

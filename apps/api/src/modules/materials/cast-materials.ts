@@ -31,6 +31,8 @@ export interface CastMaterialRow {
   verifiedAt: Date;
   objectKey: string;
   previewKey: string | null;
+  /** Voice recordings (GR-38): length in milliseconds. */
+  durationMs: number | null;
 }
 
 /**
@@ -80,10 +82,15 @@ export async function castMaterials(
   return em.query(
     `SELECT m."id", m."participant_id" AS "participantId", m."slot", m."mime", m."size_bytes" AS "sizeBytes",
             m."version", m."replacement_state" AS "replacementState", m."new_for_creator" AS "newForCreator",
-            m."verified_at" AS "verifiedAt", m."object_key" AS "objectKey", m."preview_key" AS "previewKey"
+            m."verified_at" AS "verifiedAt", m."object_key" AS "objectKey", m."preview_key" AS "previewKey",
+            m."duration_ms" AS "durationMs"
        FROM "materials" m
+       JOIN "participants" p ON p."id" = m."participant_id"
+       LEFT JOIN "consents" c ON c."id" = p."consent_id"
       WHERE m."participant_id" = ANY($1::uuid[]) AND m."verified_at" IS NOT NULL
         AND m."deleted_at" IS NULL AND m."access_state" = 'available'
+        -- A voice recording only with voice consent (GR-38), whatever path it came in by.
+        AND (m."mime" NOT LIKE 'audio/%' OR (c."scopes"->>'voice')::boolean IS TRUE)
       ORDER BY m."participant_id", m."slot", m."version" DESC`,
     [participantIds],
   );
@@ -104,6 +111,8 @@ const EXTENSIONS: Record<string, string> = {
   'audio/wav': 'wav',
   'audio/x-wav': 'wav',
   'audio/vnd.wave': 'wav',
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
 };
 
 /** `villain`, from any role name: lowercase ASCII words joined by dashes, never empty. */

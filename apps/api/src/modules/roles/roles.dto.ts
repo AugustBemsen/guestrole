@@ -4,6 +4,8 @@ import {
   MAX_ROLE_SPOTS,
   MIN_ROLE_PRICE_CENTS,
   RECIPIENT_DISCLOSURE_MAX_LENGTH,
+  VOICE_MAX_SECONDS_LIMIT,
+  VOICE_PROMPT_MAX_LENGTH,
 } from '@guestrole/shared';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -41,13 +43,27 @@ export class RoleExtraSlotDto {
   @MaxLength(60)
   label!: string;
 
-  /** `voice` only while FEATURES.voiceRequirements is on (beta). */
+  /** `voice` only while the voiceRequirements beta feature is on (GR-38). */
   @IsIn(['photo', 'voice'])
   kind!: 'photo' | 'voice';
 
   @StrictBoolean()
   @IsBoolean()
   required!: boolean;
+
+  /** Voice only: what the fan should say (GR-38). Empty means none. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(VOICE_PROMPT_MAX_LENGTH)
+  prompt?: string | null;
+
+  /** Voice only: longest recording accepted, whole seconds (default 60). */
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(VOICE_MAX_SECONDS_LIMIT)
+  maxSeconds?: number;
 }
 
 /** Role fields a creator sets (C08). Price is integer cents; currency comes from the default. */

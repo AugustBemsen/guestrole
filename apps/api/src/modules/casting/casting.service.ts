@@ -160,7 +160,8 @@ export class CastingService {
     const slots = slotsForRole(found.role);
     const req = consentRequirements(slots, project.disclosures ?? {});
     const items = ['age_18_plus', 'likeness'];
-    if (req.voice) items.push('voice');
+    // Shown whenever the role asks for a recording; required when the recording is (or once one is given).
+    if (req.voice || slots.some((s) => s.kind === 'voice')) items.push('voice');
     items.push('ai_disclosure');
     if (req.training) items.push('training');
     items.push('refund_policy');

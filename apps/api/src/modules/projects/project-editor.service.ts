@@ -9,12 +9,12 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   ACTIVE_PROJECT_STATUSES,
   ARTWORK_MAX_BYTES,
-  FEATURES,
   PROJECT_FIELDS_EDITABLE_IN_PRODUCTION,
   PROJECT_FIELDS_EDITABLE_WHEN_LIVE,
   ProjectStatus,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, In, Not, QueryFailedError } from 'typeorm';
+import { featureOn } from '../../common/features';
 import { ProjectEvent, recordEvent } from '../events/domain-events';
 import { assertNoMysteryRoleNamed, mysteryRoleNames } from '../gifts/secrecy';
 import { type RoleSummary, RolesService } from '../roles/roles.service';
@@ -214,7 +214,7 @@ export class ProjectEditorService {
   }
 
   private apply(project: Project, dto: ProjectFieldsDto, status: ProjectStatus) {
-    if (dto.previewUrl && !FEATURES.previewVideo) {
+    if (dto.previewUrl && !featureOn('previewVideo')) {
       throw new BadRequestException({
         error: 'feature_disabled',
         message: 'Preview videos are not available yet.',

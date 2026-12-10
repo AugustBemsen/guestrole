@@ -14,11 +14,15 @@ import {
   type MediaKind,
   PaymentStatus,
   UPLOAD_URL_TTL_SECONDS,
+  VOICE_DEFAULT_MAX_SECONDS,
+  VOICE_MIN_SECONDS,
 } from '@guestrole/shared';
 import { fileTypeFromBuffer } from 'file-type';
+import { parseBuffer } from 'music-metadata';
 import sharp from 'sharp';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 import { Order } from '../orders/entities/order.entity';
+import { slotsForRole } from '../participants/completeness';
 import { Participant } from '../orders/entities/participant.entity';
 import { type SignedUpload, StorageService } from '../storage/storage.service';
 import { Material } from './entities/material.entity';
@@ -26,6 +30,12 @@ import { canDownload, type MaterialAccessFacts, type MediaActor } from './media-
 
 /** Bytes needed by file-type to sniff every allowed format. */
 const SNIFF_BYTES = 4100;
+
+/** Containers browsers record voice in, detected as video, stored as the audio type when they hold only audio. */
+const AUDIO_CONTAINERS: Record<string, string> = {
+  'video/webm': 'audio/webm',
+  'video/mp4': 'audio/mp4',
+};
 
 export function mediaKindOf(mime: string): MediaKind | null {
   for (const kind of Object.keys(MEDIA_RULES) as MediaKind[]) {
@@ -117,19 +127,28 @@ export class MediaService {
     if (!head) throw new UnprocessableEntityException({ error: 'not_uploaded' });
 
     const kind = mediaKindOf(material.mime)!;
-    const sniffed = await fileTypeFromBuffer(
-      await this.storage.read('private', material.objectKey, SNIFF_BYTES),
-    );
-    const detected = sniffed?.mime;
-    if (
-      !detected ||
-      mediaKindOf(detected) !== kind ||
-      head.sizeBytes > MEDIA_RULES[kind].maxBytes
-    ) {
+    const reject = async (body: Record<string, unknown>) => {
       await this.storage.delete('private', material.objectKey);
       await repo.update(material.id, { accessState: MaterialAccessState.Deleted });
       await repo.softDelete(material.id);
-      throw new UnprocessableEntityException({ error: 'file_type_mismatch' });
+      return new UnprocessableEntityException(body);
+    };
+    if (head.sizeBytes > MEDIA_RULES[kind].maxBytes) {
+      throw await reject({ error: 'file_type_mismatch' });
+    }
+    const sniffed = await fileTypeFromBuffer(
+      await this.storage.read('private', material.objectKey, SNIFF_BYTES),
+    );
+    // file-type may add parameters (`audio/ogg; codecs=opus`).
+    let detected = sniffed?.mime.split(';')[0].trim();
+    let durationMs: number | null = null;
+    if (kind === 'voice') {
+      const voice = await this.checkVoice(material, detected);
+      if ('error' in voice) throw await reject(voice);
+      detected = voice.mime;
+      durationMs = voice.durationMs;
+    } else if (!detected || mediaKindOf(detected) !== kind) {
+      throw await reject({ error: 'file_type_mismatch' });
     }
 
     const previewKey = kind === 'photo' ? await this.makePreview(material.objectKey) : null;
@@ -158,6 +177,7 @@ export class MediaService {
         verifiedAt: new Date(),
         mime: detected,
         sizeBytes: head.sizeBytes,
+        durationMs,
         previewKey,
         version,
         // Uploaded by a paid cast member (cast link): New in Studio until the creator opens it (GR-20).
@@ -220,6 +240,51 @@ export class MediaService {
       `${row.slot}${variant === 'preview' ? '-preview' : ''}.${ext}`,
     );
     return { url, expiresAt: new Date(Date.now() + DOWNLOAD_URL_TTL_SECONDS * 1000) };
+  }
+
+  /**
+   * GR-38: a voice upload must be audio only (browsers record webm or mp4 containers, accepted when they hold
+   * no video), readable, at least VOICE_MIN_SECONDS long and no longer than the slot allows (plus half a
+   * second for encoder padding). Answers the type to store and the length, or the reason it is refused.
+   */
+  private async checkVoice(
+    material: Pick<Material, 'participantId' | 'slot' | 'objectKey'>,
+    detected: string | undefined,
+  ): Promise<{ mime: string; durationMs: number } | { error: string; maxSeconds?: number }> {
+    if (!detected) return { error: 'file_type_mismatch' };
+    const container = AUDIO_CONTAINERS[detected];
+    const audioType = mediaKindOf(detected) === 'voice' ? detected : container;
+    if (!audioType) return { error: 'file_type_mismatch' };
+    const maxSeconds = await this.voiceLimit(material.participantId, material.slot);
+    let format: { hasAudio?: boolean; hasVideo?: boolean; duration?: number };
+    try {
+      ({ format } = await parseBuffer(
+        await this.storage.read('private', material.objectKey),
+        { mimeType: detected },
+        { duration: true, skipCovers: true },
+      ));
+    } catch (err) {
+      this.logger.warn(`Voice file unreadable: ${(err as Error).message}`);
+      return { error: 'voice_unreadable' };
+    }
+    if (format.hasVideo || format.hasAudio === false) return { error: 'voice_has_video' };
+    const seconds = format.duration;
+    if (seconds === undefined || !Number.isFinite(seconds)) return { error: 'voice_unreadable' };
+    if (seconds < VOICE_MIN_SECONDS) return { error: 'voice_too_short' };
+    if (seconds > maxSeconds + 0.5) return { error: 'voice_too_long', maxSeconds };
+    return { mime: audioType, durationMs: Math.round(seconds * 1000) };
+  }
+
+  /** The slot's limit from the role (default when the slot is gone or not voice). */
+  private async voiceLimit(participantId: string, slot: string): Promise<number> {
+    const [row]: { extras: unknown[] }[] = await this.dataSource.query(
+      `SELECT r."extras" FROM "participants" p JOIN "roles" r ON r."id" = p."role_id" WHERE p."id" = $1`,
+      [participantId],
+    );
+    const found = row ? slotsForRole(row).find((s) => s.slot === slot) : undefined;
+    return found?.kind === 'voice' && found.maxSeconds
+      ? found.maxSeconds
+      : VOICE_DEFAULT_MAX_SECONDS;
   }
 
   private async makePreview(objectKey: string): Promise<string | null> {
