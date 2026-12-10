@@ -1,0 +1,23 @@
+meta {
+  name: Search creators
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/creators?fields=handle&or=handle||$contL||ada&or=displayName||$contL||ada&page=1&limit=25
+  body: none
+  auth: none
+}
+
+params:query {
+  fields: handle
+  or: handle||$contL||ada
+  or: displayName||$contL||ada
+  page: 1
+  limit: 25
+}
+
+docs {
+  `or` conditions match any of them; `$contL` is case-insensitive contains.
+}

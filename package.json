@@ -18,12 +18,13 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @guestrole/api migration:run",
     "db:migration:generate": "pnpm --filter @guestrole/api migration:generate",
-    "api:generate": "pnpm --filter @guestrole/api openapi:export && pnpm --filter @guestrole/api-client generate",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "api:test": "cd bruno && bru run --env Local -r"
   },
   "devDependencies": {
     "@guestrole/config": "workspace:*",
+    "@usebruno/cli": "^4.4.0",
     "prettier": "^3.6.0",
     "turbo": "^2.11.14",
     "typescript": "~6.0.3"

@@ -1,11 +1,4 @@
-import {
-  crudQuery,
-  getListCreatorsQueryKey,
-  useCreateCreator,
-  useListCreators,
-  type Creator,
-} from '@guestrole/api-client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useCreateCreator, useCreators } from '@guestrole/queries';
 import { useState, type FormEvent } from 'react';
 import { useUiStore } from '../../lib/ui-store';
 
@@ -14,13 +7,12 @@ export function CreatorsPage() {
   const toggleInactive = useUiStore((s) => s.toggleShowInactiveCreators);
 
   // Ask the API for only the columns this list renders.
-  const params = crudQuery<Creator>({
+  const creators = useCreators({
     fields: ['displayName', 'handle', 'isActive'],
-    filter: showInactive ? [] : [['isActive', '$eq', true]],
-    sort: [['createdAt', 'DESC']],
+    filter: showInactive ? [] : [{ field: 'isActive', operator: '$eq', value: true }],
+    sort: [{ field: 'createdAt', order: 'DESC' }],
     limit: 25,
   });
-  const creators = useListCreators(params);
 
   return (
     <section className="space-y-6">
@@ -38,10 +30,10 @@ export function CreatorsPage() {
       {creators.isError && <p className="text-sm text-red-600">Could not load creators.</p>}
       {creators.data && (
         <ul className="divide-y rounded border">
-          {creators.data.data.data.length === 0 && (
+          {creators.data.data.length === 0 && (
             <li className="p-3 text-sm text-gray-500">No creators yet.</li>
           )}
-          {creators.data.data.data.map((c) => (
+          {creators.data.data.map((c) => (
             <li key={c.id} className="flex justify-between p-3">
               <span>{c.displayName}</span>
               <span className="text-sm text-gray-500">
@@ -57,22 +49,21 @@ export function CreatorsPage() {
 }
 
 function NewCreatorForm() {
-  const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
-  const create = useCreateCreator({
-    mutation: {
-      onSuccess: () => {
-        setDisplayName('');
-        setHandle('');
-        return queryClient.invalidateQueries({ queryKey: getListCreatorsQueryKey() });
-      },
-    },
-  });
+  const create = useCreateCreator();
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    create.mutate({ data: { displayName, handle } });
+    create.mutate(
+      { displayName, handle },
+      {
+        onSuccess: () => {
+          setDisplayName('');
+          setHandle('');
+        },
+      },
+    );
   };
 
   return (

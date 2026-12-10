@@ -1,8 +1,8 @@
-import { useHealthCheck } from '@guestrole/api-client';
+import { useHealth } from '@guestrole/queries';
 
 export function ApiStatus() {
-  const health = useHealthCheck({ query: { refetchInterval: 15_000 } });
-  const up = health.data?.status === 200 && health.data.data.status === 'ok';
+  const health = useHealth({ refetchInterval: 15_000 });
+  const up = health.data?.status === 'ok';
   const label = health.isPending ? 'checking…' : up ? 'API up' : 'API down';
   return (
     <span className="flex items-center gap-2 text-sm" data-testid="api-status">

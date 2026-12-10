@@ -1,8 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
 
-@ApiTags('health')
 @Controller('health')
 export class HealthController {
   constructor(
@@ -12,7 +10,6 @@ export class HealthController {
 
   @Get()
   @HealthCheck()
-  @ApiOkResponse({ description: 'API and database are up' })
   check() {
     return this.health.check([() => this.db.pingCheck('database')]);
   }

@@ -1,5 +1,4 @@
 import { Controller } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
 import { Crud, type CrudController } from '@dataui/crud';
 import { Creator } from './creator.entity';
 import { CreatorsService } from './creators.service';
@@ -10,7 +9,7 @@ import { CreatorsService } from './creators.service';
  *   ?filter=isActive||$eq||true  filters (repeatable, AND)
  *   ?or=handle||$cont||ad        OR filters
  *   ?sort=createdAt,DESC&limit=10&page=2
- * See README for the full operator list.
+ * See README for the full operator list, and bruno/creators for examples.
  */
 @Crud({
   model: { type: Creator },
@@ -18,7 +17,6 @@ import { CreatorsService } from './creators.service';
     sort: [{ field: 'createdAt', order: 'DESC' }],
   },
 })
-@ApiTags('creators')
 @Controller('creators')
 export class CreatorsController implements CrudController<Creator> {
   constructor(public readonly service: CreatorsService) {}

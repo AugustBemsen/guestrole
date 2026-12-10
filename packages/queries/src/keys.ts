@@ -1,0 +1,6 @@
+/** Query keys, one tree per resource so invalidating the root refreshes every view of it. */
+export const HEALTH_QUERY_KEY = ['health'] as const;
+
+export const CREATORS_QUERY_KEY = ['creators'] as const;
+export const CREATORS_LIST_QUERY_KEY = ['creators', 'list'] as const;
+export const CREATOR_QUERY_KEY = ['creators', 'detail'] as const;

@@ -1,13 +1,16 @@
 # GuestRole
 
-Monorepo for the GuestRole MVP: a NestJS REST API, a React web app, and a typed API client generated from the API's OpenAPI spec.
+Monorepo for the GuestRole MVP: a NestJS REST API, a React web app, shared types and TanStack Query hooks, and a Bruno collection documenting the API.
 
-| Path                  | What                                                                                      |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| `apps/api`            | NestJS 12 REST API, TypeORM + PostgreSQL, `@dataui/crud` for filterable CRUD endpoints    |
-| `apps/web`            | React 19 + Vite, TanStack Router and Query, Zustand for UI state, Tailwind v4             |
-| `packages/api-client` | Orval-generated TanStack Query hooks and types (`useListCreators`, `useCreateCreator`, …) |
-| `packages/config`     | Shared tsconfig, ESLint and Prettier presets                                              |
+| Path                  | What                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| `apps/api`            | NestJS 12 REST API, TypeORM + PostgreSQL, `@dataui/crud` for filterable CRUD endpoints  |
+| `apps/web`            | React 19 + Vite, TanStack Router and Query, Zustand for UI state, Tailwind v4           |
+| `packages/types`      | Hand-written request and response types shared by the apps (`Creator`, `Paginated<T>`)  |
+| `packages/api-client` | Axios `apiClient`, `ApiError`, and `crudQueryString()` for `@dataui/crud` query params  |
+| `packages/queries`    | Hand-written TanStack Query hooks and query keys (`useCreators`, `useCreateCreator`, …) |
+| `packages/config`     | Shared tsconfig, ESLint and Prettier presets                                            |
+| `bruno/`              | [Bruno](https://www.usebruno.com) collection: the API's docs and runnable requests      |
 
 Tooling: pnpm workspaces + Turborepo, Node 24 (`.nvmrc`, works on 22.12+), Postgres 16 in Docker.
 
@@ -24,7 +27,7 @@ pnpm dev               # API on :3000, web on :5173
 Open http://localhost:5173. The web app calls the API through Vite's `/api` proxy, so there is no CORS setup in dev.
 
 - Health check: http://localhost:3000/api/health
-- Swagger UI (only when `DEV_MODE=true`): http://localhost:3000/api/docs
+- API docs: open the `bruno/` folder in Bruno and pick the **Local** environment.
 
 The API runs pending migrations on boot (`DATABASE_MIGRATIONS_RUN=true`).
 
@@ -38,7 +41,7 @@ pnpm test                    # unit tests (Vitest)
 pnpm test:e2e                # API e2e against the local Postgres; run pnpm db:migrate first
 pnpm db:migrate              # apply migrations
 pnpm db:migration:generate migrations/<Name>   # diff entities against the DB into apps/api/migrations
-pnpm api:generate            # boot the API, write openapi.json, regenerate packages/api-client
+pnpm api:test                # run the Bruno collection against the running API (pnpm dev)
 pnpm format | format:check
 ```
 
@@ -58,30 +61,30 @@ Every resource is an entity plus a `@Crud()` controller (see `apps/api/src/modul
 
 Operators: `$eq $ne $gt $lt $gte $lte $starts $ends $cont $excl $in $notin $isnull $notnull $between`, plus case-insensitive `…L` variants (`$contL`). List responses are always paginated: `{ data, count, total, page, pageCount }`.
 
-On the web side, build params with `crudQuery()` from the api-client:
+On the web side, the hooks in `@guestrole/queries` take a typed query and build the string with `crudQueryString()`. The result type narrows to the fields you asked for:
 
 ```ts
-const creators = useListCreators(
-  crudQuery<Creator>({
-    fields: ['displayName', 'handle'],
-    filter: [['isActive', '$eq', true]],
-    sort: [['createdAt', 'DESC']],
-  }),
-);
+const creators = useCreators({
+  fields: ['displayName', 'handle'],
+  filter: [{ field: 'isActive', operator: '$eq', value: true }],
+  sort: [{ field: 'createdAt', order: 'DESC' }],
+});
 ```
 
 ## Adding a resource
 
 1. Create `apps/api/src/modules/<name>/` with `<name>.entity.ts` (extend `BaseEntity`), a service extending `TypeOrmCrudService`, a `@Crud()` controller and a module. Register the module in `app.module.ts`.
-2. Entities double as DTOs: add `class-validator` decorators with `CrudValidationGroups` (`CREATE` / `UPDATE`) and `@ApiProperty` on each writable field. Read-only fields carry `readOnly: true` and no validators; the ValidationPipe rejects unknown fields.
+2. Entities double as DTOs: add `class-validator` decorators with `CrudValidationGroups` (`CREATE` / `UPDATE`) on each writable field. Read-only fields get no validators, so the ValidationPipe rejects them in request bodies.
 3. `pnpm db:migration:generate migrations/Add<Name>` and review the SQL. Never use `synchronize`.
-4. `pnpm api:generate` and commit `packages/api-client` (CI fails if it is stale).
+4. Add its types to `packages/types` and its hooks and query keys to `packages/queries`.
+5. Add its requests to `bruno/<name>/` (with a test block each), and run `pnpm api:test`.
 
 Custom (non-CRUD) routes go on the same controller as normal Nest handlers; keep controllers thin and put logic in the service.
 
 ## Conventions
 
-- Server state lives in TanStack Query (generated hooks). Zustand is only for UI state (filters, toggles, open panels).
+- Server state lives in TanStack Query, through the hooks in `@guestrole/queries`. Zustand is only for UI state (filters, toggles, open panels).
+- No Swagger. The Bruno collection is the API's documentation: update it in the same PR as the endpoint.
 - Columns are `snake_case` in Postgres and `camelCase` in TypeScript (`SnakeNamingStrategy`).
 - Money will be integer minor units with a currency column, never floats.
 - Stripe webhooks: the app is created with `rawBody: true`, so a webhook controller can read `req.rawBody` to verify the signature.
