@@ -1,0 +1,29 @@
+meta {
+  name: Resend link
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/cast/resend-link
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "fan@example.com"
+  }
+}
+
+tests {
+  test("answers the same whether or not the email has a casting", function () {
+    expect([202, 429]).to.include(res.status);
+    if (res.status === 202) expect(res.body).to.deep.equal({ sent: true });
+  });
+}
+
+docs {
+  Emails a fresh link (F-LINK) for each paid casting with that email. 5 requests per hour per IP, and at most 3 link
+  emails per cast member per hour.
+}

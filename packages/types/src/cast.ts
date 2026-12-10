@@ -1,0 +1,64 @@
+/**
+ * The fan's casting page behind the secure email link `/cast/{token}` (GR-53).
+ * Fans have no accounts: the token in the URL is the only credential.
+ */
+export interface CastDetails {
+  participant: { id: string; name: string | null };
+  order: { ref: string; status: 'paid' | 'refunded' | 'disputed'; isGift: boolean };
+  project: {
+    id: string;
+    title: string | null;
+    status: 'casting_open' | 'in_production' | 'released' | 'cancelled' | 'draft';
+    artworkUrl: string | null;
+    releaseEstimate: string | null;
+    /** Only once released. */
+    releaseUrl: string | null;
+    creator: { displayName: string; slug: string | null };
+  };
+  role: {
+    id: string;
+    name: string;
+    typeLabel: string | null;
+    /** Personal orders only; gift recipients get the mystery card (GR-31). */
+    promisedAppearance: string | null;
+  };
+  spotNumber: number | null;
+  updates: { id: string; body: string; sentAt: string }[];
+  /** Read only; withdrawing consent goes through support. */
+  consent: { version: string; recordedAt: string } | null;
+  supportEmail: string;
+}
+
+export interface CastMaterialSlot {
+  slot: string;
+  label: string;
+  kind: string;
+  required: boolean;
+  material: {
+    id: string;
+    version: number;
+    mime: string;
+    /** 5-minute signed thumbnail URL; null when no preview exists (HEIC). */
+    previewUrl: string | null;
+  } | null;
+}
+
+export interface CastMaterials {
+  /** Add or replace photos: casting open or in production, and the order is paid. */
+  canChange: boolean;
+  slots: CastMaterialSlot[];
+}
+
+/**
+ * Errors: 401 `link_invalid` (unknown, expired or revoked) and 410 `link_expired` (project ended
+ * over 30 days ago): show "Send me a new link". 403 `not_cast`, 409 `materials_locked`,
+ * 422 `unknown_slot` / `wrong_kind_for_slot` / `file_type_mismatch`.
+ */
+export type CastErrorCode =
+  | 'link_invalid'
+  | 'link_expired'
+  | 'not_cast'
+  | 'materials_locked'
+  | 'unknown_slot'
+  | 'wrong_kind_for_slot'
+  | 'file_type_mismatch';

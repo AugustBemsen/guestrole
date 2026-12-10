@@ -1,3 +1,4 @@
+import { Link } from '@react-email/components';
 import { ActionLayout, type EmailBrand, P, TransactionalLayout } from '../layouts/base.js';
 import { formatMoney } from '../format.js';
 
@@ -10,10 +11,19 @@ export interface CastConfirmedData {
   orderRef: string;
   /** Expiring order view link (casting pass / receipt). */
   passUrl: string;
+  /** The fan's secure casting page (GR-53): casting details, add or replace photos. */
+  castUrl: string;
   brand?: EmailBrand;
 }
 /** F01: sent only after a verified payment event. */
-export function CastConfirmed({ role, project, orderRef, passUrl, brand }: CastConfirmedData) {
+export function CastConfirmed({
+  role,
+  project,
+  orderRef,
+  passUrl,
+  castUrl,
+  brand,
+}: CastConfirmedData) {
   return (
     <ActionLayout
       preview={`Your purchase of ${role} in ${project} is confirmed.`}
@@ -24,6 +34,10 @@ export function CastConfirmed({ role, project, orderRef, passUrl, brand }: CastC
       <P>
         Your purchase of {role} in {project} is confirmed. Keep an eye on your inbox for private
         Cast Updates and your moment on screen.
+      </P>
+      <P>
+        See your casting details and add or update your photos any time on{' '}
+        <Link href={castUrl}>your casting page</Link>. Keep this email: the link is private to you.
       </P>
       <P>Order: {orderRef}</P>
     </ActionLayout>
@@ -88,5 +102,30 @@ export function RefundInitiated({ amountCents, currency, orderRef }: RefundIniti
         your payment provider.
       </P>
     </TransactionalLayout>
+  );
+}
+
+export interface CastLinkData {
+  role: string;
+  project: string;
+  /** The fan's secure casting page (GR-53). */
+  castUrl: string;
+  brand?: EmailBrand;
+}
+/** F-LINK: a fresh casting page link, sent when the fan asks for one (resend form). */
+export function CastLink({ role, project, castUrl, brand }: CastLinkData) {
+  return (
+    <ActionLayout
+      preview={`Your casting page for ${role} in ${project}.`}
+      heading="Your casting page"
+      brand={brand}
+      action={{ label: 'Open my casting page', url: castUrl }}
+    >
+      <P>
+        Here is your private link for {role} in {project}. Use it to see your casting details and
+        add or update your photos. Don’t share it: anyone with the link can see your page.
+      </P>
+      <P>If you didn’t ask for this link, you can ignore this email.</P>
+    </ActionLayout>
   );
 }

@@ -1,0 +1,12 @@
+meta {
+  name: Cast link
+  seq: 11
+}
+
+docs {
+  The fan's casting page behind the secure email link `/cast/{token}` (GR-53). Fans have no accounts; the token in
+  the path is the only credential, checked on every request. Get a token from the F01 or F-LINK email (locally the
+  preview provider writes emails to `apps/api/.emails`) and put it in `castToken`.
+
+  401 `link_invalid` (unknown, expired or revoked), 410 `link_expired` (project ended more than 30 days ago).
+}

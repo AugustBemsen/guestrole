@@ -15,11 +15,18 @@ export const SAMPLE_DATA: EmailTemplateData = {
     currency: 'usd',
     projectUrl: 'https://guestrole.test/studio/projects/p1',
   },
+  'C-E07': {
+    project: 'The Midnight Heist',
+    role: 'Getaway Driver',
+    slots: ['photo_selfie', 'photo_left'],
+    projectUrl: 'https://guestrole.test/studio/projects/p1',
+  },
   F01: {
     role: 'Getaway Driver',
     project: 'The Midnight Heist',
     orderRef: 'GR-7F3A2C',
     passUrl: 'https://guestrole.test/order/o1/status?t=sample',
+    castUrl: 'https://guestrole.test/cast/sample',
     brand: { creatorName: 'Demo Creator' },
   },
   F02: { project: 'The Midnight Heist' },
@@ -29,4 +36,9 @@ export const SAMPLE_DATA: EmailTemplateData = {
     castingUrl: 'https://guestrole.test/demo-creator',
   },
   X07: { amountCents: 2500, currency: 'usd', orderRef: 'GR-7F3A2C' },
+  'F-LINK': {
+    role: 'Getaway Driver',
+    project: 'The Midnight Heist',
+    castUrl: 'https://guestrole.test/cast/sample',
+  },
 };

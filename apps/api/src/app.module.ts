@@ -13,6 +13,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { EmailsModule } from './modules/emails/emails.module';
 import { HealthModule } from './modules/health/health.module';
 import { MaterialsModule } from './modules/materials/materials.module';
+import { ParticipantAccessModule } from './modules/participant-access/participant-access.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProjectsModule } from './modules/projects/projects.module';
@@ -45,6 +46,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
     ActionTokensModule,
     AuthModule,
     ParticipantsModule,
+    ParticipantAccessModule,
     MaterialsModule,
     StripeModule,
     CheckoutModule,

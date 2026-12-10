@@ -207,6 +207,17 @@ export class ParticipantsService {
     return found;
   }
 
+  /**
+   * Slot rules for a cast member's own page (GR-53): the slot must exist on the
+   * role. No draft lock here; the caller checks the project and payment state.
+   */
+  async castSlotFor(participantId: string, slot: string): Promise<MaterialSlot> {
+    const ctx = await this.context(this.db.manager, participantId);
+    const found = ctx.slots.find((s) => s.slot === slot);
+    if (!found) throw new UnprocessableEntityException({ error: 'unknown_slot', slot });
+    return found;
+  }
+
   private async context(
     em: EntityManager,
     participantId: string,

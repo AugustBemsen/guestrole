@@ -95,5 +95,7 @@ export const ActionTokenPurpose = {
   ParticipantDraft: 'participant_draft',
   GiftClaim: 'gift_claim',
   Replacement: 'replacement',
+  /** The fan's secure casting page link (/cast/{token}, GR-53). */
+  ParticipantAccess: 'participant_access',
 } as const;
 export type ActionTokenPurpose = (typeof ActionTokenPurpose)[keyof typeof ActionTokenPurpose];
