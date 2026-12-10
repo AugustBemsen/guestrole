@@ -1,0 +1,26 @@
+meta {
+  name: Webhook unsigned
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/stripe/webhook
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "id": "evt_unsigned",
+    "type": "checkout.session.completed",
+    "data": { "object": {} }
+  }
+}
+
+tests {
+  test("refuses an event without a valid Stripe signature", function () {
+    // 400 when STRIPE_WEBHOOK_SECRET is set, 503 when it is not.
+    expect(res.status).to.be.oneOf([400, 503]);
+  });
+}

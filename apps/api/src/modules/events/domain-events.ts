@@ -11,6 +11,20 @@ export const ProjectEvent = {
 } as const;
 export type ProjectEvent = (typeof ProjectEvent)[keyof typeof ProjectEvent];
 
+export const OrderEvent = {
+  /** Verified payment: F01 to the fan, C-E06 (sold) to the creator. */
+  Paid: 'order.paid',
+  /** Checkout completed with a delayed payment method: F02. */
+  PaymentProcessing: 'order.payment_processing',
+  /** Session expired or payment failed after a session started: F03. */
+  PaymentNotCompleted: 'order.payment_not_completed',
+  /** Paid after the spot was gone: admin alert; refunded automatically. */
+  LatePayment: 'order.late_payment',
+  /** Refund created on Stripe: X07. */
+  RefundInitiated: 'order.refund_initiated',
+} as const;
+export type OrderEvent = (typeof OrderEvent)[keyof typeof OrderEvent];
+
 /** Records an event inside the caller's transaction (outbox pattern). */
 export function recordEvent(
   em: EntityManager,
