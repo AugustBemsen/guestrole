@@ -22,6 +22,10 @@ export const OrderEvent = {
   LatePayment: 'order.late_payment',
   /** Refund created on Stripe: X07. */
   RefundInitiated: 'order.refund_initiated',
+  /** Refund confirmed by Stripe (charge.refunded): X08. */
+  RefundConfirmed: 'order.refund_confirmed',
+  /** Refund refused by Stripe or out of retries: admin alert (X09 comes with GR-27). */
+  RefundFailed: 'order.refund_failed',
 } as const;
 export type OrderEvent = (typeof OrderEvent)[keyof typeof OrderEvent];
 

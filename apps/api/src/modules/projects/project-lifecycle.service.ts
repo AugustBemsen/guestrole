@@ -8,11 +8,13 @@ import {
   PaymentStatus,
   ProjectStatus,
   PUBLISH_REQUIRED_PROJECT_FIELDS,
+  RefundReason,
   SpotState,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, In, Not } from 'typeorm';
 import { releaseOrder } from '../checkout/checkout.service';
 import { Creator } from '../creators/creator.entity';
+import { requestRefund } from '../payments/refunds';
 import { ProjectEvent, recordEvent } from '../events/domain-events';
 import { Role } from '../roles/entities/role.entity';
 import { Spot } from '../roles/entities/spot.entity';
@@ -37,6 +39,8 @@ export interface TransitionResult {
    * refunded by the webhook because casting is no longer open (GR-15).
    */
   releasedSessionIds?: string[];
+  /** Orders owed a refund by this transition (cancel); send them with the refund job after commit. */
+  refundOrderIds?: string[];
 }
 
 /**
@@ -132,17 +136,68 @@ export class ProjectLifecycleService {
     });
   }
 
-  cancel(projectId: string, trigger: TransitionTrigger = 'creator') {
-    return this.transition(projectId, 'cancel', async (em, project) => {
+  /**
+   * Cancel a live project (GR-24). In one transaction: pending checkouts
+   * released, a full refund owed on every paid order (sent by the refund job
+   * after commit), and the creator's access to materials revoked. Records are
+   * kept; cancelled is terminal and frees the creator for a new project.
+   */
+  async cancel(
+    projectId: string,
+    trigger: TransitionTrigger = 'creator',
+  ): Promise<TransitionResult> {
+    let releasedSessionIds: string[] = [];
+    let refundOrderIds: string[] = [];
+    const result = await this.transition(projectId, 'cancel', async (em, project) => {
       if (project.status === ProjectStatus.Cancelled) return false;
       this.assertFrom('cancel', project, [ProjectStatus.CastingOpen, ProjectStatus.InProduction]);
       const from = project.status;
       project.status = ProjectStatus.Cancelled;
       project.cancelledAt = new Date();
       await em.save(project);
-      await this.event(em, ProjectEvent.Cancelled, project, trigger, { from });
+      releasedSessionIds = await this.releasePendingOrders(em, project.id);
+      refundOrderIds = await this.refundPaidOrders(em, project.id);
+      const revoked = await this.revokeMaterials(em, project.id);
+      await this.event(em, ProjectEvent.Cancelled, project, trigger, {
+        from,
+        releasedCheckouts: releasedSessionIds.length,
+        refunds: refundOrderIds.length,
+        revokedMaterials: revoked,
+      });
       return true;
     });
+    return { ...result, releasedSessionIds, refundOrderIds };
+  }
+
+  /**
+   * Every paid order of the project (deleted roles too) is owed its money back.
+   * Late payments already have their own refund; disputed orders are settled by
+   * the dispute, not by a refund.
+   */
+  private async refundPaidOrders(em: EntityManager, projectId: string): Promise<string[]> {
+    const paid: { id: string }[] = await em.query(
+      `SELECT o."id" FROM "orders" o JOIN "roles" r ON r."id" = o."role_id"
+        WHERE r."project_id" = $1 AND o."payment_status" = 'paid' AND o."needs_refund" = false
+        ORDER BY o."created_at", o."id"`,
+      [projectId],
+    );
+    const owed: string[] = [];
+    for (const { id } of paid) {
+      if (await requestRefund(em, id, RefundReason.ProjectCancelled)) owed.push(id);
+    }
+    return owed;
+  }
+
+  /** The creator loses access to the cast's materials at once; the files stay until the retention rule runs. */
+  private async revokeMaterials(em: EntityManager, projectId: string): Promise<number> {
+    const [, affected]: [unknown, number] = await em.query(
+      `UPDATE "materials" m SET "access_state" = 'revoked'
+         FROM "participants" p JOIN "roles" r ON r."id" = p."role_id"
+        WHERE m."participant_id" = p."id" AND r."project_id" = $1
+          AND m."access_state" IN ('pending_payment', 'available')`,
+      [projectId],
+    );
+    return affected;
   }
 
   /** Soft deletes a draft and its roles. A draft never has orders (publish comes first). */

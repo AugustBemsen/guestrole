@@ -177,7 +177,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE UNIQUE INDEX "IDX_30be6a5da6c8f27317916d2df6" ON "gifts" ("claim_token_hash") WHERE "claim_token_hash" IS NOT NULL`,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'deleted')`,
+      `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'revoked', 'deleted')`,
     );
     await queryRunner.query(
       `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "preview_key" text, "verified_at" TIMESTAMP WITH TIME ZONE, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
@@ -205,6 +205,25 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_9ea2ae42111f8eec6541292e66" ON "consents" ("participant_id") `,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."refund_reason" AS ENUM('project_cancelled', 'late_payment')`,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."refund_status" AS ENUM('pending', 'requested', 'succeeded', 'failed')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "refunds" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "order_id" uuid NOT NULL, "amount_cents" integer NOT NULL, "currency" character(3) NOT NULL, "target_refunded_cents" integer NOT NULL, "reason" "public"."refund_reason" NOT NULL, "status" "public"."refund_status" NOT NULL DEFAULT 'pending', "stripe_refund_id" character varying(255), "attempts" integer NOT NULL DEFAULT '0', "next_attempt_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "last_error" character varying(500), "requested_at" TIMESTAMP WITH TIME ZONE, "succeeded_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "CHK_refunds_amount" CHECK ("amount_cents" > 0 AND "target_refunded_cents" >= "amount_cents"), CONSTRAINT "PK_5106efb01eeda7e49a78b869738" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(`CREATE UNIQUE INDEX "UQ_refunds_order" ON "refunds" ("order_id") `);
+    await queryRunner.query(
+      `CREATE INDEX "IDX_90c78d3c32a3346772edf34e73" ON "refunds" ("status") `,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_refunds_stripe_refund" ON "refunds" ("stripe_refund_id") WHERE "stripe_refund_id" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_refunds_due" ON "refunds" ("next_attempt_at") WHERE "status" = 'pending'`,
     );
     await queryRunner.query(
       `CREATE TABLE "stripe_events" ("id" character varying(255) NOT NULL, "type" character varying(100) NOT NULL, "processed_at" TIMESTAMP WITH TIME ZONE, "payload" jsonb NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_d3247bd5fc3f66b6982bbcdd897" PRIMARY KEY ("id"))`,
@@ -267,6 +286,9 @@ export class Baseline1796777000000 implements MigrationInterface {
       `ALTER TABLE "consents" ADD CONSTRAINT "FK_9ea2ae42111f8eec6541292e66c" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "refunds" ADD CONSTRAINT "FK_a42db6369017df60549539f5567" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "updates" ADD CONSTRAINT "FK_3b3f8709fd79cb8065572e9658d" FOREIGN KEY ("project_id") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
@@ -292,6 +314,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `ALTER TABLE "updates" DROP CONSTRAINT "FK_3b3f8709fd79cb8065572e9658d"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "refunds" DROP CONSTRAINT "FK_a42db6369017df60549539f5567"`,
     );
     await queryRunner.query(
       `ALTER TABLE "consents" DROP CONSTRAINT "FK_9ea2ae42111f8eec6541292e66c"`,
@@ -335,6 +360,13 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "updates"`);
     await queryRunner.query(`DROP TABLE "job_heartbeats"`);
     await queryRunner.query(`DROP TABLE "stripe_events"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_refunds_due"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_refunds_stripe_refund"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_90c78d3c32a3346772edf34e73"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_refunds_order"`);
+    await queryRunner.query(`DROP TABLE "refunds"`);
+    await queryRunner.query(`DROP TYPE "public"."refund_status"`);
+    await queryRunner.query(`DROP TYPE "public"."refund_reason"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_9ea2ae42111f8eec6541292e66"`);
     await queryRunner.query(`DROP TABLE "consents"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_d4a2cfd888db0c2ce63495ffa9"`);

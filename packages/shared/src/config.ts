@@ -47,6 +47,15 @@ export const FEATURES = {
   voiceRequirements: false,
 } as const;
 
+/**
+ * What a fan gets back when the creator cancels (GR-24, default for Q9 until the P0 decision): `full` refunds the
+ * whole amount paid and the platform absorbs the Stripe fee; `net_of_stripe_fee` keeps the fee when it is known.
+ */
+export const CANCELLATION_REFUND: 'full' | 'net_of_stripe_fee' = 'full';
+
+/** Refund job retries (GR-24): exponential backoff from 1 minute, capped at 1 hour, then the refund fails. */
+export const REFUND_MAX_ATTEMPTS = 8;
+
 /** Platform commission as a fraction of gross. Computed server side only. */
 export const COMMISSION_RATE = 0.1;
 

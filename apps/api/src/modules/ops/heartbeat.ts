@@ -2,6 +2,8 @@
 export const MONITORED_JOBS = {
   /** Runs every minute; the ticket's bar is an alert after 20 minutes without a run. */
   'project-deadlines': 20 * 60_000,
+  /** Runs every minute; a stuck refund queue means fans wait for money they are owed (GR-24). */
+  refunds: 20 * 60_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

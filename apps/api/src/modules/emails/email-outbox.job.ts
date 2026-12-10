@@ -21,7 +21,8 @@ import { Role } from '../roles/entities/role.entity';
 import { castingPath, orderRef } from '../payments/order-status.service';
 import { Project } from '../projects/entities/project.entity';
 import { User } from '../users/entities/user.entity';
-import { EmailService } from './email.service';
+import type { EmailTemplateId } from '@guestrole/emails';
+import { EmailService, type SendEmailInput } from './email.service';
 
 type Handler = (event: DomainEvent, em: EntityManager) => Promise<void>;
 
@@ -41,7 +42,13 @@ export class EmailOutboxJob {
     [OrderEvent.Paid]: (event, em) => this.orderPaid(event, em),
     [OrderEvent.PaymentProcessing]: (event, em) => this.paymentProcessing(event, em),
     [OrderEvent.PaymentNotCompleted]: (event, em) => this.paymentNotCompleted(event, em),
+    [ProjectEvent.Cancelled]: (event, em) => this.projectCancelled(event, em),
     [OrderEvent.RefundInitiated]: (event, em) => this.refundInitiated(event, em),
+    [OrderEvent.RefundConfirmed]: (event, em) => this.refundConfirmed(event, em),
+    [OrderEvent.RefundFailed]: async (event) => {
+      // Admin alert until the admin console exists (GR-32); X09 to the fan comes with GR-27.
+      this.logger.error(`ALERT refund failed: order=${event.aggregateId}`);
+    },
     [ParticipantEvent.MaterialsUpdated]: (event, em) => this.materialsUpdated(event, em),
     [ParticipantEvent.CastLinkRequested]: (event, em) => this.castLinkRequested(event, em),
     [OrderEvent.LatePayment]: async (event) => {
@@ -279,20 +286,137 @@ export class EmailOutboxJob {
     });
   }
 
-  /** X07 once a refund has been created on Stripe. */
+  /** X07 once a refund has been created on Stripe; the amount is the refund's, not the order's. */
   private async refundInitiated(event: DomainEvent, em: EntityManager) {
     const order = await this.order(em, event.aggregateId);
     if (!order) return;
+    const p = event.payload as { amountCents?: number; currency?: string };
     await this.emails.send({
       template: 'X07',
       to: order.buyerEmail,
       idempotencyKey: `order:${order.id}:X07`,
       data: {
-        amountCents: order.grossCents,
-        currency: order.currency,
+        amountCents: p.amountCents ?? order.grossCents - order.refundedCents,
+        currency: p.currency ?? order.currency,
         orderRef: orderRef(order.id),
       },
     });
+  }
+
+  /** X08 once Stripe confirmed the refund (charge.refunded). */
+  private async refundConfirmed(event: DomainEvent, em: EntityManager) {
+    const order = await this.order(em, event.aggregateId);
+    if (!order) return;
+    const p = event.payload as { amountCents: number; currency: string };
+    await this.emails.send({
+      template: 'X08',
+      to: order.buyerEmail,
+      idempotencyKey: `order:${order.id}:X08`,
+      data: { amountCents: p.amountCents, currency: p.currency, orderRef: orderRef(order.id) },
+    });
+  }
+
+  /**
+   * Project cancelled (GR-24): C-E12 to the creator; X05 to each personal cast
+   * member; for a gift, X06 to the buyer and X05 (no refund details) to a
+   * recipient who claimed it. The cast is every order refunded because of the
+   * cancel, plus disputed ones. Keys are per order, so a retry sends only what
+   * is missing.
+   */
+  private async projectCancelled(event: DomainEvent, em: EntityManager) {
+    const project = await em.getRepository(Project).findOneBy({ id: event.aggregateId });
+    if (!project) return;
+    const creator = await em.getRepository(Creator).findOne({
+      where: { id: project.creatorId },
+      select: { id: true, userId: true, displayName: true },
+    });
+    if (!creator) return;
+    const title = project.title ?? 'Your project';
+
+    const cast: {
+      orderId: string;
+      buyerEmail: string;
+      isGift: boolean;
+      email: string | null;
+      recipientEmail: string | null;
+      claimStatus: string | null;
+      amountCents: number | null;
+      currency: string | null;
+    }[] = await em.query(
+      `SELECT o."id" AS "orderId", o."buyer_email" AS "buyerEmail", o."is_gift" AS "isGift",
+              pa."email", g."recipient_email" AS "recipientEmail", g."claim_status" AS "claimStatus",
+              rf."amount_cents" AS "amountCents", rf."currency"
+         FROM "orders" o
+         JOIN "roles" r ON r."id" = o."role_id"
+         LEFT JOIN "refunds" rf ON rf."order_id" = o."id" AND rf."reason" = 'project_cancelled'
+         LEFT JOIN "participants" pa ON pa."order_id" = o."id"
+         LEFT JOIN "gifts" g ON g."order_id" = o."id"
+        WHERE r."project_id" = $1 AND o."needs_refund" = false
+          AND (rf."id" IS NOT NULL OR o."payment_status" = 'disputed')
+        ORDER BY o."created_at", o."id"`,
+      [project.id],
+    );
+
+    const totals = new Map<string, number>();
+    for (const m of cast) {
+      if (m.amountCents && m.currency)
+        totals.set(m.currency, (totals.get(m.currency) ?? 0) + m.amountCents);
+    }
+    const creatorUser = await em.getRepository(User).findOneBy({ id: creator.userId });
+    if (creatorUser) {
+      await this.emails.send({
+        template: 'C-E12',
+        to: creatorUser.email,
+        idempotencyKey: `project:${project.id}:C-E12:cancelled`,
+        data: {
+          project: title,
+          refunds: cast.filter((m) => m.amountCents).length,
+          refundTotals: [...totals].map(([currency, amountCents]) => ({ currency, amountCents })),
+          earningsUrl: this.emails.webUrl('/studio/earnings'),
+        },
+      });
+    }
+
+    for (const m of cast) {
+      const refund =
+        m.amountCents && m.currency
+          ? { amountCents: m.amountCents, currency: m.currency }
+          : undefined;
+      if (!m.isGift) {
+        await this.sendOnce(em, `order:${m.orderId}:X05`, {
+          template: 'X05',
+          to: m.email ?? m.buyerEmail,
+          data: { project: title, creator: creator.displayName, ...(refund ? { refund } : {}) },
+        });
+        continue;
+      }
+      const recipient = m.claimStatus === 'claimed' ? (m.email ?? m.recipientEmail) : null;
+      if (refund) {
+        await this.sendOnce(em, `order:${m.orderId}:X06`, {
+          template: 'X06',
+          to: m.buyerEmail,
+          data: { project: title, refund, recipientNotified: !!recipient },
+        });
+      }
+      if (recipient) {
+        // The recipient never sees what the gift cost (GR-31 secrecy).
+        await this.sendOnce(em, `order:${m.orderId}:X05`, {
+          template: 'X05',
+          to: recipient,
+          data: { project: title, creator: creator.displayName, giftRecipient: true },
+        });
+      }
+    }
+  }
+
+  /** One email per key, even across retries of a partly processed event. */
+  private async sendOnce<K extends EmailTemplateId>(
+    em: EntityManager,
+    idempotencyKey: string,
+    email: Omit<SendEmailInput<K>, 'idempotencyKey'>,
+  ) {
+    if (await em.getRepository(EmailEvent).existsBy({ idempotencyKey })) return;
+    await this.emails.send({ ...email, idempotencyKey });
   }
 
   /**

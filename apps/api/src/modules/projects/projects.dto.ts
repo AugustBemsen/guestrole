@@ -72,3 +72,10 @@ export class ProjectFieldsDto {
   @Type(() => ProjectDisclosuresDto)
   disclosures?: ProjectDisclosuresDto;
 }
+
+/** CM05: the creator types the project title to confirm the cancel. */
+export class CancelProjectDto {
+  @IsString()
+  @MaxLength(200)
+  confirmTitle!: string;
+}

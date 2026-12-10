@@ -14,8 +14,9 @@ import { CreatorAuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.service';
 import { ArtworkConfirmDto, ArtworkUploadDto } from '../storage/public-images.dto';
 import { CastingCloseService } from './casting-close.service';
+import { ProjectCancelService } from './project-cancel.service';
 import { ProjectEditorService } from './project-editor.service';
-import { ProjectFieldsDto } from './projects.dto';
+import { CancelProjectDto, ProjectFieldsDto } from './projects.dto';
 
 /**
  * Project draft editor and publish gate (GR-9, C08 and C15). Signed-in
@@ -28,6 +29,7 @@ export class ProjectsController {
   constructor(
     private readonly editor: ProjectEditorService,
     private readonly close: CastingCloseService,
+    private readonly cancelling: ProjectCancelService,
   ) {}
 
   @Post()
@@ -81,6 +83,27 @@ export class ProjectsController {
     @Param('projectId', ParseUUIDPipe) projectId: string,
   ) {
     await this.close.finishByCreator(user.creator.id, projectId);
+    return this.editor.get(user.creator.id, projectId);
+  }
+
+  /** CM05: paid orders and gifts affected and the refund totals, before the creator confirms (GR-24). */
+  @Get(':projectId/cancel')
+  cancelPreview(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    return this.cancelling.preview(user.creator.id, projectId);
+  }
+
+  /** Cancel a live project: refunds every paid order. Idempotent; answers the cancelled project. */
+  @Post(':projectId/cancel')
+  @HttpCode(200)
+  async cancel(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: CancelProjectDto,
+  ) {
+    await this.cancelling.cancelByCreator(user.creator.id, projectId, dto.confirmTitle);
     return this.editor.get(user.creator.id, projectId);
   }
 

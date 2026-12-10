@@ -9,6 +9,8 @@ import {
   type CastingUpdateData,
   MaterialsUpdated,
   type MaterialsUpdatedData,
+  ProjectCancelledCreator,
+  type ProjectCancelledCreatorData,
   ResetPassword,
   type ResetPasswordData,
   StripeActionRequired,
@@ -25,10 +27,16 @@ import {
   type CastLinkData,
   ConfirmingPayment,
   type ConfirmingPaymentData,
+  GiftProjectCancelled,
+  type GiftProjectCancelledData,
   InProduction,
   type InProductionData,
   PaymentNotCompleted,
   type PaymentNotCompletedData,
+  ProjectCancelled,
+  type ProjectCancelledData,
+  RefundConfirmed,
+  type RefundConfirmedData,
   RefundInitiated,
   type RefundInitiatedData,
 } from './templates/fan.js';
@@ -43,10 +51,14 @@ export interface EmailTemplateData {
   'C-E06': CastingUpdateData;
   'C-E07': MaterialsUpdatedData;
   'C-E08': CastingClosedData;
+  'C-E12': ProjectCancelledCreatorData;
   F01: CastConfirmedData;
   F02: ConfirmingPaymentData;
   F03: PaymentNotCompletedData;
+  X05: ProjectCancelledData;
+  X06: GiftProjectCancelledData;
   X07: RefundInitiatedData;
+  X08: RefundConfirmedData;
   'F-LINK': CastLinkData;
   P04: InProductionData;
 }
@@ -91,7 +103,23 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     subject: () => 'Your payment wasn’t completed',
     component: PaymentNotCompleted,
   },
+  'C-E12': {
+    version: 1,
+    subject: (d) => `${d.project} was cancelled`,
+    component: ProjectCancelledCreator,
+  },
+  X05: {
+    version: 1,
+    subject: (d) => `${d.project} has been cancelled`,
+    component: ProjectCancelled,
+  },
+  X06: {
+    version: 1,
+    subject: () => 'An update on your gift purchase',
+    component: GiftProjectCancelled,
+  },
   X07: { version: 1, subject: () => 'Your refund has been initiated', component: RefundInitiated },
+  X08: { version: 1, subject: () => 'Your refund has been processed', component: RefundConfirmed },
   'F-LINK': { version: 1, subject: (d) => `Your casting page: ${d.role}`, component: CastLink },
   P04: { version: 1, subject: () => 'We’re in production!', component: InProduction },
 };

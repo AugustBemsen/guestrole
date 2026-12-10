@@ -7,6 +7,8 @@ import {
   PaymentStatus,
   ProjectStatus,
   SpotState,
+  RefundReason,
+  RefundStatus,
 } from '@guestrole/shared';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -22,6 +24,7 @@ import type { PreviewEmailProvider } from '../src/modules/emails/preview.provide
 import { Material } from '../src/modules/materials/entities/material.entity';
 import { Order } from '../src/modules/orders/entities/order.entity';
 import { Participant } from '../src/modules/orders/entities/participant.entity';
+import { Refund } from '../src/modules/payments/entities/refund.entity';
 import { StripeEvent } from '../src/modules/payments/entities/stripe-event.entity';
 import { Role } from '../src/modules/roles/entities/role.entity';
 import { Spot } from '../src/modules/roles/entities/spot.entity';
@@ -256,7 +259,7 @@ describe('Stripe webhook (e2e)', () => {
     const late = await reload(first.order.id);
     expect(late).toMatchObject({ paymentStatus: PaymentStatus.Paid, needsRefund: true });
     expect(stripe.refunds).toEqual([
-      { paymentIntentId: piLate, idempotencyKey: `order:${first.order.id}:refund` },
+      { paymentIntentId: piLate, idempotencyKey: `refund:${first.order.id}`, amountCents: 2500 },
     ]);
     expect(
       await db.getRepository(Spot).countBy({ roleId: first.role.id, state: SpotState.Sold }),
@@ -284,6 +287,14 @@ describe('Stripe webhook (e2e)', () => {
       paymentStatus: PaymentStatus.Refunded,
       refundedCents: 2500,
     });
+    expect(
+      await db.getRepository(Refund).findOneByOrFail({ orderId: first.order.id }),
+    ).toMatchObject({
+      reason: RefundReason.LatePayment,
+      status: RefundStatus.Succeeded,
+    });
+    await sendOutbox();
+    expect(emailsTo(first.email, 'X08')).toHaveLength(1);
   });
 
   it('links a payment to the fan after they moved on to a newer order, and refunds a second payment', async () => {
@@ -330,8 +341,8 @@ describe('Stripe webhook (e2e)', () => {
       paymentStatus: PaymentStatus.Paid,
       needsRefund: true,
     });
-    expect(stripe.refunds).toEqual([
-      { paymentIntentId: piSecond, idempotencyKey: `order:${second}:refund` },
+    expect(stripe.refunds).toMatchObject([
+      { paymentIntentId: piSecond, idempotencyKey: `refund:${second}` },
     ]);
     expect(await db.getRepository(Spot).countBy({ roleId: role.id, state: SpotState.Sold })).toBe(
       1,

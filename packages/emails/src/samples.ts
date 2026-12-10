@@ -29,6 +29,12 @@ export const SAMPLE_DATA: EmailTemplateData = {
     unclaimedGifts: 1,
     projectUrl: 'https://guestrole.test/studio/projects/p1',
   },
+  'C-E12': {
+    project: 'The Midnight Heist',
+    refunds: 3,
+    refundTotals: [{ currency: 'usd', amountCents: 7500 }],
+    earningsUrl: 'https://guestrole.test/studio/earnings',
+  },
   F01: {
     role: 'Getaway Driver',
     project: 'The Midnight Heist',
@@ -43,7 +49,18 @@ export const SAMPLE_DATA: EmailTemplateData = {
     project: 'The Midnight Heist',
     castingUrl: 'https://guestrole.test/demo-creator',
   },
+  X05: {
+    project: 'The Midnight Heist',
+    creator: 'Demo Creator',
+    refund: { amountCents: 2500, currency: 'usd' },
+  },
+  X06: {
+    project: 'The Midnight Heist',
+    refund: { amountCents: 2500, currency: 'usd' },
+    recipientNotified: true,
+  },
   X07: { amountCents: 2500, currency: 'usd', orderRef: 'GR-7F3A2C' },
+  X08: { amountCents: 2500, currency: 'usd', orderRef: 'GR-7F3A2C' },
   'F-LINK': {
     role: 'Getaway Driver',
     project: 'The Midnight Heist',

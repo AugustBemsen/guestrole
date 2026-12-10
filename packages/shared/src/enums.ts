@@ -65,6 +65,8 @@ export const MaterialAccessState = {
   PendingPayment: 'pending_payment',
   Available: 'available',
   Superseded: 'superseded',
+  /** The project was cancelled (GR-24): the creator can no longer see it; the fan still can. */
+  Revoked: 'revoked',
   Deleted: 'deleted',
 } as const;
 export type MaterialAccessState = (typeof MaterialAccessState)[keyof typeof MaterialAccessState];
@@ -99,3 +101,23 @@ export const ActionTokenPurpose = {
   ParticipantAccess: 'participant_access',
 } as const;
 export type ActionTokenPurpose = (typeof ActionTokenPurpose)[keyof typeof ActionTokenPurpose];
+
+/** A refund the platform owes (GR-24). One per order: refunds are always for the whole remaining amount. */
+export const RefundStatus = {
+  /** Waiting for the refund job to create it on Stripe (retried with backoff). */
+  Pending: 'pending',
+  /** Created on Stripe (X07 sent); waiting for charge.refunded. */
+  Requested: 'requested',
+  /** Confirmed by Stripe's charge.refunded webhook (X08 sent). */
+  Succeeded: 'succeeded',
+  /** Stripe refused it or it failed after every retry; needs an admin. */
+  Failed: 'failed',
+} as const;
+export type RefundStatus = (typeof RefundStatus)[keyof typeof RefundStatus];
+
+export const RefundReason = {
+  ProjectCancelled: 'project_cancelled',
+  /** Paid after the spot was gone or after casting closed (GR-15). */
+  LatePayment: 'late_payment',
+} as const;
+export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason];

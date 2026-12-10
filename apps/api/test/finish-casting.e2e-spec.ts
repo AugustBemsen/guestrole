@@ -338,9 +338,9 @@ describe('finish casting (e2e)', () => {
         lastOkAt: new Date(Date.now() - 21 * 60_000),
       });
       const stale = await request(server()).get('/api/health/jobs').expect(503);
-      expect(stale.body.jobs).toEqual([
+      expect(stale.body.jobs).toContainEqual(
         expect.objectContaining({ job: 'project-deadlines', stale: true }),
-      ]);
+      );
       await db.getRepository(JobHeartbeat).update('project-deadlines', { lastOkAt: new Date() });
       await request(server()).get('/api/health/jobs').expect(200);
     } finally {

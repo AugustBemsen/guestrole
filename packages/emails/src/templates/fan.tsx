@@ -153,3 +153,87 @@ export function InProduction({ project, creator, castUrl, brand }: InProductionD
     </ActionLayout>
   );
 }
+
+export interface ProjectCancelledData {
+  project: string;
+  creator: string;
+  /** What the fan gets back. Absent for a gift recipient (the buyer is refunded) and a disputed payment. */
+  refund?: { amountCents: number; currency: string };
+  /** The fan received this spot as a gift. */
+  giftRecipient?: boolean;
+}
+/** X05: the creator cancelled (GR-24). To personal cast members, and to gift recipients who claimed. */
+export function ProjectCancelled({
+  project,
+  creator,
+  refund,
+  giftRecipient,
+}: ProjectCancelledData) {
+  return (
+    <TransactionalLayout
+      preview={`${project} has been cancelled.`}
+      heading={`${project} has been cancelled`}
+    >
+      <P>Unfortunately, {creator} has cancelled this project.</P>
+      {refund ? (
+        <P>
+          You will be refunded {formatMoney(refund.amountCents, refund.currency)} to your original
+          payment method. We’ll email you when the refund starts and again when it is confirmed.
+        </P>
+      ) : giftRecipient ? (
+        <P>The person who gave you this gift is being refunded. There is nothing you need to do.</P>
+      ) : (
+        <P>We’ll contact you about any applicable refund.</P>
+      )}
+      <P>Your photos are no longer shared with the creator.</P>
+    </TransactionalLayout>
+  );
+}
+
+export interface GiftProjectCancelledData {
+  project: string;
+  refund: { amountCents: number; currency: string };
+  /** The recipient claimed the gift and has been told too. */
+  recipientNotified: boolean;
+}
+/** X06: to a gift buyer when the project is cancelled (GR-24). */
+export function GiftProjectCancelled({
+  project,
+  refund,
+  recipientNotified,
+}: GiftProjectCancelledData) {
+  return (
+    <TransactionalLayout
+      preview={`${project} has been cancelled.`}
+      heading="An update on your gift purchase"
+    >
+      <P>The project associated with your gift, {project}, has been cancelled.</P>
+      <P>
+        You will be refunded {formatMoney(refund.amountCents, refund.currency)} to your original
+        payment method. We’ll email you when the refund starts and again when it is confirmed.
+      </P>
+      {recipientNotified ? <P>We’ve let the person you gave it to know.</P> : null}
+    </TransactionalLayout>
+  );
+}
+
+export interface RefundConfirmedData {
+  amountCents: number;
+  currency: string;
+  orderRef: string;
+}
+/** X08: once Stripe confirms the refund (charge.refunded). */
+export function RefundConfirmed({ amountCents, currency, orderRef }: RefundConfirmedData) {
+  const amount = formatMoney(amountCents, currency);
+  return (
+    <TransactionalLayout
+      preview={`Your refund of ${amount} has been processed.`}
+      heading="Your refund has been processed"
+    >
+      <P>
+        Your refund of {amount} for order {orderRef} has been confirmed by our payment provider. It
+        can take a few business days to appear on your statement.
+      </P>
+    </TransactionalLayout>
+  );
+}

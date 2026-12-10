@@ -21,6 +21,7 @@ tests {
 }
 
 docs {
-  Soft deletes a draft and its roles. A published project answers 409 (use Finish casting or Cancel instead).
+  Soft deletes a draft and its roles, and deletes its artwork files (GR-24, CM07). A published project answers 409
+  (use Finish casting or Cancel instead).
   This request targets a nil id so running the collection never deletes your draft.
 }

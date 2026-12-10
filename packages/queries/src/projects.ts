@@ -1,5 +1,7 @@
 import { apiClient } from '@guestrole/api-client';
 import type {
+  CancelProjectInput,
+  CancelProjectPreview,
   FinishCastingPreview,
   ProjectDetail,
   ProjectFieldsInput,
@@ -96,7 +98,33 @@ export function useFinishCasting(projectId: string) {
   });
 }
 
-/** Delete a draft (409 once published). */
+/** CM05: paid orders, gifts and refund totals for the Cancel project modal. */
+export function useCancelProjectPreview(
+  projectId: string | undefined,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: [...projectKey(projectId ?? ''), 'cancel'],
+    queryFn: () => apiClient.get<CancelProjectPreview>(`/projects/${projectId}/cancel`),
+    enabled: Boolean(projectId) && (options?.enabled ?? true),
+    staleTime: 0,
+  });
+}
+
+/**
+ * Cancel a live project (CM05 confirm, after typing the title). Every paid order is refunded. 422 `title_mismatch`,
+ * 409 `project_is_draft` (delete it instead) or `InvalidTransition` once released. Idempotent.
+ */
+export function useCancelProject(projectId: string) {
+  const onSaved = useProjectSaved();
+  return useMutation({
+    mutationFn: (input: CancelProjectInput) =>
+      apiClient.post<ProjectDetail>(`/projects/${projectId}/cancel`, input),
+    onSuccess: onSaved,
+  });
+}
+
+/** CM07: delete a draft (409 once published); its artwork files go with it. */
 export function useDeleteDraft() {
   const queryClient = useQueryClient();
   return useMutation({
