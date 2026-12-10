@@ -153,7 +153,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'deleted')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "preview_key" text, "verified_at" TIMESTAMP WITH TIME ZONE, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_441126f2e49a2ebf871331779f" ON "materials" ("created_at") `,

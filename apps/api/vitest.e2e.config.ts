@@ -15,6 +15,14 @@ export default mergeConfig(
         EMAIL_PROVIDER: 'preview',
         EMAIL_PREVIEW_DIR: 'none',
         EMAIL_RETRY_BASE_MS: '0',
+        // Local MinIO from docker-compose (CI starts the same).
+        S3_ENDPOINT: process.env.S3_ENDPOINT ?? 'http://localhost:9000',
+        S3_REGION: 'us-east-1',
+        S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID ?? 'guestrole',
+        S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY ?? 'guestrole-secret',
+        S3_FORCE_PATH_STYLE: 'true',
+        S3_PUBLIC_BUCKET: 'test-public-assets',
+        S3_PRIVATE_BUCKET: 'test-private-media',
         // Throwaway value built at runtime, so secret scanners don't flag a literal.
         EMAIL_WEBHOOK_SECRET: `whsec_${Buffer.from('e2e-only-not-a-secret').toString('base64')}`,
       },

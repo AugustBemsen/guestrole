@@ -23,3 +23,23 @@ export const PUBLISH_REQUIRED_PROJECT_FIELDS = [
   'closesAt',
   'releaseEstimateCurrent',
 ] as const;
+
+/** Upload rules for personal media (GR-12). Types are verified by magic bytes after upload. */
+export const MEDIA_RULES = {
+  photo: {
+    mimes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic'],
+    maxBytes: 15 * 1024 * 1024,
+  },
+  voice: {
+    mimes: ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/vnd.wave'],
+    maxBytes: 25 * 1024 * 1024,
+  },
+} as const;
+export type MediaKind = keyof typeof MEDIA_RULES;
+
+/** Signed URL lifetimes, in seconds. */
+export const UPLOAD_URL_TTL_SECONDS = 10 * 60;
+export const DOWNLOAD_URL_TTL_SECONDS = 5 * 60;
+
+/** Longest side of the private image preview, in pixels. */
+export const MEDIA_PREVIEW_MAX_PX = 800;

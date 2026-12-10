@@ -51,6 +51,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # The minio/minio image is no longer pullable from Docker Hub, so CI uses moto's
+      # S3-compatible server (the same one used for local cloud runs). It accepts any keys.
+      - name: Start S3 (moto) for storage tests
+        run: |
+          pip install --quiet "moto[server]"
+          nohup moto_server -H 0.0.0.0 -p 9000 > /tmp/moto.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null localhost:9000 && break; sleep 1; done
       - name: Migrate and run API e2e tests
         run: pnpm db:migrate && pnpm test:e2e
       - name: Run the Bruno collection against the API

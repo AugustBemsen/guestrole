@@ -17,6 +17,8 @@
     "db:seed": "ts-node -r tsconfig-paths/register src/database/seeds/seed.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@aws-sdk/s3-request-presigner": "^3.1187.0",
     "@dataui/crud": "^5.3.6",
     "@dataui/crud-typeorm": "^5.3.6",
     "@guestrole/emails": "workspace:*",
@@ -31,10 +33,12 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
+    "file-type": "^22.3.0",
     "helmet": "^8.3.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "^0.35.6",
     "typeorm": "^0.3.31",
     "typeorm-naming-strategies": "^4.1.0"
   },

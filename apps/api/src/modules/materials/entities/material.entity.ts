@@ -24,6 +24,14 @@ export class Material extends BaseEntity {
   @Column({ type: 'text', select: false })
   objectKey!: string;
 
+  /** Downscaled private image preview (photos only). */
+  @Column({ type: 'text', nullable: true, select: false })
+  previewKey!: string | null;
+
+  /** Set when the upload passed the magic-byte check. Unverified rows are never served. */
+  @Column({ type: 'timestamptz', nullable: true })
+  verifiedAt!: Date | null;
+
   @Column({ length: 100 })
   mime!: string;
 

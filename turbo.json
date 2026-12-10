@@ -18,7 +18,7 @@
     "test:e2e": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "JOBS_ENABLED"]
+      "passThroughEnv": ["DATABASE_URL", "JOBS_ENABLED", "S3_*"]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -36,7 +36,10 @@
         "EMAIL_*",
         "RESEND_API_KEY",
         "SUPPORT_EMAIL",
-        "WEB_URL"
+        "WEB_URL",
+        "S3_*",
+        "PUBLIC_ASSETS_URL",
+        "STORAGE_CREATE_BUCKETS"
       ]
     }
   }
