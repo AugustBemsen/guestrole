@@ -1,0 +1,29 @@
+meta {
+  name: Deletion status
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/creators/me/account/deletion
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("lists what blocks a deletion request", function () {
+    expect([200, 401, 403]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.blockers).to.be.an("array");
+      expect(res.body).to.have.property("requestedAt");
+    }
+  });
+}
+
+docs {
+  `blockers`: `active_project`, `refunds_in_progress`, `open_disputes`. `requestedAt` once asked.
+}

@@ -66,6 +66,19 @@ export function toCheckoutSession(session: Stripe.Checkout.Session): CheckoutSes
   };
 }
 
+/** What Stripe holds for one payment, for the ledger reconcile (GR-26). Integer minor units. */
+export interface ChargeSummary {
+  chargeId: string | null;
+  currency: string;
+  amountCents: number;
+  /** Refunds created on the charge, pending ones included. */
+  refundedCents: number;
+  /** Actual fee from the balance transaction; null until Stripe settles it. */
+  feeCents: number | null;
+  /** A dispute was opened on the charge. */
+  disputed: boolean;
+}
+
 /**
  * Stripe calls behind one seam. The SDK implementation is the only place that
  * talks to Stripe; tests swap in a fake (no network, no keys).
@@ -85,6 +98,8 @@ export abstract class StripeGateway {
   abstract retrievePaymentDetails(
     paymentIntentId: string,
   ): Promise<{ chargeId: string | null; feeCents: number | null }>;
+  /** The charge behind a payment, for reconciling the ledger with Stripe. */
+  abstract retrieveChargeSummary(paymentIntentId: string): Promise<ChargeSummary>;
   /**
    * Refund of `amountCents`, or of everything left when omitted. The idempotency key makes retries safe; Stripe
    * keeps keys for 24 hours, after which a repeat fails with `charge_already_refunded` instead.
@@ -207,6 +222,33 @@ export class StripeSdkGateway extends StripeGateway {
     if (!charge || typeof charge === 'string') return { chargeId: charge ?? null, feeCents: null };
     const bt = charge.balance_transaction as Stripe.BalanceTransaction | string | null;
     return { chargeId: charge.id, feeCents: bt && typeof bt !== 'string' ? bt.fee : null };
+  }
+
+  async retrieveChargeSummary(paymentIntentId: string): Promise<ChargeSummary> {
+    const pi = await this.stripe.paymentIntents.retrieve(paymentIntentId, {
+      expand: ['latest_charge.balance_transaction'],
+    });
+    const charge = pi.latest_charge as Stripe.Charge | string | null;
+    if (!charge || typeof charge === 'string') {
+      // No charge yet (or not expanded): nothing captured.
+      return {
+        chargeId: charge ?? null,
+        currency: pi.currency,
+        amountCents: 0,
+        refundedCents: 0,
+        feeCents: null,
+        disputed: false,
+      };
+    }
+    const bt = charge.balance_transaction as Stripe.BalanceTransaction | string | null;
+    return {
+      chargeId: charge.id,
+      currency: charge.currency,
+      amountCents: charge.captured ? charge.amount : 0,
+      refundedCents: charge.amount_refunded,
+      feeCents: bt && typeof bt !== 'string' ? bt.fee : null,
+      disputed: charge.disputed,
+    };
   }
 
   async refundPayment(

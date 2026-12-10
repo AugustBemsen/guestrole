@@ -1,0 +1,32 @@
+meta {
+  name: Earnings summary
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/creators/me/earnings
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("totals reconcile: net = gross − commission − fees − refunds − disputes", function () {
+    expect([200, 401, 403]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.payoutMode).to.equal("manual");
+      for (const t of res.body.totals) {
+        expect(t.grossCents - t.commissionCents - t.feeCents - t.refundCents - t.disputeCents).to.equal(t.netCents);
+        expect(t.pendingCents + t.eligibleCents + t.paidCents + t.heldCents).to.equal(t.netCents);
+      }
+    }
+  });
+}
+
+docs {
+  Totals per currency, the same per project, and recorded payouts.
+}

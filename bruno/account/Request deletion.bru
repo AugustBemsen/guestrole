@@ -1,0 +1,30 @@
+meta {
+  name: Request deletion
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/creators/me/account/deletion
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("asks support, or explains what blocks it", function () {
+    expect([200, 401, 403, 409]).to.include(res.status);
+    if (res.status === 409) {
+      expect(res.body.error).to.equal("deletion_blocked");
+      expect(res.body.blockers.length).to.be.above(0);
+    }
+    if (res.status === 200) expect(res.body.requestedAt).to.be.a("string");
+  });
+}
+
+docs {
+  Idempotent: a second request keeps the first date and sends nothing new. 5 per hour.
+}

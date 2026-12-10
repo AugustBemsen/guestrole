@@ -12,6 +12,10 @@ import {
   ProjectCancelledCreator,
   ProjectReleasedCreator,
   type ProjectReleasedCreatorData,
+  EarningsUpdate,
+  type EarningsUpdateData,
+  AccountDeletionRequest,
+  type AccountDeletionRequestData,
   type ProjectCancelledCreatorData,
   ResetPassword,
   type ResetPasswordData,
@@ -68,6 +72,8 @@ export interface EmailTemplateData {
   'C-E08': CastingClosedData;
   'C-E10': ProjectReleasedCreatorData;
   'C-E12': ProjectCancelledCreatorData;
+  'C-E13': EarningsUpdateData;
+  'A-DEL': AccountDeletionRequestData;
   F01: CastConfirmedData;
   F02: ConfirmingPaymentData;
   F03: PaymentNotCompletedData;
@@ -130,6 +136,12 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     version: 1,
     subject: (d) => `${d.project} has been released`,
     component: ProjectReleasedCreator,
+  },
+  'C-E13': { version: 1, subject: () => 'Your earnings were updated', component: EarningsUpdate },
+  'A-DEL': {
+    version: 1,
+    subject: (d) => `Account deletion request: ${d.displayName}`,
+    component: AccountDeletionRequest,
   },
   'C-E12': {
     version: 1,

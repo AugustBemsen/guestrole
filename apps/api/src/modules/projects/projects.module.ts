@@ -14,6 +14,8 @@ import { ProjectDeadlineJob } from './project-deadline.job';
 import { ProjectEditorService } from './project-editor.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { ProjectReleaseService } from './project-release.service';
+import { ProjectsHistoryService } from './projects-history.service';
+import { EarningsModule } from '../earnings/earnings.module';
 import { ProjectsController } from './projects.controller';
 
 @Module({
@@ -24,6 +26,7 @@ import { ProjectsController } from './projects.controller';
     EmailsModule,
     StripeModule,
     PaymentsModule,
+    EarningsModule,
   ],
   controllers: [ProjectsController, CreatorHomeController],
   providers: [
@@ -34,6 +37,7 @@ import { ProjectsController } from './projects.controller';
     CastingCloseService,
     ProjectCancelService,
     ProjectReleaseService,
+    ProjectsHistoryService,
   ],
   exports: [ProjectLifecycleService, CastingCloseService, ProjectCancelService],
 })

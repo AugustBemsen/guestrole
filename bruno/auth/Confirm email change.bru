@@ -1,0 +1,28 @@
+meta {
+  name: Confirm email change
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/auth/email/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "token": "{{emailChangeToken}}"
+  }
+}
+
+tests {
+  test("rejects an unknown, used or expired link with 410", function () {
+    // With a real token: 200 { email }, and C-E03 tells the old address.
+    expect(res.status).to.be.oneOf([200, 410]);
+  });
+}
+
+docs {
+  The page behind the link in the new inbox (`/auth/email/confirm?token=`). No session needed.
+}

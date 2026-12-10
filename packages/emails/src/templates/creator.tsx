@@ -254,3 +254,50 @@ export function ProjectReleasedCreator(data: ProjectReleasedCreatorData) {
     </ActionLayout>
   );
 }
+
+export interface EarningsUpdateData {
+  /** Net amounts that became eligible or were paid since the last notice, per currency. */
+  lines: { status: 'eligible' | 'paid'; currency: string; amountCents: number; orders: number }[];
+  earningsUrl: string;
+}
+/** C-E13: earnings changed state (batched daily). Amounts follow verified payment status. */
+export function EarningsUpdate({ lines, earningsUrl }: EarningsUpdateData) {
+  return (
+    <ActionLayout
+      preview="An update on your GuestRole earnings."
+      heading="Your earnings were updated"
+      action={{ label: 'View earnings', url: earningsUrl }}
+    >
+      {lines.map((l) => (
+        <P key={`${l.status}-${l.currency}`}>
+          {formatMoney(l.amountCents, l.currency)} from {l.orders} order{l.orders === 1 ? '' : 's'}{' '}
+          {l.status === 'paid' ? 'has been paid out' : 'is now eligible for payout'}, according to
+          verified payment status.
+        </P>
+      ))}
+      <P>Payouts are made by the GuestRole team; there is nothing you need to do.</P>
+    </ActionLayout>
+  );
+}
+
+export interface AccountDeletionRequestData {
+  creatorId: string;
+  displayName: string;
+  accountEmail: string;
+  requestedAt: string;
+}
+/** A-DEL: internal, to support. A creator asked to delete their account (C11, Q11 default). */
+export function AccountDeletionRequest(d: AccountDeletionRequestData) {
+  return (
+    <TransactionalLayout
+      preview={`Account deletion request from ${d.displayName}.`}
+      heading="Account deletion request"
+    >
+      <P>
+        Creator {d.displayName} ({d.creatorId}, {d.accountEmail}) asked to delete their account on{' '}
+        {d.requestedAt}. The checks passed: no active project and no refunds in progress.
+      </P>
+      <P>Confirm with the creator, settle any remaining payouts, then delete the account.</P>
+    </TransactionalLayout>
+  );
+}

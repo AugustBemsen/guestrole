@@ -131,6 +131,9 @@ export const RELEASE_MESSAGE_MAX_LENGTH = 1000;
 /** Days after release before an order's creator earnings become eligible for payout (pending P0). */
 export const REVIEW_WINDOW_DAYS = 7;
 
+/** C11 change of login email (GR-26): the confirmation link to the new address lasts 24 hours. */
+export const CHANGE_EMAIL_TTL_SECONDS = 24 * 3600;
+
 /** Longest side of the private image preview, in pixels. */
 export const MEDIA_PREVIEW_MAX_PX = 800;
 

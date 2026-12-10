@@ -125,4 +125,17 @@ export const SAMPLE_DATA: EmailTemplateData = {
     reviewWindowDays: 7,
     projectUrl: 'https://guestrole.test/studio/projects/p1',
   },
+  'C-E13': {
+    lines: [
+      { status: 'eligible', currency: 'usd', amountCents: 6441, orders: 3 },
+      { status: 'paid', currency: 'usd', amountCents: 2147, orders: 1 },
+    ],
+    earningsUrl: 'https://guestrole.test/studio/earnings',
+  },
+  'A-DEL': {
+    creatorId: '00000000-0000-0000-0000-000000000001',
+    displayName: 'Demo Creator',
+    accountEmail: 'creator@guestrole.test',
+    requestedAt: '9 December 2026',
+  },
 };

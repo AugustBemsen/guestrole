@@ -1,0 +1,13 @@
+meta {
+  name: Earnings
+  seq: 18
+}
+
+docs {
+  C10 Earnings (GR-26). The signed-in creator's own ledger, computed from orders and refunds, in integer minor
+  units per currency: net = gross − commission − fees − refunds − disputes. Earning orders are split into pending,
+  eligible (after release + review window) and paid. Payouts are recorded by an admin (manual until the P0
+  decision), so there is no withdraw endpoint. Never fan names or emails.
+
+  Check the ledger against Stripe with `pnpm ledger:reconcile --project <id or short id>`.
+}

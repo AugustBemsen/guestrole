@@ -1,3 +1,5 @@
+import { AccountController } from './account.controller';
+import { AccountDeletionService } from './account-deletion.service';
 import { Global, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -35,10 +37,11 @@ const config = authConfigFromEnv();
       ],
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AccountController],
   providers: [
     { provide: AUTH_CONFIG, useValue: config satisfies AuthConfig },
     AuthService,
+    AccountDeletionService,
     CreatorAuthGuard,
   ],
   exports: [AUTH_CONFIG, AuthService, CreatorAuthGuard],

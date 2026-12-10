@@ -18,6 +18,7 @@ import { ProjectCancelService } from './project-cancel.service';
 import { ProjectEditorService } from './project-editor.service';
 import { CancelProjectDto, ProjectFieldsDto, ReleaseProjectDto } from './projects.dto';
 import { ProjectReleaseService } from './project-release.service';
+import { ProjectsHistoryService } from './projects-history.service';
 
 /**
  * Project draft editor and publish gate (GR-9, C08 and C15). Signed-in
@@ -32,7 +33,14 @@ export class ProjectsController {
     private readonly close: CastingCloseService,
     private readonly cancelling: ProjectCancelService,
     private readonly releasing: ProjectReleaseService,
+    private readonly history: ProjectsHistoryService,
   ) {}
+
+  /** C09 Projects (GR-26): every project of the creator, newest first, with summary stats. */
+  @Get()
+  list(@CurrentUser() user: SessionUser) {
+    return this.history.list(user.creator.id);
+  }
 
   @Post()
   create(@CurrentUser() user: SessionUser, @Body() dto: ProjectFieldsDto) {

@@ -7,6 +7,7 @@ import { EmailEvent } from '../modules/emails/entities/email-event.entity';
 import { Gift } from '../modules/gifts/entities/gift.entity';
 import { Material } from '../modules/materials/entities/material.entity';
 import { MaterialExport } from '../modules/materials/entities/material-export.entity';
+import { Payout } from '../modules/earnings/payout.entity';
 import { ReplacementRequest } from '../modules/materials/entities/replacement-request.entity';
 import { Consent } from '../modules/orders/entities/consent.entity';
 import { Order } from '../modules/orders/entities/order.entity';
@@ -39,6 +40,7 @@ export const ENTITIES = [
   Material,
   ReplacementRequest,
   MaterialExport,
+  Payout,
   ProjectUpdate,
   UpdateDelivery,
   EmailEvent,
