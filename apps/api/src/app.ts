@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { JsonDepthInterceptor } from './common/json-depth.interceptor';
 import { SafeLogger } from './common/safe-logger';
 
 export const GLOBAL_PREFIX = 'api';
@@ -45,6 +46,8 @@ export async function createApp(): Promise<NestExpressApplication> {
     credentials: true,
   });
   app.setGlobalPrefix(GLOBAL_PREFIX);
+  // Before the ValidationPipe: a deeply nested body would overflow class-transformer (GR-54).
+  app.useGlobalInterceptors(new JsonDepthInterceptor());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

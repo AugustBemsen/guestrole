@@ -22,7 +22,12 @@ import { Order } from '../orders/entities/order.entity';
 import { Participant } from '../orders/entities/participant.entity';
 import { type SignedUpload, StorageService } from '../storage/storage.service';
 import { Material } from './entities/material.entity';
-import { canDownload, type MaterialAccessFacts, type MediaActor } from './media-access';
+import {
+  canDownload,
+  FOREIGN_MATERIAL_REASONS,
+  type MaterialAccessFacts,
+  type MediaActor,
+} from './media-access';
 
 /** Bytes needed by file-type to sniff every allowed format. */
 const SNIFF_BYTES = 4100;
@@ -96,6 +101,18 @@ export class MediaService {
    * gets a private preview. The new file supersedes earlier ones in its slot.
    */
   async confirmUpload(materialId: string, participantId: string): Promise<Material> {
+    return (await this.confirm(materialId, participantId)).material;
+  }
+
+  /**
+   * confirmUpload, also saying whether this call is the one that verified the file. Concurrent
+   * confirms of a participant's files are serialised on the participant row (GR-54): versions only
+   * go up and exactly one file per slot stays live, however many requests race.
+   */
+  async confirm(
+    materialId: string,
+    participantId: string,
+  ): Promise<{ material: Material; verifiedNow: boolean }> {
     const repo = this.dataSource.getRepository(Material);
     const material = await repo.findOne({
       where: { id: materialId, participantId },
@@ -111,7 +128,8 @@ export class MediaService {
       },
     });
     if (!material) throw new NotFoundException('Material not found');
-    if (material.verifiedAt) return this.publicView(material.id);
+    if (material.verifiedAt)
+      return { material: await this.publicView(material.id), verifiedNow: false };
 
     const head = await this.storage.head('private', material.objectKey);
     if (!head) throw new UnprocessableEntityException({ error: 'not_uploaded' });
@@ -134,7 +152,18 @@ export class MediaService {
 
     const previewKey = kind === 'photo' ? await this.makePreview(material.objectKey) : null;
 
-    await this.dataSource.transaction(async (em) => {
+    const verifiedNow = await this.dataSource.transaction(async (em) => {
+      await em
+        .getRepository(Participant)
+        .createQueryBuilder('p')
+        .setLock('pessimistic_write')
+        .where('p.id = :participantId', { participantId })
+        .getOneOrFail();
+      // Another request verified it while this one was checking the file.
+      const current = await em
+        .getRepository(Material)
+        .findOne({ where: { id: material.id }, select: { id: true, verifiedAt: true } });
+      if (!current || current.verifiedAt) return false;
       const previous = await em.getRepository(Material).find({
         where: {
           participantId,
@@ -143,9 +172,15 @@ export class MediaService {
           verifiedAt: Not(IsNull()),
           accessState: In([MaterialAccessState.PendingPayment, MaterialAccessState.Available]),
         },
-        select: { id: true, version: true },
+        select: { id: true },
       });
-      const version = Math.max(0, ...previous.map((m) => m.version)) + 1;
+      // Highest version ever verified in the slot, whatever its state now, so numbers never repeat.
+      const [{ max }] = await em.query<{ max: number | null }[]>(
+        `SELECT MAX(version) AS max FROM materials
+          WHERE participant_id = $1 AND slot = $2 AND verified_at IS NOT NULL`,
+        [participantId, material.slot],
+      );
+      const version = (max ?? 0) + 1;
       if (previous.length) {
         await em
           .getRepository(Material)
@@ -163,8 +198,9 @@ export class MediaService {
         // Uploaded by a paid cast member (cast link): New in Studio until the creator opens it (GR-20).
         newForCreator: material.accessState === MaterialAccessState.Available,
       });
+      return true;
     });
-    return this.publicView(material.id);
+    return { material: await this.publicView(material.id), verifiedNow };
   }
 
   /** A 5-minute attachment download URL, after the GR-12 access check. */
@@ -208,7 +244,11 @@ export class MediaService {
       deleted: Boolean(row.deleted_at),
     };
     const decision = canDownload(actor, facts);
-    if (!decision.allowed) throw new ForbiddenException({ error: decision.reason });
+    if (!decision.allowed) {
+      if (FOREIGN_MATERIAL_REASONS.has(decision.reason))
+        throw new NotFoundException('Material not found');
+      throw new ForbiddenException({ error: decision.reason });
+    }
 
     const key = variant === 'preview' ? row.preview_key : row.object_key;
     if (!key) throw new NotFoundException('No preview for this file');
