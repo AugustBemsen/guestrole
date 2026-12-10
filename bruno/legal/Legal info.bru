@@ -1,0 +1,29 @@
+meta {
+  name: Legal info
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/legal
+  body: none
+  auth: none
+}
+
+docs {
+  GR-33. Public. Footer links, the W05 to W08 page versions (the versions C01 and F04 record), the draft
+  banner flag (`legalFinal` false until legal review) and the support address. Cached for 5 minutes.
+}
+
+tests {
+  test("lists the four policies and the support address", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.legalFinal).to.be.a("boolean");
+    expect(res.body.supportEmail).to.contain("@");
+    expect(res.body.documents.map((d) => d.screen)).to.eql(["W05", "W06", "W07", "W08"]);
+    for (const d of res.body.documents) {
+      expect(d).to.have.keys("slug", "screen", "title", "version", "effectiveDate", "path", "draft");
+      expect(d.draft).to.equal(!res.body.legalFinal);
+    }
+  });
+}

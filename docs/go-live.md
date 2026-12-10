@@ -9,9 +9,11 @@ API enforces the last step: a live key (`sk_live_…`) makes it refuse to start 
 - [ ] P0 product decisions closed (target 18 Dec): refund policy, fees, review window, cancellation refunds
       (Q9), partial admin refunds (GR-32 question)
 - [ ] Legal review done: terms, privacy policy, refund policy, consent text for fans and gift recipients
-- [ ] Legal pages live on the web app (GR-33) with the approved copy
+- [ ] Legal pages live on the web app (GR-33) with the approved copy: replace `content/legal/*.mdx`, bump the
+      version constants and front matter together, then set `LEGAL_FINAL = true` ([legal.md](legal.md))
 - [ ] Final email copy approved, including the policy-gated emails; then `EMAIL_POLICY_GATED_ENABLED=true`
       ([emails.md](emails.md))
+- [ ] `SUPPORT_EMAIL` forwards to an inbox Nai and Daniel read (send a test reply to any email)
 - [ ] Support inbox staffed and the support process in [beta-checklist.md](beta-checklist.md) rehearsed
 
 ## 2. Stripe account (owner: Daniel)

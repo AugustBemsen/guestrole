@@ -1,5 +1,6 @@
 import { render } from '@react-email/components';
 import type { ReactElement } from 'react';
+import { type EmailEnvironment, EmailEnvironmentContext } from './layouts/base.js';
 import {
   AccountChanged,
   type AccountChangedData,
@@ -327,9 +328,14 @@ export interface RenderedEmail {
 export async function renderEmail<K extends EmailTemplateId>(
   id: K,
   data: EmailTemplateData[K],
+  environment: EmailEnvironment = {},
 ): Promise<RenderedEmail> {
   const def = templates[id] as TemplateDef<EmailTemplateData[K]>;
-  const element = def.component(data);
+  const element = (
+    <EmailEnvironmentContext.Provider value={environment}>
+      {def.component(data)}
+    </EmailEnvironmentContext.Provider>
+  );
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
   return { subject: def.subject(data), html, text, version: def.version };
 }

@@ -18,3 +18,4 @@ export * from './earnings';
 export * from './settings';
 export * from './gifts';
 export * from './admin';
+export * from './legal';
