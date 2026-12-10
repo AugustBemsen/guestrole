@@ -1,7 +1,7 @@
 import { apiClient } from '@guestrole/api-client';
 import type { CreateRoleInput, RoleInput, RoleSummary } from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
+import { HOME_QUERY_KEY, PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
 import { uploadPublicImage } from './public-image';
 
 const rolesKey = (projectId: string) => [...ROLES_QUERY_KEY, 'project', projectId] as const;
@@ -22,6 +22,7 @@ function useInvalidateRoles() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY }),
     ]);
 }
 

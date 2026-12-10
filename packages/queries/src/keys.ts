@@ -25,3 +25,5 @@ export const PROJECTS_QUERY_KEY = ['projects'] as const;
 
 /** Public casting pages (GR-11); availability changes, so keep staleTime short. */
 export const PUBLIC_CASTING_QUERY_KEY = ['public-casting'] as const;
+
+export const HOME_QUERY_KEY = ['home'] as const;
