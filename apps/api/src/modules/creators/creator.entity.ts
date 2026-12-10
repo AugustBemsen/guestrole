@@ -1,39 +1,50 @@
-import { CrudValidationGroups } from '@dataui/crud';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
-import { Column, Entity, Index } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, OneToMany, OneToOne } from 'typeorm';
 import { BaseEntity } from '../../common/base.entity';
+import { User } from '../users/entities/user.entity';
+import type { Project } from '../projects/entities/project.entity';
 
-const { CREATE, UPDATE } = CrudValidationGroups;
+export interface CreatorLink {
+  label: string;
+  url: string;
+}
 
 /**
- * Example filterable entity. The entity doubles as the create/update DTO:
- * validation groups make fields required on create and optional on update.
+ * Public creator profile. The slug is null until profile setup (C06), then
+ * unique and lowercase. Private columns (user, media key, Stripe account) are
+ * select: false and excluded in every CRUD controller.
  */
 @Entity('creators')
+@Check('CHK_creators_slug_format', `"slug" ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`)
 export class Creator extends BaseEntity {
-  @IsOptional({ groups: [UPDATE] })
-  @IsNotEmpty({ groups: [CREATE] })
-  @IsString({ always: true })
-  @MaxLength(120, { always: true })
+  @Column({ type: 'uuid', select: false })
+  userId!: string;
+
+  @OneToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn()
+  user?: User;
+
+  @Index({ unique: true, where: '"slug" IS NOT NULL AND "deleted_at" IS NULL' })
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  slug!: string | null;
+
   @Column({ length: 120 })
   displayName!: string;
 
-  @IsOptional({ groups: [UPDATE] })
-  @IsNotEmpty({ groups: [CREATE] })
-  @IsString({ always: true })
-  @Matches(/^[a-z0-9_-]{2,40}$/, { always: true })
-  @Index({ unique: true, where: '"deleted_at" IS NULL' })
-  @Column({ length: 40 })
-  handle!: string;
+  @Column({ type: 'text', nullable: true, select: false })
+  avatarKey!: string | null;
 
-  @IsOptional({ always: true })
-  @IsString({ always: true })
-  @MaxLength(500, { always: true })
   @Column({ type: 'text', nullable: true })
-  bio?: string | null;
+  bio!: string | null;
 
-  @IsOptional({ always: true })
-  @IsBoolean({ always: true })
-  @Column({ default: true })
-  isActive?: boolean;
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  links!: CreatorLink[];
+
+  @Column({ type: 'varchar', length: 64, nullable: true, select: false })
+  stripeAccountId!: string | null;
+
+  @Column({ default: false })
+  stripeReady!: boolean;
+
+  @OneToMany('Project', 'creator')
+  projects?: Project[];
 }

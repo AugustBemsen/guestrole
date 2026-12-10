@@ -1,4 +1,5 @@
 import { CrudConfigService, type CrudGlobalConfig } from '@dataui/crud';
+import { CrudFieldGuardInterceptor } from './crud-field-guard.interceptor';
 
 /**
  * Defaults for every @Crud() controller. Must be loaded before any controller
@@ -16,6 +17,9 @@ export const crudGlobalConfig: CrudGlobalConfig = {
   },
   routes: {
     exclude: ['replaceOneBase', 'createManyBase'],
+    // Reject filters and sorts on columns a controller does not expose.
+    getManyBase: { interceptors: [CrudFieldGuardInterceptor] },
+    getOneBase: { interceptors: [CrudFieldGuardInterceptor] },
   },
 };
 

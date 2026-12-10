@@ -1,28 +1,31 @@
 meta {
   name: List creators
   type: http
-  seq: 2
+  seq: 1
 }
 
 get {
-  url: {{baseUrl}}/creators?fields=displayName,handle&filter=isActive||$eq||true&sort=createdAt,DESC&limit=10
+  url: {{baseUrl}}/creators?fields=displayName,slug&sort=createdAt,DESC&limit=10
   body: none
   auth: none
 }
 
 params:query {
-  fields: displayName,handle
-  filter: isActive||$eq||true
+  fields: displayName,slug
   sort: createdAt,DESC
   limit: 10
 }
 
+script:post-response {
+  if (res.status === 200 && res.body.data.length) bru.setVar("creatorId", res.body.data[0].id);
+}
+
 tests {
-  test("returns a page of active creators with only the asked fields", function () {
+  test("returns a page of creators with only the asked fields", function () {
     expect(res.status).to.equal(200);
     expect(res.body).to.have.keys("data", "count", "total", "page", "pageCount");
     for (const c of res.body.data) {
-      expect(c).to.have.keys("id", "displayName", "handle");
+      expect(c).to.have.keys("id", "displayName", "slug");
     }
   });
 }

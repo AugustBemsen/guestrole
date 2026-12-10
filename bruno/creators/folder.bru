@@ -4,6 +4,8 @@ meta {
 }
 
 docs {
-  Example CRUD resource. Soft delete: `DELETE` sets `deletedAt`, `PATCH /:id/recover` undoes it.
-  Create saves the new id to `creatorId` for the requests below.
+  Public, read-only creator profiles (list and get). Profiles are created by sign-up (GR-6) and edited
+  from the Studio (GR-7), never through this resource. Private columns (`userId`, `avatarKey`,
+  `stripeAccountId`) can't be selected or filtered. Run `pnpm db:seed` first for data.
+  List saves the first id to `creatorId` for Get creator.
 }

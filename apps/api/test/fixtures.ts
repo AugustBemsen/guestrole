@@ -1,0 +1,61 @@
+import { randomUUID } from 'node:crypto';
+import { ProjectStatus, SpotState } from '@guestrole/shared';
+import type { DataSource, EntityManager } from 'typeorm';
+import { Creator } from '../src/modules/creators/creator.entity';
+import { Project } from '../src/modules/projects/entities/project.entity';
+import { Role } from '../src/modules/roles/entities/role.entity';
+import { Spot } from '../src/modules/roles/entities/spot.entity';
+import { User } from '../src/modules/users/entities/user.entity';
+
+type Db = DataSource | EntityManager;
+
+/** Unique, run-scoped values so e2e tests never collide with local data. */
+export const uniq = (prefix = 't') => `${prefix}${randomUUID().slice(0, 8)}`;
+
+export async function makeCreator(db: Db, overrides: Partial<Creator> = {}) {
+  const user = await db.getRepository(User).save({
+    email: `${uniq('u')}@test.local`,
+    passwordHash: '!test',
+    emailVerifiedAt: new Date(),
+  });
+  return db.getRepository(Creator).save({
+    userId: user.id,
+    slug: uniq('c'),
+    displayName: 'Test Creator',
+    stripeReady: true,
+    ...overrides,
+  });
+}
+
+export async function makeProject(db: Db, creatorId: string, overrides: Partial<Project> = {}) {
+  return db.getRepository(Project).save({
+    creatorId,
+    status: ProjectStatus.Draft,
+    type: 'short_film',
+    title: 'Test Project',
+    description: 'A test project.',
+    closesAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
+    releaseEstimateOriginal: '2027-03-01',
+    releaseEstimateCurrent: '2027-03-01',
+    ...overrides,
+  });
+}
+
+/** A role plus its spots (1..totalSpots). */
+export async function makeRole(db: Db, projectId: string, overrides: Partial<Role> = {}) {
+  const role = await db.getRepository(Role).save({
+    projectId,
+    name: 'Test Role',
+    priceCents: 1000,
+    totalSpots: 1,
+    ...overrides,
+  });
+  await db.getRepository(Spot).insert(
+    Array.from({ length: role.totalSpots }, (_, i) => ({
+      roleId: role.id,
+      spotNumber: i + 1,
+      state: SpotState.Available,
+    })),
+  );
+  return role;
+}

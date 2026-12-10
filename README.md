@@ -2,15 +2,17 @@
 
 Monorepo for the GuestRole MVP: a NestJS REST API, a React web app, shared types and TanStack Query hooks, and a Bruno collection documenting the API.
 
-| Path                  | What                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| `apps/api`            | NestJS 12 REST API, TypeORM + PostgreSQL, `@dataui/crud` for filterable CRUD endpoints  |
-| `apps/web`            | React 19 + Vite, TanStack Router and Query, Zustand for UI state, Tailwind v4           |
-| `packages/types`      | Hand-written request and response types shared by the apps (`Creator`, `Paginated<T>`)  |
-| `packages/api-client` | Axios `apiClient`, `ApiError`, and `crudQueryString()` for `@dataui/crud` query params  |
-| `packages/queries`    | Hand-written TanStack Query hooks and query keys (`useCreators`, `useCreateCreator`, …) |
-| `packages/config`     | Shared tsconfig, ESLint and Prettier presets                                            |
-| `bruno/`              | [Bruno](https://www.usebruno.com) collection: the API's docs and runnable requests      |
+| Path                  | What                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| `apps/api`            | NestJS 12 REST API, TypeORM + PostgreSQL, `@dataui/crud` for filterable CRUD endpoints |
+| `apps/web`            | React 19 + Vite, TanStack Router and Query, Zustand for UI state, Tailwind v4          |
+| `packages/types`      | Hand-written request and response types shared by the apps (`Creator`, `Paginated<T>`) |
+| `packages/api-client` | Axios `apiClient`, `ApiError`, and `crudQueryString()` for `@dataui/crud` query params |
+| `packages/queries`    | Hand-written TanStack Query hooks and query keys (`useCreators`, `useCreator`, …)      |
+| `packages/shared`     | Domain enums and product defaults used by the API and web (`ProjectStatus`, `config`)  |
+| `packages/config`     | Shared tsconfig, ESLint and Prettier presets                                           |
+| `docs/`               | `schema.md` (tables and the rules the database enforces)                               |
+| `bruno/`              | [Bruno](https://www.usebruno.com) collection: the API's docs and runnable requests     |
 
 Tooling: pnpm workspaces + Turborepo, Node 24 (`.nvmrc`, works on 22.12+), Postgres 16 in Docker.
 
@@ -31,6 +33,10 @@ Open http://localhost:5173. The web app calls the API through Vite's `/api` prox
 
 The API runs pending migrations on boot (`DATABASE_MIGRATIONS_RUN=true`).
 
+Until the first production deploy the schema is one migration, `apps/api/migrations/1796777000000-Baseline.ts`,
+and a change to the schema regenerates it (steps in "Adding a resource"). A local database built from an
+older version of it will not update: drop and recreate it (`pnpm db:down -v && pnpm db:up`), then `pnpm db:migrate`.
+
 ## Commands
 
 ```bash
@@ -40,6 +46,7 @@ pnpm lint && pnpm typecheck
 pnpm test                    # unit tests (Vitest)
 pnpm test:e2e                # API e2e against the local Postgres; run pnpm db:migrate first
 pnpm db:migrate              # apply migrations
+pnpm db:seed                 # demo creator, draft project and two roles (safe to re-run)
 pnpm db:migration:generate migrations/<Name>   # diff entities against the DB into apps/api/migrations
 pnpm api:test                # run the Bruno collection against the running API (pnpm dev)
 pnpm format | format:check
@@ -75,7 +82,10 @@ const creators = useCreators({
 
 1. Create `apps/api/src/modules/<name>/` with `<name>.entity.ts` (extend `BaseEntity`), a service extending `TypeOrmCrudService`, a `@Crud()` controller and a module. Register the module in `app.module.ts`.
 2. Entities double as DTOs: add `class-validator` decorators with `CrudValidationGroups` (`CREATE` / `UPDATE`) on each writable field. Read-only fields get no validators, so the ValidationPipe rejects them in request bodies.
-3. `pnpm db:migration:generate migrations/Add<Name>` and review the SQL. Never use `synchronize`.
+3. Regenerate the baseline against an empty database: delete `apps/api/migrations/1796777000000-Baseline.ts`, run
+   `pnpm db:migration:generate migrations/Baseline`, rename the file and class back to `1796777000000`, keep the
+   header and the hand-written parts (gen_short_id, UNLOGGED rate_limits), and review the SQL. No separate migration
+   files until the first production deploy. Never use `synchronize`.
 4. Add its types to `packages/types` and its hooks and query keys to `packages/queries`.
 5. Add its requests to `bruno/<name>/` (with a test block each), and run `pnpm api:test`.
 
@@ -86,7 +96,8 @@ Custom (non-CRUD) routes go on the same controller as normal Nest handlers; keep
 - Server state lives in TanStack Query, through the hooks in `@guestrole/queries`. Zustand is only for UI state (filters, toggles, open panels).
 - No Swagger. The Bruno collection is the API's documentation: update it in the same PR as the endpoint.
 - Columns are `snake_case` in Postgres and `camelCase` in TypeScript (`SnakeNamingStrategy`).
-- Money will be integer minor units with a currency column, never floats.
+- Money is integer minor units (cents) with a currency column, never floats. Product defaults (minimum price, commission) live in `packages/shared/src/config.ts`.
+- Read routes only expose the columns in `query.allow`, and private columns go in `query.exclude` (and `select: false` on the entity). A shared interceptor rejects `filter`, `or`, `s` and `sort` on any column the controller does not allow.
 - Stripe webhooks: the app is created with `rawBody: true`, so a webhook controller can read `req.rawBody` to verify the signature.
 - Env vars: add new ones to `.env.example`, and to `turbo.json` (`passThroughEnv` for `dev`, `env` for build-time `VITE_*`).
 - Branches are `<surface>/GR-<n>-<slug>` and PR titles start with the task ID, per the Notion board.

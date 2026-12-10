@@ -1,19 +1,20 @@
 import type { BaseRecord } from './common';
 
-/** `apps/api/src/modules/creators/creator.entity.ts` */
+export interface CreatorLink {
+  label: string;
+  url: string;
+}
+
+/**
+ * Public creator profile, `apps/api/src/modules/creators/creator.entity.ts`.
+ * Private columns (login, avatar key, Stripe account) are never returned.
+ */
 export interface Creator extends BaseRecord {
+  /** Unique, lowercase; null until profile setup (C06). */
+  slug: string | null;
   displayName: string;
-  /** Unique, 2 to 40 of a-z 0-9 _ - */
-  handle: string;
   bio: string | null;
-  isActive: boolean;
+  links: CreatorLink[];
+  /** Stripe Connect onboarding finished; required to publish. */
+  stripeReady: boolean;
 }
-
-export interface CreateCreatorInput {
-  displayName: string;
-  handle: string;
-  bio?: string | null;
-  isActive?: boolean;
-}
-
-export type UpdateCreatorInput = Partial<CreateCreatorInput>;

@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+import { ENTITIES } from './entities';
 
 /**
  * One source of TypeORM options for the app (TypeOrmModule) and the CLI
@@ -18,7 +19,7 @@ export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): Da
     namingStrategy: new SnakeNamingStrategy(),
     synchronize: false,
     logging: env.DATABASE_LOGGING === 'true',
-    entities: [join(__dirname, '..', '**', '*.entity.{ts,js}')],
+    entities: ENTITIES,
     migrations: [join(__dirname, '..', '..', 'migrations', '[0-9]*-*.{ts,js}')],
     migrationsRun: env.DATABASE_MIGRATIONS_RUN !== 'false',
     extra: { max: Number(env.DATABASE_POOL_MAX ?? 10), connectionTimeoutMillis: 10_000 },

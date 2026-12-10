@@ -32,6 +32,9 @@ importers:
       '@dataui/crud-typeorm':
         specifier: ^5.3.6
         version: 5.3.6
+      '@guestrole/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@nestjs/common':
         specifier: ^12.6.3
         version: 12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -253,6 +256,15 @@ importers:
       react:
         specifier: ^19.3.1
         version: 19.3.1
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
+  packages/shared:
+    devDependencies:
+      '@guestrole/config':
+        specifier: workspace:*
+        version: link:../config
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -6973,7 +6985,7 @@ snapshots:
       '@usebruno/js': 0.56.0(debug@4.4.3)
       '@usebruno/lang': 0.42.0
       '@usebruno/requests': 0.23.0
-      aws4-axios: 3.4.0(axios@1.21.0)
+      aws4-axios: 3.4.0(axios@1.21.0(debug@4.4.3))
       axios: 1.21.0(debug@4.4.3)
       axios-ntlm: 1.4.6(debug@4.4.3)
       chai: 4.5.0
@@ -7232,7 +7244,7 @@ snapshots:
     dependencies:
       possible-typed-array-names: 1.1.0
 
-  aws4-axios@3.4.0(axios@1.21.0):
+  aws4-axios@3.4.0(axios@1.21.0(debug@4.4.3)):
     dependencies:
       '@aws-sdk/client-sts': 3.1187.0
       aws4: 1.13.2

@@ -1,0 +1,41 @@
+import { AdminAuditLog } from '../modules/admin/entities/admin-audit-log.entity';
+import { ActionToken } from '../modules/auth/entities/action-token.entity';
+import { Creator } from '../modules/creators/creator.entity';
+import { EmailEvent } from '../modules/emails/entities/email-event.entity';
+import { Gift } from '../modules/gifts/entities/gift.entity';
+import { Material } from '../modules/materials/entities/material.entity';
+import { ReplacementRequest } from '../modules/materials/entities/replacement-request.entity';
+import { Consent } from '../modules/orders/entities/consent.entity';
+import { Order } from '../modules/orders/entities/order.entity';
+import { Participant } from '../modules/orders/entities/participant.entity';
+import { StripeEvent } from '../modules/payments/entities/stripe-event.entity';
+import { Project } from '../modules/projects/entities/project.entity';
+import { Role } from '../modules/roles/entities/role.entity';
+import { Spot } from '../modules/roles/entities/spot.entity';
+import { UpdateDelivery } from '../modules/updates/entities/update-delivery.entity';
+import { ProjectUpdate } from '../modules/updates/entities/update.entity';
+import { User } from '../modules/users/entities/user.entity';
+
+/**
+ * Every entity, registered once for the app and the CLI so relations always
+ * resolve even when no module has called forFeature() for a table yet.
+ */
+export const ENTITIES = [
+  User,
+  Creator,
+  Project,
+  Role,
+  Spot,
+  Order,
+  Participant,
+  Consent,
+  Gift,
+  Material,
+  ReplacementRequest,
+  ProjectUpdate,
+  UpdateDelivery,
+  EmailEvent,
+  StripeEvent,
+  ActionToken,
+  AdminAuditLog,
+];

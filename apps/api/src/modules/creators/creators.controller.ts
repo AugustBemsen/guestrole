@@ -4,16 +4,20 @@ import { Creator } from './creator.entity';
 import { CreatorsService } from './creators.service';
 
 /**
- * Full CRUD with @dataui/crud query params on GET:
- *   ?fields=id,handle            only these columns
- *   ?filter=isActive||$eq||true  filters (repeatable, AND)
- *   ?or=handle||$cont||ad        OR filters
+ * Public, read-only creator profiles with @dataui/crud query params:
+ *   ?fields=slug,displayName     only these columns
+ *   ?filter=slug||$eq||ada       filters (repeatable, AND)
  *   ?sort=createdAt,DESC&limit=10&page=2
- * See README for the full operator list, and bruno/creators for examples.
+ * Writes go through the creator's own Studio endpoints (GR-7), never here.
+ * Private columns (user, avatar key, Stripe account) can never be selected.
  */
 @Crud({
   model: { type: Creator },
+  routes: { only: ['getManyBase', 'getOneBase'] },
   query: {
+    allow: ['id', 'slug', 'displayName', 'bio', 'links', 'stripeReady', 'createdAt', 'updatedAt'],
+    exclude: ['userId', 'avatarKey', 'stripeAccountId'],
+    join: {},
     sort: [{ field: 'createdAt', order: 'DESC' }],
   },
 })
