@@ -1,4 +1,5 @@
 import {
+  ESTIMATE_REASON_MAX_LENGTH,
   PROJECT_DESCRIPTION_MAX_LENGTH,
   RELEASE_MESSAGE_MAX_LENGTH,
   RELEASE_URL_MAX_LENGTH,
@@ -69,6 +70,12 @@ export class ProjectFieldsDto {
   @IsOptional()
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'releaseEstimate must be YYYY-MM' })
   releaseEstimate?: string | null;
+
+  /** Why a live project's estimate moved; quoted in P07 to the cast (GR-27). Not stored on the project. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(ESTIMATE_REASON_MAX_LENGTH)
+  estimateChangeReason?: string | null;
 
   @IsOptional()
   @ValidateNested()

@@ -2,8 +2,18 @@ import { Link } from '@react-email/components';
 import { ActionLayout, type EmailBrand, P, TransactionalLayout } from '../layouts/base.js';
 import { formatMoney } from '../format.js';
 
-// Fan emails (Email Reference, sections 01 and 04). No persistent fan
-// dashboard link; links are action-specific and expiring.
+// Fan emails (Email Reference, sections 01 to 04). Fans have no accounts:
+// every email about an order carries their secure casting link (GR-53) and
+// none says log in. Mystery recipients never see the role name or artwork.
+
+/** The fan's own casting page, the same line in every order email. */
+function CastPageLine({ castUrl }: { castUrl?: string | null }) {
+  return castUrl ? (
+    <P>
+      Your casting page: <Link href={castUrl}>{castUrl}</Link>
+    </P>
+  ) : null;
+}
 
 export interface CastConfirmedData {
   role: string;
@@ -88,9 +98,11 @@ export interface RefundInitiatedData {
   amountCents: number;
   currency: string;
   orderRef: string;
+  /** The cast member's page; absent for a gift buyer and a late payment (never in the cast). */
+  castUrl?: string | null;
 }
 /** X07 */
-export function RefundInitiated({ amountCents, currency, orderRef }: RefundInitiatedData) {
+export function RefundInitiated({ amountCents, currency, orderRef, castUrl }: RefundInitiatedData) {
   const amount = formatMoney(amountCents, currency);
   return (
     <TransactionalLayout
@@ -101,31 +113,34 @@ export function RefundInitiated({ amountCents, currency, orderRef }: RefundIniti
         A refund of {amount} for order {orderRef} has been initiated. Processing times depend on
         your payment provider.
       </P>
+      <CastPageLine castUrl={castUrl} />
     </TransactionalLayout>
   );
 }
 
 export interface CastLinkData {
-  role: string;
+  /** Null for a mystery gift recipient: the role stays a surprise. */
+  role: string | null;
   project: string;
   /** The fan's secure casting page (GR-53). */
   castUrl: string;
   brand?: EmailBrand;
 }
-/** F-LINK: a fresh casting page link, sent when the fan asks for one (resend form). */
+/** F04: the secure casting link, sent when the fan asks for a new one (resend form, GR-53). */
 export function CastLink({ role, project, castUrl, brand }: CastLinkData) {
   return (
     <ActionLayout
-      preview={`Your casting page for ${role} in ${project}.`}
-      heading="Your casting page"
+      preview={`Your secure casting link for ${project}.`}
+      heading="Your secure casting link"
       brand={brand}
-      action={{ label: 'Open my casting page', url: castUrl }}
+      action={{ label: 'Open secure link', url: castUrl }}
     >
       <P>
-        Here is your private link for {role} in {project}. Use it to see your casting details and
-        add or update your photos. Don’t share it: anyone with the link can see your page.
+        Here is the secure link to your casting page for {role ? `${role} in ${project}` : project}.
+        Use it to see your casting details and add or update your photos. Don’t share it: anyone
+        with the link can see your page.
       </P>
-      <P>If you didn’t ask for this link, you can ignore this email.</P>
+      <P>If you did not request it, you can ignore this email.</P>
     </ActionLayout>
   );
 }
@@ -161,6 +176,8 @@ export interface ProjectCancelledData {
   refund?: { amountCents: number; currency: string };
   /** The fan received this spot as a gift. */
   giftRecipient?: boolean;
+  /** The fan's casting page, which shows the cancellation. */
+  castUrl?: string | null;
 }
 /** X05: the creator cancelled (GR-24). To personal cast members, and to gift recipients who claimed. */
 export function ProjectCancelled({
@@ -168,6 +185,7 @@ export function ProjectCancelled({
   creator,
   refund,
   giftRecipient,
+  castUrl,
 }: ProjectCancelledData) {
   return (
     <TransactionalLayout
@@ -186,6 +204,7 @@ export function ProjectCancelled({
         <P>We’ll contact you about any applicable refund.</P>
       )}
       <P>Your photos are no longer shared with the creator.</P>
+      <CastPageLine castUrl={castUrl} />
     </TransactionalLayout>
   );
 }
@@ -221,9 +240,11 @@ export interface RefundConfirmedData {
   amountCents: number;
   currency: string;
   orderRef: string;
+  /** As in X07. */
+  castUrl?: string | null;
 }
 /** X08: once Stripe confirms the refund (charge.refunded). */
-export function RefundConfirmed({ amountCents, currency, orderRef }: RefundConfirmedData) {
+export function RefundConfirmed({ amountCents, currency, orderRef, castUrl }: RefundConfirmedData) {
   const amount = formatMoney(amountCents, currency);
   return (
     <TransactionalLayout
@@ -234,6 +255,7 @@ export function RefundConfirmed({ amountCents, currency, orderRef }: RefundConfi
         Your refund of {amount} for order {orderRef} has been confirmed by our payment provider. It
         can take a few business days to appear on your statement.
       </P>
+      <CastPageLine castUrl={castUrl} />
     </TransactionalLayout>
   );
 }
@@ -300,9 +322,10 @@ export function ReplacementReminder({ project, castUrl, dueOn, brand }: Replacem
 
 export interface ReplacementReceivedData {
   project: string;
+  castUrl?: string | null;
 }
 /** P03: the fan submitted the requested replacements. */
-export function ReplacementReceived({ project }: ReplacementReceivedData) {
+export function ReplacementReceived({ project, castUrl }: ReplacementReceivedData) {
   return (
     <TransactionalLayout
       preview={`We’ve received your replacement materials for ${project}.`}
@@ -312,6 +335,7 @@ export function ReplacementReceived({ project }: ReplacementReceivedData) {
         We’ve received your replacement materials for {project}. The creator will be able to access
         authorised submissions.
       </P>
+      <CastPageLine castUrl={castUrl} />
     </TransactionalLayout>
   );
 }
@@ -463,5 +487,203 @@ export function GiftReleased({ project, projectUrl, brand }: GiftReleasedData) {
     >
       {body}
     </TransactionalLayout>
+  );
+}
+
+export interface RefundIssueData {
+  orderRef: string;
+  supportEmail: string;
+  castUrl?: string | null;
+}
+/** X09: Stripe could not complete the refund; the team follows up by hand (GR-24 refund failed). */
+export function RefundIssue({ orderRef, supportEmail, castUrl }: RefundIssueData) {
+  return (
+    <TransactionalLayout
+      preview={`An update about your refund for ${orderRef}.`}
+      heading="An update about your refund"
+    >
+      <P>
+        We encountered an issue with your refund for {orderRef}. Our team is reviewing it and will
+        contact you with the next steps. You don’t need to do anything now.
+      </P>
+      <P>
+        Questions? Write to <Link href={`mailto:${supportEmail}`}>{supportEmail}</Link>.
+      </P>
+      <CastPageLine castUrl={castUrl} />
+    </TransactionalLayout>
+  );
+}
+
+export interface ReleaseEstimateChangedData {
+  project: string;
+  /** Formatted estimates, e.g. "15 Feb 2027"; old is null when there was none. */
+  oldEstimate: string | null;
+  newEstimate: string;
+  /** The creator's reason, if they gave one. */
+  reason?: string | null;
+  castUrl: string;
+  brand?: EmailBrand;
+}
+/** P07: the creator moved the release estimate of a live project. Never names the role. */
+export function ReleaseEstimateChanged({
+  project,
+  oldEstimate,
+  newEstimate,
+  reason,
+  castUrl,
+  brand,
+}: ReleaseEstimateChangedData) {
+  return (
+    <ActionLayout
+      preview={`The estimated release of ${project} is now ${newEstimate}.`}
+      heading={`A new release estimate for ${project}`}
+      brand={brand}
+      action={{ label: 'Open my casting page', url: castUrl }}
+    >
+      <P>
+        {oldEstimate
+          ? `The estimated release has changed from ${oldEstimate} to ${newEstimate}.`
+          : `The estimated release is now ${newEstimate}.`}
+      </P>
+      {reason ? <P>{reason}</P> : null}
+      <P>Your applicable rights are unchanged.</P>
+    </ActionLayout>
+  );
+}
+
+/**
+ * Policy-gated emails (GR-27): built now, sent only once GR-18 approves the policy and
+ * EMAIL_POLICY_GATED_ENABLED is set. `policyText` is the approved, server-populated copy.
+ */
+export interface PolicyNoticeData {
+  project: string;
+  policyText: string;
+  /** Secure action (cast page or report link) once approved; support email otherwise. */
+  actionUrl?: string | null;
+  supportEmail: string;
+  caseId?: string | null;
+  castUrl?: string | null;
+}
+
+function PolicyNotice({
+  preview,
+  heading,
+  intro,
+  actionLabel,
+  data,
+}: {
+  preview: string;
+  heading: string;
+  intro: string;
+  actionLabel: string;
+  data: PolicyNoticeData;
+}) {
+  const body = (
+    <>
+      <P>{intro}</P>
+      <P>{data.policyText}</P>
+      {data.caseId ? <P>Reference: {data.caseId}</P> : null}
+      <CastPageLine castUrl={data.castUrl} />
+    </>
+  );
+  return (
+    <ActionLayout
+      preview={preview}
+      heading={heading}
+      action={{ label: actionLabel, url: data.actionUrl ?? `mailto:${data.supportEmail}` }}
+    >
+      {body}
+    </ActionLayout>
+  );
+}
+
+/** P08 (policy-gated): the release is delayed. */
+export function ProductionDelay(data: PolicyNoticeData) {
+  return (
+    <PolicyNotice
+      preview={`An update on the delay to ${data.project}.`}
+      heading={`An update on the delay to ${data.project}`}
+      intro={`The release of ${data.project} has been delayed.`}
+      actionLabel="Contact support"
+      data={data}
+    />
+  );
+}
+
+/** X01 (policy-gated): the release window was exceeded. */
+export function DelayOptions(data: PolicyNoticeData) {
+  return (
+    <PolicyNotice
+      preview={`Your options following the delay to ${data.project}.`}
+      heading="Your options following a project delay"
+      intro={`${data.project} has exceeded the applicable release window.`}
+      actionLabel={data.actionUrl ? 'See my options' : 'Contact support'}
+      data={data}
+    />
+  );
+}
+
+/** X02 (policy-gated): after release, ask whether the appearance matched. Never limits statutory rights. */
+export function AppearanceReview(data: PolicyNoticeData) {
+  return (
+    <PolicyNotice
+      preview={`How was your appearance in ${data.project}?`}
+      heading="How was your appearance?"
+      intro={`We hope you enjoyed ${data.project}. If the appearance does not match what was promised, let us know.`}
+      actionLabel="Report an issue"
+      data={data}
+    />
+  );
+}
+
+/** X03 (policy-gated): an issue report was received. */
+export function IssueReceived(data: PolicyNoticeData) {
+  return (
+    <PolicyNotice
+      preview={`We’ve received your report about ${data.project}.`}
+      heading="Your casting issue has been received"
+      intro={`We’ve received your report about ${data.project}. We’ll review the details and contact you with the next steps.`}
+      actionLabel="Contact support"
+      data={data}
+    />
+  );
+}
+
+/** X04 (policy-gated): how the issue was resolved. */
+export function IssueResolved(data: PolicyNoticeData) {
+  return (
+    <PolicyNotice
+      preview={`The resolution of your casting issue for ${data.project}.`}
+      heading="Resolution of your casting issue"
+      intro="If you have further questions, reply to this email."
+      actionLabel="Contact support"
+      data={data}
+    />
+  );
+}
+
+/** G03 (policy-gated): to a gift buyer whose gift is not claimed yet. Never reveals the recipient. */
+export function GiftWaiting(data: PolicyNoticeData) {
+  return (
+    <PolicyNotice
+      preview={`Your gift for ${data.project} has not yet been claimed.`}
+      heading="Your mystery gift is waiting"
+      intro={`Your gift for ${data.project} has not yet been claimed. You can share the existing gift link again.`}
+      actionLabel="Manage gift"
+      data={data}
+    />
+  );
+}
+
+/** G05 (policy-gated): the claim window ended. */
+export function GiftExpired(data: PolicyNoticeData) {
+  return (
+    <PolicyNotice
+      preview={`The claim window for your gift for ${data.project} has ended.`}
+      heading="Your gift link has expired"
+      intro={`The claim window for your gift for ${data.project} has ended. Contact support for the options available under the gift policy.`}
+      actionLabel="Contact support"
+      data={data}
+    />
   );
 }

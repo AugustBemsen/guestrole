@@ -5,6 +5,10 @@ export interface EmailConfig {
   provider: 'preview' | 'resend';
   from: string;
   supportEmail: string;
+  /** Where admin alerts go (failed webhooks, emails, refunds, disputes). */
+  adminAlertEmail: string;
+  /** Send the policy-gated templates (POLICY_GATED_EMAILS) once GR-18 approves them. */
+  policyGatedEnabled: boolean;
   /** Public web app URL used to build links in emails. */
   webUrl: string;
   resendApiKey?: string;
@@ -25,6 +29,8 @@ export function emailConfigFromEnv(env: NodeJS.ProcessEnv = process.env): EmailC
     provider,
     from: env.EMAIL_FROM ?? 'GuestRole <no-reply@guestrole.local>',
     supportEmail: env.SUPPORT_EMAIL ?? 'support@guestrole.local',
+    adminAlertEmail: env.ADMIN_ALERT_EMAIL || env.SUPPORT_EMAIL || 'support@guestrole.local',
+    policyGatedEnabled: env.EMAIL_POLICY_GATED_ENABLED === 'true',
     webUrl: (env.WEB_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
     resendApiKey: env.RESEND_API_KEY,
     webhookSecret: env.EMAIL_WEBHOOK_SECRET || undefined,

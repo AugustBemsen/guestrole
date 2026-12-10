@@ -65,7 +65,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_af90ad4fde5ac85088947f9275" ON "creator_slug_history" ("creator_id") `,
     );
     await queryRunner.query(
-      `CREATE TABLE "domain_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "type" character varying(80) NOT NULL, "aggregate_type" character varying(40) NOT NULL, "aggregate_id" uuid NOT NULL, "payload" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "processed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_66e0920a32dda3a89b46ee7a981" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "domain_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "type" character varying(80) NOT NULL, "aggregate_type" character varying(40) NOT NULL, "aggregate_id" uuid NOT NULL, "payload" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "processed_at" TIMESTAMP WITH TIME ZONE, "attempts" integer NOT NULL DEFAULT '0', "last_error" text, CONSTRAINT "PK_66e0920a32dda3a89b46ee7a981" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_domain_events_aggregate" ON "domain_events" ("aggregate_type", "aggregate_id") `,
@@ -74,7 +74,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_domain_events_unprocessed" ON "domain_events" ("created_at") WHERE "processed_at" IS NULL`,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."email_status" AS ENUM('queued', 'sent', 'failed', 'delivered', 'bounced', 'complained')`,
+      `CREATE TYPE "public"."email_status" AS ENUM('queued', 'sent', 'failed', 'delivered', 'bounced', 'complained', 'suppressed')`,
     );
     await queryRunner.query(
       `CREATE TABLE "email_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "idempotency_key" character varying(200) NOT NULL, "template" character varying(60) NOT NULL, "template_version" integer NOT NULL DEFAULT '1', "recipient_hash" character varying(64) NOT NULL, "provider_message_id" character varying(255), "status" "public"."email_status" NOT NULL DEFAULT 'queued', "attempts" integer NOT NULL DEFAULT '0', "last_error" text, CONSTRAINT "PK_2ab38c98c3ca9385eff428134c2" PRIMARY KEY ("id"))`,

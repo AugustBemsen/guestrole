@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EmailsModule } from '../emails/emails.module';
 import { OrderStatusController } from './order-status.controller';
 import { OrderStatusService } from './order-status.service';
 import { PayoutEligibilityJob } from './payout-eligibility.job';
@@ -7,6 +8,7 @@ import { StripeWebhookController } from './stripe-webhook.controller';
 import { StripeWebhookService } from './stripe-webhook.service';
 
 @Module({
+  imports: [EmailsModule],
   controllers: [StripeWebhookController, OrderStatusController],
   providers: [StripeWebhookService, OrderStatusService, RefundsService, PayoutEligibilityJob],
   exports: [StripeWebhookService, RefundsService],

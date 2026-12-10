@@ -3,8 +3,14 @@ import type { ReactElement } from 'react';
 import {
   AccountChanged,
   type AccountChangedData,
-  CastingClosed,
+  AdminAlert,
+  type AdminAlertData,
+  adminAlertTitle,
+  CastingClosedOrClosing,
   type CastingClosedData,
+  type CastingClosingData,
+  ProductionReminder,
+  type ProductionReminderData,
   CastingUpdate,
   type CastingUpdateData,
   MaterialsUpdated,
@@ -27,8 +33,20 @@ import {
   type WelcomeData,
 } from './templates/creator.js';
 import {
+  AppearanceReview,
   CastConfirmed,
   type CastConfirmedData,
+  DelayOptions,
+  GiftExpired,
+  GiftWaiting,
+  IssueReceived,
+  IssueResolved,
+  type PolicyNoticeData,
+  ProductionDelay,
+  RefundIssue,
+  type RefundIssueData,
+  ReleaseEstimateChanged,
+  type ReleaseEstimateChangedData,
   CastLink,
   type CastLinkData,
   CastReleased,
@@ -69,11 +87,13 @@ export interface EmailTemplateData {
   'C-E05': StripeActionRequiredData;
   'C-E06': CastingUpdateData;
   'C-E07': MaterialsUpdatedData;
-  'C-E08': CastingClosedData;
+  'C-E08': CastingClosedData | CastingClosingData;
+  'C-E09': ProductionReminderData;
   'C-E10': ProjectReleasedCreatorData;
   'C-E12': ProjectCancelledCreatorData;
   'C-E13': EarningsUpdateData;
   'A-DEL': AccountDeletionRequestData;
+  'A-ALERT': AdminAlertData;
   F01: CastConfirmedData;
   F02: ConfirmingPaymentData;
   F03: PaymentNotCompletedData;
@@ -81,15 +101,24 @@ export interface EmailTemplateData {
   X06: GiftProjectCancelledData;
   X07: RefundInitiatedData;
   X08: RefundConfirmedData;
-  'F-LINK': CastLinkData;
+  X09: RefundIssueData;
+  F04: CastLinkData;
   P01: ReplacementRequestedData;
   P02: ReplacementReminderData;
   P03: ReplacementReceivedData;
   P04: InProductionData;
   P05: CastUpdateData;
   P06: CastUpdateData;
+  P07: ReleaseEstimateChangedData;
+  P08: PolicyNoticeData;
   P09: CastReleasedData;
   P10: GiftReleasedData;
+  X01: PolicyNoticeData;
+  X02: PolicyNoticeData;
+  X03: PolicyNoticeData;
+  X04: PolicyNoticeData;
+  G03: PolicyNoticeData;
+  G05: PolicyNoticeData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
 
@@ -121,9 +150,17 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: MaterialsUpdated,
   },
   'C-E08': {
+    version: 2,
+    subject: (d) =>
+      'kind' in d && d.kind === 'closing'
+        ? `Casting for ${d.project} closes soon`
+        : `Casting for ${d.project} has finished`,
+    component: CastingClosedOrClosing,
+  },
+  'C-E09': {
     version: 1,
-    subject: (d) => `Casting for ${d.project} has finished`,
-    component: CastingClosed,
+    subject: (d) => `${d.project} is due for a Cast Update`,
+    component: ProductionReminder,
   },
   F01: { version: 2, subject: () => 'You’re officially in the cast!', component: CastConfirmed },
   F02: { version: 1, subject: () => 'We’re confirming your payment', component: ConfirmingPayment },
@@ -138,6 +175,11 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: ProjectReleasedCreator,
   },
   'C-E13': { version: 1, subject: () => 'Your earnings were updated', component: EarningsUpdate },
+  'A-ALERT': {
+    version: 1,
+    subject: (d) => `[GuestRole alert] ${adminAlertTitle(d.kind)}: ${d.ref}`,
+    component: AdminAlert,
+  },
   'A-DEL': {
     version: 1,
     subject: (d) => `Account deletion request: ${d.displayName}`,
@@ -149,7 +191,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: ProjectCancelledCreator,
   },
   X05: {
-    version: 1,
+    version: 2,
     subject: (d) => `${d.project} has been cancelled`,
     component: ProjectCancelled,
   },
@@ -158,9 +200,10 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     subject: () => 'An update on your gift purchase',
     component: GiftProjectCancelled,
   },
-  X07: { version: 1, subject: () => 'Your refund has been initiated', component: RefundInitiated },
-  X08: { version: 1, subject: () => 'Your refund has been processed', component: RefundConfirmed },
-  'F-LINK': { version: 1, subject: (d) => `Your casting page: ${d.role}`, component: CastLink },
+  X07: { version: 2, subject: () => 'Your refund has been initiated', component: RefundInitiated },
+  X08: { version: 2, subject: () => 'Your refund has been processed', component: RefundConfirmed },
+  X09: { version: 1, subject: () => 'An update about your refund', component: RefundIssue },
+  F04: { version: 2, subject: () => 'Your secure casting link', component: CastLink },
   P01: {
     version: 1,
     subject: () => 'New casting materials requested',
@@ -172,7 +215,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: ReplacementReminder,
   },
   P03: {
-    version: 1,
+    version: 2,
     subject: () => 'Replacement materials received',
     component: ReplacementReceived,
   },
@@ -189,9 +232,37 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
   },
   P09: { version: 1, subject: () => 'Your moment on screen is here!', component: CastReleased },
   P10: { version: 1, subject: () => 'Their mystery appearance is ready', component: GiftReleased },
+  P07: {
+    version: 1,
+    subject: (d) => `A new release estimate for ${d.project}`,
+    component: ReleaseEstimateChanged,
+  },
+  // Policy-gated (GR-18): EmailService suppresses these unless EMAIL_POLICY_GATED_ENABLED.
+  P08: {
+    version: 1,
+    subject: (d) => `An update on the delay to ${d.project}`,
+    component: ProductionDelay,
+  },
+  X01: {
+    version: 1,
+    subject: () => 'Your options following a project delay',
+    component: DelayOptions,
+  },
+  X02: { version: 1, subject: () => 'How was your appearance?', component: AppearanceReview },
+  X03: {
+    version: 1,
+    subject: () => 'Your casting issue has been received',
+    component: IssueReceived,
+  },
+  X04: { version: 1, subject: () => 'Resolution of your casting issue', component: IssueResolved },
+  G03: { version: 1, subject: () => 'Your mystery gift is waiting', component: GiftWaiting },
+  G05: { version: 1, subject: () => 'Your gift link has expired', component: GiftExpired },
 };
 
 export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];
+
+/** Emails to fans, gift buyers and recipients (F, G, P, X). They never mention accounts or logging in. */
+export const FAN_TEMPLATE_IDS = EMAIL_TEMPLATE_IDS.filter((id) => /^[FGPX]\d/.test(id));
 
 export interface RenderedEmail {
   subject: string;

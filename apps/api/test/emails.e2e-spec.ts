@@ -25,11 +25,17 @@ import { makeCreator, makeProject, makeRole, uniq } from './fixtures';
 class FlakyProvider extends EmailProvider {
   readonly name = 'flaky';
   calls = 0;
+  templates: string[] = [];
   constructor(private readonly failures: Error[]) {
     super();
   }
-  async send(_email: OutgoingEmail) {
+  /** Calls for one template (admin alerts go through the same provider). */
+  callsFor(template: string) {
+    return this.templates.filter((t) => t === template).length;
+  }
+  async send(email: OutgoingEmail) {
     this.calls++;
+    this.templates.push(email.template);
     const err = this.failures.shift();
     if (err) throw err;
     return { id: `flaky_${uniq()}` };
@@ -107,8 +113,13 @@ describe('emails (e2e)', () => {
       idempotencyKey: `test:${uniq()}`,
       data: { homeUrl: 'https://guestrole.test/studio' },
     });
-    expect(down.calls).toBe(3);
+    expect(down.callsFor('C-E04')).toBe(3);
     expect(failed).toMatchObject({ status: EmailStatus.Failed, attempts: 3, lastError: '500' });
+    // GR-27: one admin alert per failed email (its own 500 is retried, then it is sent).
+    const alert = await db
+      .getRepository(EmailEvent)
+      .findOneByOrFail({ idempotencyKey: `alert:email_failed:email_event ${failed.id}` });
+    expect(alert).toMatchObject({ template: 'A-ALERT', status: EmailStatus.Sent, attempts: 2 });
 
     const rejected = new FlakyProvider([new EmailProviderError('422 invalid to', false)]);
     const bad = await withProvider(rejected).send({
@@ -117,7 +128,7 @@ describe('emails (e2e)', () => {
       idempotencyKey: `test:${uniq()}`,
       data: { homeUrl: 'https://guestrole.test/studio' },
     });
-    expect(rejected.calls).toBe(1);
+    expect(rejected.callsFor('C-E04')).toBe(1);
     expect(bad.status).toBe(EmailStatus.Failed);
   });
 

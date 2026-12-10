@@ -40,7 +40,10 @@ export interface ProjectDetail {
   closedAt: string | null;
   /** Set once the project is cancelled (GR-24). */
   cancelledAt: string | null;
-  /** Everything in a draft; description, artwork, releaseEstimate and closesAt (later only) once live. */
+  /**
+   * Everything in a draft; description, artwork, releaseEstimate and closesAt (later only) once live; only
+   * releaseEstimate in production (GR-27).
+   */
   editableFields: ProjectField[];
   roles: RoleSummary[];
   createdAt: string;
@@ -61,8 +64,10 @@ export interface ProjectFieldsInput {
   previewUrl?: string | null;
   /** ISO 8601 with an offset or `Z`. */
   closesAt?: string | null;
-  /** `YYYY-MM`. */
+  /** `YYYY-MM`. Moving it on a live project emails the cast (P07). */
   releaseEstimate?: string | null;
+  /** Optional, up to 500 characters: quoted in P07 when a live project's estimate moves. Not stored. */
+  estimateChangeReason?: string | null;
   disclosures?: { modelTraining: boolean };
 }
 

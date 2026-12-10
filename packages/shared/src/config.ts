@@ -33,6 +33,12 @@ export const PROJECT_FIELDS_EDITABLE_WHEN_LIVE = [
   'closesAt',
 ] as const;
 
+/** In production only the release estimate can move (GR-27): the cast gets P07 when it does. */
+export const PROJECT_FIELDS_EDITABLE_IN_PRODUCTION = ['releaseEstimate'] as const;
+
+/** Optional reason for a release estimate change, quoted in P07. */
+export const ESTIMATE_REASON_MAX_LENGTH = 500;
+
 /** Public images (avatars, project and role artwork): verified by magic bytes after upload. */
 export const PUBLIC_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
@@ -201,3 +207,15 @@ export const CAST_LINK_TTL_SECONDS = 400 * 24 * 3600;
 export const CAST_LINK_GRACE_DAYS = 30;
 /** Creator notice (C-E07) when a cast member changes materials: at most once per cast member per window. */
 export const MATERIALS_NOTICE_WINDOW_SECONDS = 3600;
+
+/**
+ * Email Reference templates that wait on policy decisions (GR-18): built, but EmailService records them as
+ * `suppressed` instead of sending unless EMAIL_POLICY_GATED_ENABLED=true (GR-27).
+ */
+export const POLICY_GATED_EMAILS = ['G03', 'G05', 'X01', 'X02', 'X03', 'X04', 'P08'] as const;
+
+/** C-E08 "casting closes soon" goes out this long before `closes_at` (GR-27). */
+export const CASTING_CLOSING_NOTICE_HOURS = 24;
+
+/** C-E09: a production reminder after this many days in production without a Cast Update (default). */
+export const PRODUCTION_REMINDER_DAYS = 30;

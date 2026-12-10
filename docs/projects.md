@@ -52,8 +52,9 @@ the API already have them; any gap is filled). Then the CM01 share modal (GR-10)
 Only description, artwork and release estimate change, and `closesAt` can move later (default for Q4). Type, title,
 disclosures and preview are locked: a changed value answers 409 `field_locked` with `fields`, an unchanged one is
 accepted so the editor can resend the whole form. A shorter or cleared closing time answers 409
-`closes_at_shortened`. Changed dates are checked right away (422 `invalid_field`). After casting closes the project
-is read only (409 `project_not_editable`). Roles keep their own rules (GR-19).
+`closes_at_shortened`. Changed dates are checked right away (422 `invalid_field`). In production only the release
+estimate can move (409 `field_locked` otherwise); moving it on a live project emails the cast (P07, GR-27, see
+`docs/emails.md`). Released and cancelled projects are read only (409 `project_not_editable`). Roles keep their own rules (GR-19).
 
 ## One active project
 

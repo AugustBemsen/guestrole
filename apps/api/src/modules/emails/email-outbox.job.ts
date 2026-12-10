@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
@@ -17,6 +17,7 @@ import { Order } from '../orders/entities/order.entity';
 import { Participant } from '../orders/entities/participant.entity';
 import { castingPagePath } from '../creators/slug';
 import { castPath } from '../participant-access/cast-link.service';
+import { EMAIL_CONFIG, type EmailConfig } from './email.config';
 import { EmailEvent } from './entities/email-event.entity';
 import { ReplacementRequest } from '../materials/entities/replacement-request.entity';
 import { slotsForRole } from '../participants/completeness';
@@ -26,6 +27,11 @@ import { Project } from '../projects/entities/project.entity';
 import { User } from '../users/entities/user.entity';
 import type { EmailTemplateId } from '@guestrole/emails';
 import { EmailService, type SendEmailInput } from './email.service';
+
+/** An outbox event that failed this many times raises an admin alert (GR-27). */
+export const OUTBOX_ALERT_ATTEMPTS = 5;
+/** After this many failures the event is left for an admin (it stays unprocessed, with its last error). */
+export const OUTBOX_MAX_ATTEMPTS = 20;
 
 type Handler = (event: DomainEvent, em: EntityManager) => Promise<void>;
 
@@ -49,25 +55,26 @@ export class EmailOutboxJob {
     [ProjectEvent.Released]: (event, em) => this.projectReleased(event, em),
     [OrderEvent.RefundInitiated]: (event, em) => this.refundInitiated(event, em),
     [OrderEvent.RefundConfirmed]: (event, em) => this.refundConfirmed(event, em),
-    [OrderEvent.RefundFailed]: async (event) => {
-      // Admin alert until the admin console exists (GR-32); X09 to the fan comes with GR-27.
-      this.logger.error(`ALERT refund failed: order=${event.aggregateId}`);
-    },
+    [OrderEvent.RefundFailed]: (event, em) => this.refundFailed(event, em),
+    [ProjectEvent.EstimateChanged]: (event, em) => this.estimateChanged(event, em),
     [ParticipantEvent.MaterialsUpdated]: (event, em) => this.materialsUpdated(event, em),
     [ParticipantEvent.CastLinkRequested]: (event, em) => this.castLinkRequested(event, em),
     [ParticipantEvent.ReplacementRequested]: (event, em) => this.replacementRequested(event, em),
     [ParticipantEvent.ReplacementReminder]: (event, em) => this.replacementReminder(event, em),
     [ParticipantEvent.ReplacementFulfilled]: (event, em) => this.replacementFulfilled(event, em),
-    [OrderEvent.LatePayment]: async (event) => {
-      // Admin alert until the admin console exists (GR-36): the log line is the alert.
-      this.logger.error(`ALERT late payment needs refund: order=${event.aggregateId}`);
-    },
+    [OrderEvent.LatePayment]: (event) =>
+      this.emails.alert(
+        'late_payment',
+        `order ${event.aggregateId}`,
+        'Paid after the spot was gone; the refund job returns the money automatically.',
+      ),
   };
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly emails: EmailService,
     private readonly tokens: ActionTokensService,
+    @Inject(EMAIL_CONFIG) private readonly emailConfig: EmailConfig,
   ) {}
 
   @Cron(CronExpression.EVERY_10_SECONDS, { name: 'email-outbox' })
@@ -77,32 +84,47 @@ export class EmailOutboxJob {
   }
 
   async run(batch = 50): Promise<number> {
-    return this.dataSource.transaction(async (em) => {
+    const failures: { event: DomainEvent; message: string }[] = [];
+    const processed = await this.dataSource.transaction(async (em) => {
       const events = await em
         .getRepository(DomainEvent)
         .createQueryBuilder('event')
         .setLock('pessimistic_write')
         .setOnLocked('skip_locked')
         .where({ processedAt: IsNull() })
+        .andWhere('event.attempts < :max', { max: OUTBOX_MAX_ATTEMPTS })
         .orderBy('event.createdAt', 'ASC')
         .limit(batch)
         .getMany();
-      let processed = 0;
+      let done = 0;
       for (const event of events) {
         try {
-          await this.handlers[event.type]?.(event, em);
-          await em.getRepository(DomainEvent).update(event.id, { processedAt: new Date() });
-          processed++;
+          // A savepoint per event: one failing handler never aborts the batch's transaction.
+          await em.transaction(async (inner) => {
+            await this.handlers[event.type]?.(event, inner);
+            await inner.getRepository(DomainEvent).update(event.id, { processedAt: new Date() });
+          });
+          done++;
         } catch (err) {
-          // Left unprocessed; retried on the next tick.
-          this.logger.error(
-            `ALERT outbox event=${event.id} type=${event.type} failed`,
-            err as Error,
-          );
+          // Left unprocessed; retried on the next tick, up to OUTBOX_MAX_ATTEMPTS.
+          const message = (err as Error).message.slice(0, 500);
+          await em
+            .getRepository(DomainEvent)
+            .update(event.id, { attempts: event.attempts + 1, lastError: message });
+          this.logger.error(`outbox event=${event.id} type=${event.type} failed: ${message}`);
+          if (event.attempts + 1 === OUTBOX_ALERT_ATTEMPTS) failures.push({ event, message });
         }
       }
-      return processed;
+      return done;
     });
+    for (const { event, message } of failures) {
+      await this.emails.alert(
+        'outbox_failed',
+        `domain_event ${event.id}`,
+        `${event.type} failed ${OUTBOX_ALERT_ATTEMPTS} times: ${message}`,
+      );
+    }
+    return processed;
   }
 
   /** C-E06 "casting is live" to the creator. */
@@ -306,6 +328,7 @@ export class EmailOutboxJob {
         amountCents: p.amountCents ?? order.grossCents - order.refundedCents,
         currency: p.currency ?? order.currency,
         orderRef: orderRef(order.id),
+        castUrl: await this.buyerCastUrl(em, order),
       },
     });
   }
@@ -319,8 +342,95 @@ export class EmailOutboxJob {
       template: 'X08',
       to: order.buyerEmail,
       idempotencyKey: `order:${order.id}:X08`,
-      data: { amountCents: p.amountCents, currency: p.currency, orderRef: orderRef(order.id) },
+      data: {
+        amountCents: p.amountCents,
+        currency: p.currency,
+        orderRef: orderRef(order.id),
+        castUrl: await this.buyerCastUrl(em, order),
+      },
     });
+  }
+
+  /** X09 to the buyer and an admin alert: Stripe refused the refund or it ran out of retries (GR-24). */
+  private async refundFailed(event: DomainEvent, em: EntityManager) {
+    const order = await this.order(em, event.aggregateId);
+    if (!order) return;
+    const refundId = (event.payload as { refundId?: string }).refundId ?? 'unknown';
+    await this.emails.alert(
+      'refund_failed',
+      `order ${order.id}`,
+      `refund ${refundId} failed; return the money by hand or retry from the admin tools`,
+    );
+    await this.emails.send({
+      template: 'X09',
+      to: order.buyerEmail,
+      idempotencyKey: `order:${order.id}:X09`,
+      data: {
+        orderRef: orderRef(order.id),
+        supportEmail: this.emailConfig.supportEmail,
+        castUrl: await this.buyerCastUrl(em, order),
+      },
+    });
+  }
+
+  /**
+   * P07 (GR-27): a live project's release estimate moved. To everyone in the cast, like P09; the key carries
+   * the new estimate, so moving it again sends again but a retry never does. Never names the role.
+   */
+  private async estimateChanged(event: DomainEvent, em: EntityManager) {
+    const project = await em.getRepository(Project).findOneBy({ id: event.aggregateId });
+    const p = event.payload as { from: string | null; to: string; reason?: string | null };
+    if (!project || !p.to) return;
+    // Superseded by a later change: only the latest estimate is worth an email.
+    if (monthOf(project.releaseEstimateCurrent) !== p.to) return;
+    const creator = await em.getRepository(Creator).findOne({
+      where: { id: project.creatorId },
+      select: { id: true, displayName: true },
+    });
+    if (!creator) return;
+    for (const m of await this.castRecipients(em, project.id)) {
+      if (!m.email) continue;
+      await this.sendOnce(em, `project:${project.id}:P07:${p.to}:${m.participantId}`, {
+        template: 'P07',
+        to: m.email,
+        data: {
+          project: project.title ?? 'The project',
+          oldEstimate: p.from ? formatMonth(p.from) : null,
+          newEstimate: formatMonth(p.to),
+          reason: p.reason ?? null,
+          castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, m.participantId)),
+          brand: { creatorName: creator.displayName },
+        },
+      });
+    }
+  }
+
+  /** Everyone in the cast (paid, not owed a refund, consented, gifts once claimed) with their address. */
+  private castRecipients(
+    em: EntityManager,
+    projectId: string,
+  ): Promise<
+    {
+      participantId: string;
+      orderId: string;
+      isGift: boolean;
+      email: string | null;
+      buyerEmail: string;
+    }[]
+  > {
+    return em.query(
+      `SELECT p."id" AS "participantId", o."id" AS "orderId", o."is_gift" AS "isGift",
+              COALESCE(p."email", g."recipient_email") AS "email", o."buyer_email" AS "buyerEmail"
+         FROM "participants" p
+         JOIN "orders" o ON o."id" = p."order_id"
+         JOIN "roles" r ON r."id" = o."role_id"
+         LEFT JOIN "gifts" g ON g."order_id" = o."id"
+        WHERE r."project_id" = $1 AND o."payment_status" = 'paid' AND o."needs_refund" = false
+          AND p."consent_id" IS NOT NULL
+          AND (o."is_gift" = false OR g."claim_status" = 'claimed')
+        ORDER BY o."created_at", o."id"`,
+      [projectId],
+    );
   }
 
   /**
@@ -344,6 +454,7 @@ export class EmailOutboxJob {
       orderId: string;
       buyerEmail: string;
       isGift: boolean;
+      participantId: string | null;
       email: string | null;
       recipientEmail: string | null;
       claimStatus: string | null;
@@ -351,7 +462,7 @@ export class EmailOutboxJob {
       currency: string | null;
     }[] = await em.query(
       `SELECT o."id" AS "orderId", o."buyer_email" AS "buyerEmail", o."is_gift" AS "isGift",
-              pa."email", g."recipient_email" AS "recipientEmail", g."claim_status" AS "claimStatus",
+              pa."id" AS "participantId", pa."email", g."recipient_email" AS "recipientEmail", g."claim_status" AS "claimStatus",
               rf."amount_cents" AS "amountCents", rf."currency"
          FROM "orders" o
          JOIN "roles" r ON r."id" = o."role_id"
@@ -384,6 +495,10 @@ export class EmailOutboxJob {
       });
     }
 
+    const castUrlOf = async (participantId: string | null) =>
+      participantId
+        ? this.emails.webUrl(await this.castLinkForParticipant(em, participantId))
+        : null;
     for (const m of cast) {
       const refund =
         m.amountCents && m.currency
@@ -393,7 +508,12 @@ export class EmailOutboxJob {
         await this.sendOnce(em, `order:${m.orderId}:X05`, {
           template: 'X05',
           to: m.email ?? m.buyerEmail,
-          data: { project: title, creator: creator.displayName, ...(refund ? { refund } : {}) },
+          data: {
+            project: title,
+            creator: creator.displayName,
+            ...(refund ? { refund } : {}),
+            castUrl: await castUrlOf(m.participantId),
+          },
         });
         continue;
       }
@@ -410,7 +530,12 @@ export class EmailOutboxJob {
         await this.sendOnce(em, `order:${m.orderId}:X05`, {
           template: 'X05',
           to: recipient,
-          data: { project: title, creator: creator.displayName, giftRecipient: true },
+          data: {
+            project: title,
+            creator: creator.displayName,
+            giftRecipient: true,
+            castUrl: await castUrlOf(m.participantId),
+          },
         });
       }
     }
@@ -431,25 +556,7 @@ export class EmailOutboxJob {
     if (!creator) return;
     const title = project.title ?? 'The project';
 
-    const cast: {
-      participantId: string;
-      orderId: string;
-      isGift: boolean;
-      email: string | null;
-      buyerEmail: string;
-    }[] = await em.query(
-      `SELECT p."id" AS "participantId", o."id" AS "orderId", o."is_gift" AS "isGift",
-              COALESCE(p."email", g."recipient_email") AS "email", o."buyer_email" AS "buyerEmail"
-         FROM "participants" p
-         JOIN "orders" o ON o."id" = p."order_id"
-         JOIN "roles" r ON r."id" = o."role_id"
-         LEFT JOIN "gifts" g ON g."order_id" = o."id"
-        WHERE r."project_id" = $1 AND o."payment_status" = 'paid' AND o."needs_refund" = false
-          AND p."consent_id" IS NOT NULL
-          AND (o."is_gift" = false OR g."claim_status" = 'claimed')
-        ORDER BY o."created_at", o."id"`,
-      [project.id],
-    );
+    const cast = await this.castRecipients(em, project.id);
     const projectUrl = creator.slug
       ? this.emails.webUrl(castingPagePath(creator.slug, project.shortId))
       : null;
@@ -518,14 +625,29 @@ export class EmailOutboxJob {
     return this.castLinkForParticipant(em, participant.id);
   }
 
-  private async castLinkForParticipant(em: EntityManager, participantId: string) {
+  /**
+   * Issued outside the event's transaction: the email goes out at once, so its link must stay valid even if
+   * the rest of the handler fails and rolls back.
+   */
+  private async castLinkForParticipant(_em: EntityManager, participantId: string) {
     const { token } = await this.tokens.issue(
       ActionTokenPurpose.ParticipantAccess,
       participantId,
       CAST_LINK_TTL_SECONDS,
-      em,
     );
     return castPath(token);
+  }
+
+  /**
+   * The cast link for a refund email to the order's buyer, only when the buyer is the cast member: never for a
+   * gift (the buyer must not see the recipient's page) or a late payment (never in the cast).
+   */
+  private async buyerCastUrl(em: EntityManager, order: Order): Promise<string | null> {
+    if (order.isGift || order.needsRefund) return null;
+    const participant = await em.getRepository(Participant).findOneBy({ orderId: order.id });
+    return participant
+      ? this.emails.webUrl(await this.castLinkForParticipant(em, participant.id))
+      : null;
   }
 
   /**
@@ -638,7 +760,10 @@ export class EmailOutboxJob {
       template: 'P03',
       to: ctx.email,
       idempotencyKey: `replacement:${ctx.request.id}:P03`,
-      data: { project: ctx.project.title ?? 'the project' },
+      data: {
+        project: ctx.project.title ?? 'the project',
+        castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, ctx.participant.id)),
+      },
     });
     const creatorUser = await em.getRepository(User).findOneBy({ id: ctx.creator.userId });
     if (!creatorUser) return;
@@ -655,7 +780,7 @@ export class EmailOutboxJob {
     });
   }
 
-  /** F-LINK: a fresh casting page link the fan asked for. */
+  /** F04: a fresh secure casting link the fan asked for. A mystery gift recipient never sees the role. */
   private async castLinkRequested(event: DomainEvent, em: EntityManager) {
     const participant = await em
       .getRepository(Participant)
@@ -668,11 +793,11 @@ export class EmailOutboxJob {
     if (!order) return;
     const s = order.roleSnapshot;
     await this.emails.send({
-      template: 'F-LINK',
+      template: 'F04',
       to: participant.email,
-      idempotencyKey: `participant:${participant.id}:F-LINK:${event.id}`,
+      idempotencyKey: `participant:${participant.id}:F04:${event.id}`,
       data: {
-        role: s.name,
+        role: order.isGift ? null : s.name,
         project: s.projectTitle ?? 'the project',
         castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, participant.id)),
       },
@@ -701,4 +826,20 @@ function formatDay(date: Date | null): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+/** "February 2027" from `YYYY-MM`. */
+function formatMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+/** `YYYY-MM` of a stored `YYYY-MM-01` date (string or Date). */
+function monthOf(value: string | Date | null): string | null {
+  if (!value) return null;
+  return (typeof value === 'string' ? value : value.toISOString()).slice(0, 7);
 }

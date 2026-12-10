@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EmailTemplateData, type EmailTemplateId, renderEmail } from '@guestrole/emails';
-import { EmailStatus } from '@guestrole/shared';
+import { EmailStatus, POLICY_GATED_EMAILS } from '@guestrole/shared';
 import { Repository } from 'typeorm';
 import { EMAIL_CONFIG, type EmailConfig } from './email.config';
 import { EmailProvider, EmailProviderError } from './email.provider';
@@ -24,6 +24,15 @@ export interface SendEmailInput<K extends EmailTemplateId> {
   retryFailed?: boolean;
 }
 
+export type AdminAlertKind = EmailTemplateData['A-ALERT']['kind'];
+
+const GATED = new Set<string>(POLICY_GATED_EMAILS);
+
+/** Error messages can quote values (a DB constraint names the duplicate email): keep addresses out of alerts. */
+export function redact(text: string): string {
+  return text.replace(/[^\s@()<>"',;:]+@[^\s@()<>"',;:]+\.[a-z]{2,}/gi, '[email]');
+}
+
 /** SHA-256 of the lowercased, trimmed address. Logs and tables keep this, never the email. */
 export function recipientHash(email: string): string {
   return createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
@@ -33,8 +42,9 @@ export function recipientHash(email: string): string {
  * The one way to send a transactional email (GR-16). It writes the
  * email_events row first; a duplicate idempotency key returns the existing
  * row without sending. Provider 5xx and network errors are retried with
- * exponential backoff, up to 3 attempts; a final failure is logged as an
- * admin alert.
+ * exponential backoff, up to 3 attempts; a final failure raises an admin
+ * alert (A-ALERT). Policy-gated templates are recorded as `suppressed` and
+ * never sent until EMAIL_POLICY_GATED_ENABLED (GR-27).
  */
 @Injectable()
 export class EmailService {
@@ -48,6 +58,7 @@ export class EmailService {
 
   async send<K extends EmailTemplateId>(input: SendEmailInput<K>): Promise<EmailEvent> {
     const rendered = await renderEmail(input.template, input.data);
+    const suppressed = GATED.has(input.template) && !this.config.policyGatedEnabled;
 
     const inserted = await this.events
       .createQueryBuilder()
@@ -58,12 +69,17 @@ export class EmailService {
         template: input.template,
         templateVersion: rendered.version,
         recipientHash: recipientHash(input.to),
-        status: EmailStatus.Queued,
+        status: suppressed ? EmailStatus.Suppressed : EmailStatus.Queued,
       })
       .orIgnore() // ON CONFLICT DO NOTHING
       .returning('id')
       .execute();
     let id = (inserted.raw as { id: string }[])[0]?.id;
+    if (suppressed) {
+      if (id)
+        this.logger.log(`email suppressed (policy-gated) template=${input.template} event=${id}`);
+      return this.events.findOneByOrFail({ idempotencyKey: input.idempotencyKey });
+    }
     let previousAttempts = 0;
     if (!id) {
       const existing = await this.events.findOneByOrFail({ idempotencyKey: input.idempotencyKey });
@@ -117,11 +133,37 @@ export class EmailService {
       attempts: previousAttempts + attempts,
       lastError,
     });
-    // Admin alert. No Sentry yet: this log line is the alert until it is added.
-    this.logger.error(
-      `ALERT email_failed event=${id} template=${input.template} key=${input.idempotencyKey} attempts=${attempts}: ${lastError}`,
-    );
+    if (input.template === 'A-ALERT') {
+      // Never alert about an alert: the log line is the last resort.
+      this.logger.error(`ALERT alert_email_failed event=${id}: ${lastError}`);
+    } else {
+      await this.alert(
+        'email_failed',
+        `email_event ${id}`,
+        `template ${input.template}, ${attempts} attempt(s): ${lastError ?? 'unknown error'}`,
+      );
+    }
     return this.events.findOneByOrFail({ id });
+  }
+
+  /**
+   * Admin alert (GR-27): an error log line plus one A-ALERT email per incident (`ref` is the
+   * idempotency key part, so a retried failure never alerts twice). `ref` and `detail` carry IDs
+   * and technical messages only: never emails, names or tokenised URLs. Never throws.
+   */
+  async alert(kind: AdminAlertKind, ref: string, rawDetail: string): Promise<void> {
+    const detail = redact(rawDetail);
+    this.logger.error(`ALERT ${kind} ${ref}: ${detail}`);
+    try {
+      await this.send({
+        template: 'A-ALERT',
+        to: this.config.adminAlertEmail,
+        idempotencyKey: `alert:${kind}:${ref}`.slice(0, 200),
+        data: { kind, ref, detail: detail.slice(0, 500), occurredAt: new Date().toISOString() },
+      });
+    } catch (err) {
+      this.logger.error(`ALERT could not send the ${kind} alert: ${(err as Error).message}`);
+    }
   }
 
   /** Applies a provider delivery event (delivered, bounced, complained). */
