@@ -1,0 +1,132 @@
+import { ActionLayout, P, TransactionalLayout } from '../layouts/base.js';
+import { formatMoney } from '../format.js';
+
+// Creator and account emails (Email Reference, section 05). Security and
+// financial emails stay plain and direct.
+
+export interface VerifyEmailData {
+  verifyUrl: string;
+}
+/** C-E01 */
+export function VerifyEmail({ verifyUrl }: VerifyEmailData) {
+  return (
+    <ActionLayout
+      preview="Confirm your email to activate your creator account."
+      heading="Verify your email"
+      action={{ label: 'Verify email', url: verifyUrl }}
+    >
+      <P>Confirm your email to activate your creator account.</P>
+      <P>This link expires in 24 hours.</P>
+    </ActionLayout>
+  );
+}
+
+export interface ResetPasswordData {
+  resetUrl: string;
+}
+/** C-E02 */
+export function ResetPassword({ resetUrl }: ResetPasswordData) {
+  return (
+    <ActionLayout
+      preview="Use this secure link to reset your password."
+      heading="Reset your password"
+      action={{ label: 'Reset password', url: resetUrl }}
+    >
+      <P>Use this secure link to reset your password. It expires in 1 hour.</P>
+      <P>If you did not request it, ignore this email.</P>
+    </ActionLayout>
+  );
+}
+
+export interface AccountChangedData {
+  changed: 'email' | 'password';
+  supportEmail: string;
+}
+/** C-E03 */
+export function AccountChanged({ changed, supportEmail }: AccountChangedData) {
+  return (
+    <TransactionalLayout
+      preview={`Your ${changed} has been changed.`}
+      heading="Account details changed"
+    >
+      <P>Your {changed} has been changed.</P>
+      <P>If this was not you, contact support immediately at {supportEmail}.</P>
+    </TransactionalLayout>
+  );
+}
+
+export interface WelcomeData {
+  homeUrl: string;
+}
+/** C-E04 */
+export function Welcome({ homeUrl }: WelcomeData) {
+  return (
+    <ActionLayout
+      preview="Your creator profile is ready."
+      heading="Welcome to GuestRole"
+      action={{ label: 'Go to Home', url: homeUrl }}
+    >
+      <P>Your creator profile is ready. Create a project and start casting.</P>
+    </ActionLayout>
+  );
+}
+
+export interface StripeActionRequiredData {
+  manageUrl: string;
+}
+/** C-E05 */
+export function StripeActionRequired({ manageUrl }: StripeActionRequiredData) {
+  return (
+    <ActionLayout
+      preview="Complete your payment account steps."
+      heading="Stripe setup: action required"
+      action={{ label: 'Manage Stripe', url: manageUrl }}
+    >
+      <P>
+        Complete the required payment account steps to publish casting or receive eligible payouts.
+      </P>
+    </ActionLayout>
+  );
+}
+
+export type CastingUpdateData =
+  | { kind: 'live'; project: string; castingUrl: string; projectUrl: string; artworkUrl?: string }
+  | {
+      kind: 'sold';
+      project: string;
+      role: string;
+      amountCents: number;
+      currency: string;
+      projectUrl: string;
+      artworkUrl?: string;
+    };
+/** C-E06: casting is live, or a spot in a role has sold. */
+export function CastingUpdate(data: CastingUpdateData) {
+  const brand = { artworkUrl: data.artworkUrl };
+  if (data.kind === 'live') {
+    return (
+      <ActionLayout
+        preview={`${data.project} is live.`}
+        heading="Casting is live"
+        brand={brand}
+        action={{ label: 'View project', url: data.projectUrl }}
+      >
+        <P>{data.project} is live. Share your casting link:</P>
+        <P>{data.castingUrl}</P>
+      </ActionLayout>
+    );
+  }
+  const amount = formatMoney(data.amountCents, data.currency);
+  return (
+    <ActionLayout
+      preview={`A spot in ${data.role} has sold.`}
+      heading="A role has sold"
+      brand={brand}
+      action={{ label: 'View project', url: data.projectUrl }}
+    >
+      <P>
+        A spot in {data.role} has sold for {amount}.
+      </P>
+    </ActionLayout>
+  );
+}

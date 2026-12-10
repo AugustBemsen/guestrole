@@ -1,0 +1,6 @@
+{
+  "extends": "@guestrole/config/tsconfig/library.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
+  "include": ["src"],
+  "exclude": ["src/**/*.spec.tsx", "src/**/*.spec.ts", "src/previews"]
+}

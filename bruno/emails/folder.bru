@@ -1,0 +1,10 @@
+meta {
+  name: Emails
+  seq: 3
+}
+
+docs {
+  Transactional email delivery webhook. Emails themselves are sent by the API (`EmailService`), not
+  through an endpoint. In dev (`EMAIL_PROVIDER=preview`) each email is written as an .html file to
+  `apps/api/.emails/`; `pnpm --filter @guestrole/emails dev` previews the templates.
+}

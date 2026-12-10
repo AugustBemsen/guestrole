@@ -1,0 +1,92 @@
+import { render } from '@react-email/components';
+import type { ReactElement } from 'react';
+import {
+  AccountChanged,
+  type AccountChangedData,
+  CastingUpdate,
+  type CastingUpdateData,
+  ResetPassword,
+  type ResetPasswordData,
+  StripeActionRequired,
+  type StripeActionRequiredData,
+  VerifyEmail,
+  type VerifyEmailData,
+  Welcome,
+  type WelcomeData,
+} from './templates/creator.js';
+import {
+  CastConfirmed,
+  type CastConfirmedData,
+  ConfirmingPayment,
+  type ConfirmingPaymentData,
+  PaymentNotCompleted,
+  type PaymentNotCompletedData,
+  RefundInitiated,
+  type RefundInitiatedData,
+} from './templates/fan.js';
+
+/** Template id (from the Email Reference) to its data shape. */
+export interface EmailTemplateData {
+  'C-E01': VerifyEmailData;
+  'C-E02': ResetPasswordData;
+  'C-E03': AccountChangedData;
+  'C-E04': WelcomeData;
+  'C-E05': StripeActionRequiredData;
+  'C-E06': CastingUpdateData;
+  F01: CastConfirmedData;
+  F02: ConfirmingPaymentData;
+  F03: PaymentNotCompletedData;
+  X07: RefundInitiatedData;
+}
+export type EmailTemplateId = keyof EmailTemplateData;
+
+interface TemplateDef<D> {
+  /** Bump when the copy changes; stored on email_events for audits. */
+  version: number;
+  subject: (data: D) => string;
+  component: (data: D) => ReactElement;
+}
+
+const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } = {
+  'C-E01': { version: 1, subject: () => 'Verify your email', component: VerifyEmail },
+  'C-E02': { version: 1, subject: () => 'Reset your password', component: ResetPassword },
+  'C-E03': { version: 1, subject: () => 'Your account details changed', component: AccountChanged },
+  'C-E04': { version: 1, subject: () => 'Welcome to GuestRole', component: Welcome },
+  'C-E05': {
+    version: 1,
+    subject: () => 'Stripe setup: action required',
+    component: StripeActionRequired,
+  },
+  'C-E06': {
+    version: 1,
+    subject: (d) => (d.kind === 'live' ? `${d.project} is live` : `A spot in ${d.role} has sold`),
+    component: CastingUpdate,
+  },
+  F01: { version: 1, subject: () => 'You’re officially in the cast!', component: CastConfirmed },
+  F02: { version: 1, subject: () => 'We’re confirming your payment', component: ConfirmingPayment },
+  F03: {
+    version: 1,
+    subject: () => 'Your payment wasn’t completed',
+    component: PaymentNotCompleted,
+  },
+  X07: { version: 1, subject: () => 'Your refund has been initiated', component: RefundInitiated },
+};
+
+export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];
+
+export interface RenderedEmail {
+  subject: string;
+  html: string;
+  text: string;
+  version: number;
+}
+
+export async function renderEmail<K extends EmailTemplateId>(
+  id: K,
+  data: EmailTemplateData[K],
+): Promise<RenderedEmail> {
+  const def = templates[id] as TemplateDef<EmailTemplateData[K]>;
+  const element = def.component(data);
+  const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+  return { subject: def.subject(data), html, text, version: def.version };
+}
