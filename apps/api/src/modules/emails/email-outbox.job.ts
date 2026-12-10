@@ -36,6 +36,7 @@ import { Project } from '../projects/entities/project.entity';
 import { User } from '../users/entities/user.entity';
 import type { EmailTemplateId } from '@guestrole/emails';
 import { EmailService, type SendEmailInput } from './email.service';
+import { HeartbeatService } from '../ops/heartbeat.service';
 
 /** An outbox event that failed this many times raises an admin alert (GR-27). */
 export const OUTBOX_ALERT_ATTEMPTS = 5;
@@ -89,12 +90,13 @@ export class EmailOutboxJob {
     private readonly tokens: ActionTokensService,
     @Inject(EMAIL_CONFIG) private readonly emailConfig: EmailConfig,
     @Inject(GIFT_TOKENS_CONFIG) private readonly giftTokens: GiftTokensConfig,
+    private readonly heartbeats: HeartbeatService,
   ) {}
 
   @Cron(CronExpression.EVERY_10_SECONDS, { name: 'email-outbox' })
   async tick(): Promise<void> {
     if (process.env.JOBS_ENABLED === 'false') return;
-    await this.run();
+    await this.heartbeats.track('email-outbox', () => this.run());
   }
 
   async run(batch = 50): Promise<number> {

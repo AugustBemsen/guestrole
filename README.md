@@ -13,6 +13,7 @@ Monorepo for the GuestRole MVP: a NestJS REST API, a React web app, shared types
 | `packages/shared`     | Domain enums and product defaults used by the API and web (`ProjectStatus`, `config`)        |
 | `packages/config`     | Shared tsconfig, ESLint and Prettier presets                                                 |
 | `docs/`               | `schema.md` (tables and the rules the database enforces), `storage.md` (buckets, media flow) |
+|                       | `deploy.md` (production), `beta-checklist.md` (running the beta), `go-live.md` (live money)  |
 | `bruno/`              | [Bruno](https://www.usebruno.com) collection: the API's docs and runnable requests           |
 
 Tooling: pnpm workspaces + Turborepo, Node 24 (`.nvmrc`, works on 22.12+), Postgres 16 in Docker.
@@ -52,6 +53,7 @@ pnpm db:migration:generate migrations/<Name>   # diff entities against the DB in
 pnpm api:test                # run the Bruno collection against the running API (pnpm dev)
 pnpm ledger:reconcile --project <id>  # compare a project's ledger with Stripe (read only; exit 1 on differences)
 ADMIN_PASSWORD=… pnpm admin:create --email <email>  # create an admin (or set a new password); see docs/admin.md
+API_URL=… WEB_URL=… node scripts/smoke.mjs  # read-only production smoke check; see docs/deploy.md
 pnpm format | format:check
 ```
 

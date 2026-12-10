@@ -1,0 +1,25 @@
+meta {
+  name: Version
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/health/version
+  body: none
+  auth: none
+}
+
+tests {
+  test("names the build and the Stripe mode", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.have.property("commit");
+    expect(["test", "live"]).to.include(res.body.stripeMode);
+  });
+}
+
+docs {
+  GR-35. `commit` is the git commit of the running build (RELEASE_COMMIT, or the one Railway or Render set), null
+  locally. The deploy workflow waits until it matches the deployed commit before the smoke test. `stripeMode` is
+  `test` until go-live (docs/go-live.md).
+}

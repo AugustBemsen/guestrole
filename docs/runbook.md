@@ -60,6 +60,18 @@ The hourly cleanup job deletes the files of fans who uploaded but never paid, af
 (`ABANDONED_UPLOAD_RETENTION_DAYS`), and clears their name and email. Fans with an order in progress or paid are
 never touched. Upload slots never confirmed are removed after 7 days. Material rows stay, marked `deleted`.
 
+## The API does not start after a deploy
+
+With `NODE_ENV=production` the API checks its environment first and exits with every problem listed in the deploy
+log ("Production environment is not ready"). Fix each variable on the API service ([deploy.md](deploy.md)
+"Environment") and redeploy. The previous release keeps serving until the new one is healthy.
+
+## A scheduled job is stale (`/api/health/jobs` answers 503)
+
+The answer names the job. Its `lastError` is in the `job_heartbeats` table. A stale `email-outbox` means no
+emails are going out: check the Resend dashboard and the `domain_events` rows with `last_error`. If every job is
+stale, the scheduler is down on this instance (or `JOBS_ENABLED=false` everywhere): restart the API.
+
 ## Backups
 
 Before the beta, on the Postgres provider:

@@ -1,0 +1,81 @@
+name: Deploy
+
+# GR-35: production deploys run migrations from CI, then release the API, then smoke-check it.
+# Off until the repository variable DEPLOY_ENABLED is 'true' (Settings > Secrets and variables > Actions).
+# Setup and the secrets it reads: docs/deploy.md.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time, never cancelled half-way through a migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  deploy:
+    name: Migrate, release, smoke check
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Holds the production secrets; add required reviewers here to approve each deploy by hand.
+    environment: production
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@guestrole/api...
+
+      # Migrations are additive (expand first, remove columns in a later release), so the API still running
+      # keeps working against the new schema until the new release replaces it.
+      - name: Run migrations on the production database
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          DATABASE_SSL: 'true'
+        run: |
+          test -n "$DATABASE_URL" || { echo "PRODUCTION_DATABASE_URL secret is missing"; exit 1; }
+          pnpm db:migrate
+
+      - name: Release the API (Render deploy hook or Railway)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL&ref=$COMMIT" > /dev/null
+          elif [ -n "$RAILWAY_TOKEN" ]; then
+            npx --yes @railway/cli@5.2.0 up --ci --service "${RAILWAY_SERVICE:-api}"
+          else
+            echo "Set RENDER_DEPLOY_HOOK_URL or RAILWAY_TOKEN in the production environment"; exit 1
+          fi
+
+      - name: Smoke check production
+        env:
+          API_URL: ${{ vars.PRODUCTION_API_URL }}
+          WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+          EXPECT_COMMIT: ${{ env.COMMIT }}
+          EXPECT_STRIPE_MODE: ${{ vars.EXPECT_STRIPE_MODE || 'test' }}
+          WAIT_SECONDS: '900'
+        run: node scripts/smoke.mjs

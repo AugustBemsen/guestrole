@@ -1,3 +1,4 @@
+import './config/check-env';
 import 'reflect-metadata';
 import './common/crud.setup';
 
