@@ -1,12 +1,12 @@
 import { Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { AccountDeletionService } from './account-deletion.service';
 import { CreatorAuthGuard, CurrentUser } from './auth.guard';
 import type { SessionUser } from './auth.service';
 
 /** C11 Settings: account deletion request (GR-26). */
 @Controller('creators/me/account')
-@UseGuards(CreatorAuthGuard, ThrottlerGuard)
+@UseGuards(CreatorAuthGuard)
 export class AccountController {
   constructor(private readonly deletion: AccountDeletionService) {}
 

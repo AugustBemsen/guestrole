@@ -31,7 +31,8 @@ export class PreviewEmailProvider extends EmailProvider {
         `${new Date().toISOString().replace(/[:.]/g, '-')}-${email.template}.html`,
       );
       await writeFile(file, email.html);
-      this.logger.log(`${email.template} "${email.subject}" written to ${file}`);
+      // Template only: subjects can carry names.
+      this.logger.log(`${email.template} written to ${file}`);
     }
     return { id };
   }

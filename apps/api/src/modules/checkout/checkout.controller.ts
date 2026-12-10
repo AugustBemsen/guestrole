@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { CurrentParticipant, ParticipantGuard } from '../participants/participant.guard';
 import { CheckoutService } from './checkout.service';
@@ -11,6 +12,8 @@ import { CheckoutService } from './checkout.service';
 export class CheckoutController {
   constructor(private readonly checkout: CheckoutService) {}
 
+  /** 20 checkouts an hour per IP (GR-34). */
+  @Throttle({ default: { limit: 20, ttl: 3600_000 } })
   @Post()
   @HttpCode(200)
   start(@CurrentParticipant() participantId: string) {

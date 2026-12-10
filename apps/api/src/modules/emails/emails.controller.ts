@@ -1,3 +1,4 @@
+import { SkipThrottle } from '@nestjs/throttler';
 import {
   BadRequestException,
   Controller,
@@ -21,6 +22,8 @@ const STATUS_BY_EVENT: Record<string, EmailStatus> = {
   'email.complained': EmailStatus.Complained,
 };
 
+// Webhooks retry in bursts and health checks poll: no rate limit (GR-34).
+@SkipThrottle()
 @Controller('emails')
 export class EmailsController {
   constructor(

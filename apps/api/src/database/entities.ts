@@ -1,3 +1,4 @@
+import { RateLimit } from '../common/rate-limit/rate-limit.entity';
 import { AdminAuditLog } from '../modules/admin/entities/admin-audit-log.entity';
 import { ActionToken } from '../modules/auth/entities/action-token.entity';
 import { Creator } from '../modules/creators/creator.entity';
@@ -28,6 +29,7 @@ import { User } from '../modules/users/entities/user.entity';
  * resolve even when no module has called forFeature() for a table yet.
  */
 export const ENTITIES = [
+  RateLimit,
   User,
   Creator,
   CreatorSlugHistory,

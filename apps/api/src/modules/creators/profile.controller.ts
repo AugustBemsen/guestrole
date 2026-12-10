@@ -9,7 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { CreatorAuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.service';
 import { AvatarConfirmDto, AvatarUploadDto, SlugQueryDto, UpdateProfileDto } from './profile.dto';
@@ -17,7 +17,7 @@ import { ProfileService } from './profile.service';
 
 /** The signed-in creator's own profile (GR-7, C06 and C11). */
 @Controller()
-@UseGuards(CreatorAuthGuard, ThrottlerGuard)
+@UseGuards(CreatorAuthGuard)
 export class ProfileController {
   constructor(private readonly profile: ProfileService) {}
 
@@ -38,6 +38,7 @@ export class ProfileController {
     return this.profile.slugAvailability(user.creator.id, query.slug);
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('creators/me/avatar/upload-url')
   avatarUpload(@CurrentUser() user: SessionUser, @Body() dto: AvatarUploadDto) {
     return this.profile.avatarUpload(user.creator.id, dto.mime, dto.sizeBytes);

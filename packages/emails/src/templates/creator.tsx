@@ -371,7 +371,9 @@ export type AdminAlertKind =
   | 'refund_failed'
   | 'dispute_opened'
   | 'late_payment'
-  | 'mystery_leak';
+  | 'mystery_leak'
+  | 'server_error'
+  | 'fee_read_failed';
 
 export interface AdminAlertData {
   kind: AdminAlertKind;
@@ -390,6 +392,8 @@ const ALERT_TITLES: Record<AdminAlertKind, string> = {
   dispute_opened: 'A dispute was opened',
   late_payment: 'A late payment needs a refund',
   mystery_leak: 'A mystery gift email was blocked',
+  server_error: 'The API answered a server error',
+  fee_read_failed: 'Stripe fees could not be read for an order',
 };
 
 export const adminAlertTitle = (kind: AdminAlertKind) => ALERT_TITLES[kind];

@@ -45,7 +45,8 @@
         "STORAGE_CREATE_BUCKETS",
         "JWT_SECRET",
         "COOKIE_SECURE",
-        "RATE_LIMIT_ENABLED"
+        "RATE_LIMIT_ENABLED",
+        "RATE_LIMIT_STORE"
       ]
     }
   }

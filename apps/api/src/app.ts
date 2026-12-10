@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { SafeLogger } from './common/safe-logger';
 
 export const GLOBAL_PREFIX = 'api';
 
@@ -15,9 +16,27 @@ export async function createApp(): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true,
     bufferLogs: false,
+    // Every log line goes through redactForLogs: no emails, object keys or tokens (GR-34).
+    logger: new SafeLogger(),
   });
   app.enableShutdownHooks();
-  app.use(helmet({ contentSecurityPolicy: false }));
+  // GR-34: the API serves JSON only, so the strictest policy fits: nothing may load, nothing may frame it.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'none'"],
+          formAction: ["'none'"],
+        },
+      },
+      strictTransportSecurity: { maxAge: 365 * 24 * 3600, includeSubDomains: true },
+      referrerPolicy: { policy: 'strict-origin' },
+      frameguard: { action: 'deny' },
+    }),
+  );
   app.use(cookieParser());
   // Real client IPs behind the load balancer, for rate limits.
   app.set('trust proxy', 1);

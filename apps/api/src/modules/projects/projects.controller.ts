@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -146,6 +147,7 @@ export class ProjectsController {
     await this.editor.deleteDraft(user.creator.id, projectId);
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post(':projectId/artwork/upload-url')
   artworkUpload(
     @CurrentUser() user: SessionUser,

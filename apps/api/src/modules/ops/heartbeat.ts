@@ -16,6 +16,8 @@ export const MONITORED_JOBS = {
   'earnings-notices': 26 * 3600_000,
   /** Hourly: C-E08 casting closes soon, C-E09 production reminders (GR-27). */
   'project-reminders': 3 * 3600_000,
+  /** Hourly: abandoned uploads (Q13, 7 days) and old rate-limit counters (GR-34). */
+  cleanup: 3 * 3600_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

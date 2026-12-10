@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { GiftCheckoutCancelDto, GiftCheckoutDto } from './gifts.dto';
 import { GiftsService } from './gifts.service';
 
@@ -11,7 +11,6 @@ const ONE_MINUTE = 60_000;
  * session, the management token proves the buyer. Rate limited per IP.
  */
 @Controller('gifts')
-@UseGuards(ThrottlerGuard)
 export class GiftsController {
   constructor(private readonly gifts: GiftsService) {}
 
