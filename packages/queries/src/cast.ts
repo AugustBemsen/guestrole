@@ -4,6 +4,7 @@ import type {
   CastMaterials,
   ReplacementRequestView,
   SignedUpload,
+  UpdateMediaLink,
 } from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CAST_QUERY_KEY } from './keys';
@@ -87,6 +88,14 @@ export function useSubmitCastReplacement(token: string) {
         `/cast/${enc(token)}/replacements/${enc(requestId)}/submit`,
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [...CAST_QUERY_KEY, token] }),
+  });
+}
+
+/** A cast update's media on the casting page: fetch a fresh 5-minute link at click time. */
+export function useCastUpdateMedia(token: string) {
+  return useMutation({
+    mutationFn: (updateId: string) =>
+      apiClient.get<UpdateMediaLink>(`/cast/${enc(token)}/updates/${enc(updateId)}/media`),
   });
 }
 

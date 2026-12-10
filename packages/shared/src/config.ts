@@ -99,6 +99,21 @@ export const REPLACEMENT_REASON_MAX_LENGTH = 500;
 export const EXPORT_URL_TTL_SECONDS = 15 * 60;
 export const EXPORT_RETENTION_SECONDS = 24 * 3600;
 
+/**
+ * Cast updates (GR-22): a message up to 2000 characters, plus an optional image (10 MB) or clip (mp4, 100 MB)
+ * in private media. Fans view media through a per-recipient `/u/{token}` link valid 30 days.
+ */
+export const UPDATE_BODY_MAX_LENGTH = 2000;
+export const UPDATE_MEDIA_RULES = {
+  image: { mimes: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 10 * 1024 * 1024 },
+  clip: { mimes: ['video/mp4'], maxBytes: 100 * 1024 * 1024 },
+} as const;
+export type UpdateMediaKind = keyof typeof UPDATE_MEDIA_RULES;
+export const UPDATE_MEDIA_LINK_TTL_DAYS = 30;
+/** Emails sent per run of the update delivery job; a failed delivery is retried this many times. */
+export const UPDATE_DELIVERY_BATCH_SIZE = 50;
+export const UPDATE_DELIVERY_MAX_ATTEMPTS = 5;
+
 /** Longest side of the private image preview, in pixels. */
 export const MEDIA_PREVIEW_MAX_PX = 800;
 

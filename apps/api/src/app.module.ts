@@ -21,6 +21,7 @@ import { OpsModule } from './modules/ops/ops.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { StripeModule } from './modules/stripe/stripe.module';
+import { UpdatesModule } from './modules/updates/updates.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
     ParticipantsModule,
     ParticipantAccessModule,
     MaterialsModule,
+    UpdatesModule,
     StripeModule,
     CheckoutModule,
     PaymentsModule,

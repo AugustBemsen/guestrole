@@ -23,7 +23,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_admin_audit_log_target" ON "admin_audit_log" ("target_type", "target_id") `,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."action_token_purpose" AS ENUM('verify_email', 'reset_password', 'refresh_session', 'order_view', 'participant_draft', 'gift_claim', 'replacement', 'participant_access')`,
+      `CREATE TYPE "public"."action_token_purpose" AS ENUM('verify_email', 'reset_password', 'refresh_session', 'order_view', 'participant_draft', 'gift_claim', 'replacement', 'participant_access', 'update_media')`,
     );
     await queryRunner.query(
       `CREATE TABLE "action_tokens" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "purpose" "public"."action_token_purpose" NOT NULL, "token_hash" character varying(64) NOT NULL, "subject_id" uuid NOT NULL, "expires_at" TIMESTAMP WITH TIME ZONE NOT NULL, "used_at" TIMESTAMP WITH TIME ZONE, "revoked_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_d29a2a18dc1b6b8abe2a151bea0" PRIMARY KEY ("id"))`,
@@ -250,13 +250,28 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TABLE "job_heartbeats" ("job" character varying(60) NOT NULL, "last_run_at" TIMESTAMP WITH TIME ZONE NOT NULL, "last_ok_at" TIMESTAMP WITH TIME ZONE, "last_error" text, CONSTRAINT "PK_03a9f7feb2af7b1419c22138854" PRIMARY KEY ("job"))`,
     );
     await queryRunner.query(
-      `CREATE TABLE "updates" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "project_id" uuid NOT NULL, "body" text NOT NULL, "media_key" text, "audience" jsonb NOT NULL DEFAULT '{}', CONSTRAINT "PK_6029912acac4189b62b8b57c880" PRIMARY KEY ("id"))`,
+      `CREATE TYPE "public"."update_status" AS ENUM('awaiting_media', 'sending', 'sent')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "updates" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "project_id" uuid NOT NULL, "idempotency_key" uuid NOT NULL, "body" text NOT NULL, "media_key" text, "media_kind" character varying(10), "media_mime" character varying(60), "media_size_bytes" bigint, "audience" jsonb NOT NULL DEFAULT '{}', "mystery_confirmed" boolean NOT NULL DEFAULT false, "status" "public"."update_status" NOT NULL DEFAULT 'sending', "sent_at" TIMESTAMP WITH TIME ZONE, "recipient_count" integer NOT NULL DEFAULT '0', CONSTRAINT "CHK_updates_media" CHECK (("media_key" IS NULL) = ("media_kind" IS NULL)), CONSTRAINT "PK_6029912acac4189b62b8b57c880" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_3b3f8709fd79cb8065572e9658" ON "updates" ("project_id") `,
     );
     await queryRunner.query(
-      `CREATE TABLE "update_deliveries" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "update_id" uuid NOT NULL, "participant_id" uuid NOT NULL, "email_event_id" uuid, "status" character varying(20) NOT NULL DEFAULT 'pending', CONSTRAINT "UQ_update_deliveries_update_participant" UNIQUE ("update_id", "participant_id"), CONSTRAINT "PK_9a62d696e6013172b814a14eb73" PRIMARY KEY ("id"))`,
+      `CREATE UNIQUE INDEX "UQ_updates_project_idempotency" ON "updates" ("project_id", "idempotency_key") `,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."update_delivery_status" AS ENUM('pending', 'sent', 'failed', 'skipped')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "update_deliveries" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "update_id" uuid NOT NULL, "participant_id" uuid NOT NULL, "email_event_id" uuid, "status" "public"."update_delivery_status" NOT NULL DEFAULT 'pending', "attempts" integer NOT NULL DEFAULT '0', "next_attempt_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "last_error" character varying(500), "sent_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "UQ_update_deliveries_update_participant" UNIQUE ("update_id", "participant_id"), CONSTRAINT "PK_9a62d696e6013172b814a14eb73" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_4ca7904e45bcd2e488cdbd1187" ON "update_deliveries" ("participant_id") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_update_deliveries_due" ON "update_deliveries" ("next_attempt_at") WHERE "status" = 'pending'`,
     );
     await queryRunner.query(
       `ALTER TABLE "creators" ADD CONSTRAINT "FK_864c435572b9eccb3e6d9e3fb0d" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
@@ -391,9 +406,14 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "creators" DROP CONSTRAINT "FK_864c435572b9eccb3e6d9e3fb0d"`,
     );
+    await queryRunner.query(`DROP INDEX "public"."IDX_update_deliveries_due"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_4ca7904e45bcd2e488cdbd1187"`);
     await queryRunner.query(`DROP TABLE "update_deliveries"`);
+    await queryRunner.query(`DROP TYPE "public"."update_delivery_status"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_updates_project_idempotency"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_3b3f8709fd79cb8065572e9658"`);
     await queryRunner.query(`DROP TABLE "updates"`);
+    await queryRunner.query(`DROP TYPE "public"."update_status"`);
     await queryRunner.query(`DROP TABLE "job_heartbeats"`);
     await queryRunner.query(`DROP TABLE "stripe_events"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_refunds_due"`);

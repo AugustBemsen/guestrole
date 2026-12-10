@@ -25,6 +25,8 @@ import {
   type CastConfirmedData,
   CastLink,
   type CastLinkData,
+  CastUpdate,
+  type CastUpdateData,
   ConfirmingPayment,
   type ConfirmingPaymentData,
   GiftProjectCancelled,
@@ -33,6 +35,7 @@ import {
   type InProductionData,
   PaymentNotCompleted,
   type PaymentNotCompletedData,
+  PersonalUpdate,
   ProjectCancelled,
   type ProjectCancelledData,
   RefundConfirmed,
@@ -70,6 +73,8 @@ export interface EmailTemplateData {
   P02: ReplacementReminderData;
   P03: ReplacementReceivedData;
   P04: InProductionData;
+  P05: CastUpdateData;
+  P06: CastUpdateData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
 
@@ -146,6 +151,16 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: ReplacementReceived,
   },
   P04: { version: 1, subject: () => 'We’re in production!', component: InProduction },
+  P05: {
+    version: 1,
+    subject: (d) => `A private Cast Update from ${d.creator}`,
+    component: CastUpdate,
+  },
+  P06: {
+    version: 1,
+    subject: (d) => `A personal update from ${d.creator}`,
+    component: PersonalUpdate,
+  },
 };
 
 export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];

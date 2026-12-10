@@ -8,6 +8,8 @@ export const MONITORED_JOBS = {
   'material-exports': 20 * 60_000,
   /** Every 10 minutes: expires replacement requests and sends reminders (GR-21). */
   replacements: 40 * 60_000,
+  /** Every 30 seconds: emails cast updates in batches of 50 (GR-22). */
+  'update-deliveries': 20 * 60_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

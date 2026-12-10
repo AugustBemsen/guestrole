@@ -13,3 +13,4 @@ export * from './projects';
 export * from './casting';
 export * from './home';
 export * from './materials';
+export * from './updates';

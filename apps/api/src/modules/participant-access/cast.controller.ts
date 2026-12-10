@@ -65,6 +65,17 @@ export class CastController {
     return this.cast.confirmUpload(participantId, dto.materialId);
   }
 
+  /** A cast update's private media (GR-22), only for an update this fan received: a 5-minute inline link. */
+  @Get(':token/updates/:updateId/media')
+  @UseGuards(CastLinkGuard)
+  @Throttle({ default: { limit: 30, ttl: ONE_MINUTE } })
+  updateMedia(
+    @CurrentParticipant() participantId: string,
+    @Param('updateId', ParseUUIDPipe) updateId: string,
+  ) {
+    return this.cast.updateMedia(participantId, updateId);
+  }
+
   /** F04 replacement variant (GR-21): `/cast/{token}?request={id}`. */
   @Get(':token/replacements/:requestId')
   @UseGuards(CastLinkGuard)

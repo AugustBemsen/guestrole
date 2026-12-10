@@ -315,3 +315,84 @@ export function ReplacementReceived({ project }: ReplacementReceivedData) {
     </TransactionalLayout>
   );
 }
+
+export interface CastUpdateData {
+  creator: string;
+  project: string;
+  /** The creator's message as typed; line breaks become paragraphs. */
+  message: string;
+  /** The recipient's own `/u/{token}` viewer link (30 days), when the update has media. Never an attachment. */
+  mediaUrl: string | null;
+  mediaKind: 'image' | 'clip' | null;
+  /** The fan's secure casting page (GR-53). */
+  castUrl: string;
+  brand?: EmailBrand;
+}
+
+function UpdateBody({
+  message,
+  mediaUrl,
+  mediaKind,
+  castUrl,
+  closing,
+}: CastUpdateData & { closing: string }) {
+  return (
+    <>
+      {message
+        .split(/\n{2,}|\r\n\r\n/)
+        .filter((p) => p.trim())
+        .map((p, i) => (
+          <P key={i}>{p.trim()}</P>
+        ))}
+      {mediaUrl && (
+        <P>
+          {mediaKind === 'clip'
+            ? 'There is a private clip with this update'
+            : 'There is a private image with this update'}
+          : <Link href={mediaUrl}>view it here</Link>. The link is just for you and works for 30
+          days.
+        </P>
+      )}
+      <P>{closing}</P>
+      <P>
+        Your casting page: <Link href={castUrl}>{castUrl}</Link>
+      </P>
+    </>
+  );
+}
+
+/** P05: a private update to the whole cast. No role name or role artwork: a recipient may be a mystery gift. */
+export function CastUpdate(data: CastUpdateData) {
+  return (
+    <ActionLayout
+      preview={`A private Cast Update from ${data.creator} for ${data.project}.`}
+      heading={`A private Cast Update from ${data.creator}`}
+      brand={data.brand}
+      action={
+        data.mediaUrl
+          ? { label: 'View private media', url: data.mediaUrl }
+          : { label: 'Open your casting page', url: data.castUrl }
+      }
+    >
+      <UpdateBody {...data} closing="This update is exclusively for the cast." />
+    </ActionLayout>
+  );
+}
+
+/** P06: a private update to selected roles or spots. Same secrecy rules as P05. */
+export function PersonalUpdate(data: CastUpdateData) {
+  return (
+    <ActionLayout
+      preview={`A personal update from ${data.creator} for ${data.project}.`}
+      heading={`A personal update from ${data.creator}`}
+      brand={data.brand}
+      action={
+        data.mediaUrl
+          ? { label: 'View private media', url: data.mediaUrl }
+          : { label: 'Open your casting page', url: data.castUrl }
+      }
+    >
+      <UpdateBody {...data} closing="This update was sent specifically to you." />
+    </ActionLayout>
+  );
+}

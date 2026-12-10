@@ -1,0 +1,52 @@
+meta {
+  name: Send update
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/updates
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "idempotencyKey": "{{$randomUUID}}",
+    "body": "We wrapped the warehouse scene today! Your faces are already in the first cut.",
+    "audience": { "type": "all" },
+    "mysteryConfirmed": true
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("updateId", res.body.update.id);
+}
+
+tests {
+  test("starts sending, or explains why not", function () {
+    expect([201, 400, 401, 403, 404, 409, 422]).to.include(res.status);
+    if (res.status === 201) {
+      expect(["sending", "awaiting_media"]).to.include(res.body.update.status);
+      expect(res.body.update.recipientCount).to.be.a("number");
+    }
+    if (res.status === 409) expect(res.body.error).to.equal("updates_locked");
+    if (res.status === 422) {
+      expect(["mystery_confirmation_required", "no_recipients", "unknown_role", "unknown_spot", "unsupported_media", "media_too_large"]).to.include(res.body.error);
+    }
+  });
+}
+
+docs {
+  `audience`: `{ "type": "all" }` or `{ "type": "selected", "roles": [{ "roleId": "…", "spots": [1, 3] }] }`
+  (omit `spots` for every spot of the role). `body` up to 2000 characters. `idempotencyKey`: a fresh UUID per Send
+  click; sending it again returns the same update (and a fresh upload URL while media is awaited).
+
+  With media, add `"media": { "mime": "image/jpeg", "sizeBytes": 12345 }` (jpeg, png, webp ≤ 10 MB; mp4 ≤ 100 MB):
+  the answer has `upload` (signed PUT, 10 minutes) and status `awaiting_media`. PUT the file, then Confirm media.
+  Text-only updates start sending at once (`upload: null`).
+}

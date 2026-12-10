@@ -17,6 +17,11 @@ export interface SendEmailInput<K extends EmailTemplateId> {
   data: EmailTemplateData[K];
   /** Unique per logical email, for example `order:{id}:F01`. Retries with it never send twice. */
   idempotencyKey: string;
+  /**
+   * Send again when the earlier email with this key failed for good (a later job run retrying it, GR-22).
+   * Without it a failed key stays failed.
+   */
+  retryFailed?: boolean;
 }
 
 /** SHA-256 of the lowercased, trimmed address. Logs and tables keep this, never the email. */
@@ -58,9 +63,24 @@ export class EmailService {
       .orIgnore() // ON CONFLICT DO NOTHING
       .returning('id')
       .execute();
-    const id = (inserted.raw as { id: string }[])[0]?.id;
+    let id = (inserted.raw as { id: string }[])[0]?.id;
+    let previousAttempts = 0;
     if (!id) {
-      return this.events.findOneByOrFail({ idempotencyKey: input.idempotencyKey });
+      const existing = await this.events.findOneByOrFail({ idempotencyKey: input.idempotencyKey });
+      if (!input.retryFailed || existing.status !== EmailStatus.Failed) return existing;
+      // Claim the failed row so two retries never both send.
+      const claimed = await this.events
+        .createQueryBuilder()
+        .update(EmailEvent)
+        .set({ status: EmailStatus.Queued, templateVersion: rendered.version })
+        .where('id = :id AND status = :failed', { id: existing.id, failed: EmailStatus.Failed })
+        .returning('id')
+        .execute();
+      if (!(claimed.raw as { id: string }[])[0]) {
+        return this.events.findOneByOrFail({ id: existing.id });
+      }
+      id = existing.id;
+      previousAttempts = existing.attempts;
     }
 
     let attempts = 0;
@@ -80,7 +100,7 @@ export class EmailService {
         await this.events.update(id, {
           status: EmailStatus.Sent,
           providerMessageId,
-          attempts,
+          attempts: previousAttempts + attempts,
           lastError: null,
         });
         return this.events.findOneByOrFail({ id });
@@ -92,7 +112,11 @@ export class EmailService {
       }
     }
 
-    await this.events.update(id, { status: EmailStatus.Failed, attempts, lastError });
+    await this.events.update(id, {
+      status: EmailStatus.Failed,
+      attempts: previousAttempts + attempts,
+      lastError,
+    });
     // Admin alert. No Sentry yet: this log line is the alert until it is added.
     this.logger.error(
       `ALERT email_failed event=${id} template=${input.template} key=${input.idempotencyKey} attempts=${attempts}: ${lastError}`,

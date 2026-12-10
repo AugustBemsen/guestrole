@@ -1,0 +1,32 @@
+meta {
+  name: Audience
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/updates/audience
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("lists roles and spots, never people", function () {
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.total).to.be.a("number");
+      expect(res.body.hasGiftRecipients).to.be.a("boolean");
+      expect(res.body.roles).to.be.an("array");
+      expect(JSON.stringify(res.body)).to.not.include("@");
+    }
+  });
+}
+
+docs {
+  Roles and spot numbers with a paid cast member (gifts once claimed). `hasGiftRecipients`: show the required
+  "this doesn't reveal anyone's role" checkbox when the chosen audience includes a spot with `isGift: true`.
+}

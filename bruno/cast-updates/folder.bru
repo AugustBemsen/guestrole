@@ -1,0 +1,14 @@
+meta {
+  name: Cast updates
+  seq: 17
+}
+
+docs {
+  C12 Cast updates (GR-22). Signed-in creator, own project only (another creator's answers 404). Updates go to
+  all paid cast or chosen roles and spot numbers, never to people by name. Sending is possible while casting is
+  open or in production (409 `updates_locked` otherwise). The delivery job emails P05 (all cast) or P06 (selected)
+  in batches of 50 and retries failures up to 5 times.
+
+  Set `projectId`. `updateId` is set by Send update. `updateMediaToken` is the `/u/{token}` value from a P05/P06
+  email with media.
+}
