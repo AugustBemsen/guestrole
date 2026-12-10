@@ -1,0 +1,33 @@
+meta {
+  name: Confirm avatar
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/creators/me/avatar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "key": "pa/avatars/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000"
+  }
+}
+
+tests {
+  test("refuses a key outside your own avatar folder", function () {
+    expect([401, 403, 422]).to.include(res.status);
+    if (res.status === 422) expect(res.body.error).to.equal("not_your_upload");
+  });
+}
+
+docs {
+  Checks the uploaded bytes really are an image (422 `file_type_mismatch` deletes the file, 422 `not_uploaded` if
+  nothing is there), sets it as the avatar and deletes the previous one. Answers the profile.
+}

@@ -1,0 +1,16 @@
+meta {
+  name: Profile
+  seq: 12
+}
+
+docs {
+  The signed-in creator's own profile and public URL slug (GR-7, C06 setup and C11 settings).
+
+  Slug rules: 3 to 30 of a-z, 0-9 and `-`, starting with a letter and not ending with `-`. Route words and brand
+  words (admin, studio, cast, support, ...) are reserved. A slug is taken if another creator has it now, had it
+  before (old URLs keep redirecting), or deleted their account with it. Your own current and past slugs are yours.
+
+  Verified email required (403 `email_not_verified` before that), like the rest of the studio.
+
+  The first save marks the profile complete and sends the welcome email (C-E04) once.
+}

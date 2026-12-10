@@ -1,0 +1,39 @@
+meta {
+  name: Update profile
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/creators/me/profile
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "slug": "admin",
+    "displayName": "Bruno Creator",
+    "bio": "Indie filmmaker.",
+    "links": [{ "label": "Instagram", "url": "https://instagram.com/example" }]
+  }
+}
+
+tests {
+  test("refuses a reserved slug with 422 slug_reserved", function () {
+    expect([401, 403, 422]).to.include(res.status);
+    if (res.status === 422) expect(res.body.error).to.equal("slug_reserved");
+  });
+}
+
+docs {
+  Full save of C06 or C11: `slug` and `displayName` are required; omit `bio` or `links` to keep them, `bio: null`
+  clears it. Errors: 422 `slug_invalid` or `slug_reserved`, 409 `slug_taken`, 400 validation (bio over 280, more
+  than 5 links, non-http URL). Changing the slug keeps the old one redirecting to you (see the public casting page).
+
+  This request sends a reserved slug so running the collection never changes your profile.
+}

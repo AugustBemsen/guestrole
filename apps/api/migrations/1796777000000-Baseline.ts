@@ -35,7 +35,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE UNIQUE INDEX "IDX_97672ac88f789774dd47f7c8be" ON "users" ("email") `,
     );
     await queryRunner.query(
-      `CREATE TABLE "creators" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "user_id" uuid NOT NULL, "slug" character varying(40), "display_name" character varying(120) NOT NULL, "avatar_key" text, "bio" text, "links" jsonb NOT NULL DEFAULT '[]', "stripe_account_id" character varying(64), "stripe_ready" boolean NOT NULL DEFAULT false, "stripe_requirements_due" jsonb NOT NULL DEFAULT '[]', "stripe_requirements_emailed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_864c435572b9eccb3e6d9e3fb0" UNIQUE ("user_id"), CONSTRAINT "CHK_creators_slug_format" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'), CONSTRAINT "PK_b27dd693f7df17bbfc21f00166a" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "creators" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "user_id" uuid NOT NULL, "slug" character varying(40), "display_name" character varying(120) NOT NULL, "avatar_key" text, "bio" text, "links" jsonb NOT NULL DEFAULT '[]', "profile_completed_at" TIMESTAMP WITH TIME ZONE, "stripe_account_id" character varying(64), "stripe_ready" boolean NOT NULL DEFAULT false, "stripe_requirements_due" jsonb NOT NULL DEFAULT '[]', "stripe_requirements_emailed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_864c435572b9eccb3e6d9e3fb0" UNIQUE ("user_id"), CONSTRAINT "CHK_creators_slug_format" CHECK ("slug" ~ '^[a-z][a-z0-9-]{1,28}[a-z0-9]$'), CONSTRAINT "PK_b27dd693f7df17bbfc21f00166a" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_5d0c29cb6412776aa03b3c4846" ON "creators" ("created_at") `,
@@ -48,6 +48,15 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "UQ_creators_stripe_account" ON "creators" ("stripe_account_id") WHERE "stripe_account_id" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "creator_slug_history" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "old_slug" character varying(40) NOT NULL, "creator_id" uuid NOT NULL, CONSTRAINT "PK_aff86ba0ce675d91b362012c46b" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_8f0b8fbf7ed74792bd6374b281" ON "creator_slug_history" ("old_slug") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_af90ad4fde5ac85088947f9275" ON "creator_slug_history" ("creator_id") `,
     );
     await queryRunner.query(
       `CREATE TABLE "domain_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "type" character varying(80) NOT NULL, "aggregate_type" character varying(40) NOT NULL, "aggregate_id" uuid NOT NULL, "payload" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "processed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_66e0920a32dda3a89b46ee7a981" PRIMARY KEY ("id"))`,
@@ -204,6 +213,9 @@ export class Baseline1796777000000 implements MigrationInterface {
       `ALTER TABLE "creators" ADD CONSTRAINT "FK_864c435572b9eccb3e6d9e3fb0d" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "creator_slug_history" ADD CONSTRAINT "FK_af90ad4fde5ac85088947f92756" FOREIGN KEY ("creator_id") REFERENCES "creators"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "projects" ADD CONSTRAINT "FK_4b86fad39217ca10aace123c7bd" FOREIGN KEY ("creator_id") REFERENCES "creators"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
@@ -301,6 +313,9 @@ export class Baseline1796777000000 implements MigrationInterface {
       `ALTER TABLE "projects" DROP CONSTRAINT "FK_4b86fad39217ca10aace123c7bd"`,
     );
     await queryRunner.query(
+      `ALTER TABLE "creator_slug_history" DROP CONSTRAINT "FK_af90ad4fde5ac85088947f92756"`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "creators" DROP CONSTRAINT "FK_864c435572b9eccb3e6d9e3fb0d"`,
     );
     await queryRunner.query(`DROP TABLE "update_deliveries"`);
@@ -354,6 +369,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_domain_events_unprocessed"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_domain_events_aggregate"`);
     await queryRunner.query(`DROP TABLE "domain_events"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_af90ad4fde5ac85088947f9275"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_8f0b8fbf7ed74792bd6374b281"`);
+    await queryRunner.query(`DROP TABLE "creator_slug_history"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_creators_stripe_account"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_3c684201387598116a47fed23c"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_cd245499c28d4a0235ff5ec738"`);

@@ -1,0 +1,22 @@
+meta {
+  name: Remove avatar
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/creators/me/avatar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("clears the avatar", function () {
+    expect([200, 401, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.avatarUrl).to.equal(null);
+  });
+}
