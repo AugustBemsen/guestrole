@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import '../src/common/crud.setup';
 import type { INestApplication } from '@nestjs/common';
-import { ActionTokenPurpose } from '@guestrole/shared';
+import { ActionTokenPurpose, REFRESH_REUSE_GRACE_SECONDS } from '@guestrole/shared';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -221,10 +221,75 @@ describe('creator auth (e2e)', () => {
     const second = cookies(rotated);
     await request(server()).get('/api/auth/me').set('Cookie', second).expect(200);
 
-    // Replaying the first refresh token looks like theft: every session ends.
+    // Replaying the first refresh token after the grace window looks like theft: every session ends.
+    await ageUsedRefreshTokens(REFRESH_REUSE_GRACE_SECONDS + 1);
     await request(server()).post('/api/auth/refresh').set('Cookie', first).expect(401);
     await request(server()).get('/api/auth/me').set('Cookie', second).expect(401);
     await request(server()).post('/api/auth/refresh').set('Cookie', second).expect(401);
+  });
+
+  /** Moves every used refresh token's use back in time, as if the grace window had passed. */
+  async function ageUsedRefreshTokens(seconds: number) {
+    await db.query(
+      `UPDATE action_tokens SET used_at = used_at - make_interval(secs => $1)
+       WHERE purpose = 'refresh_session' AND used_at IS NOT NULL`,
+      [seconds],
+    );
+  }
+
+  describe('two tabs refreshing at once (GR-54)', () => {
+    it('both get a session instead of signing the creator out everywhere', async () => {
+      const { res } = await register();
+      const first = cookies(res);
+      const both = await Promise.all(
+        [1, 2].map(() => request(server()).post('/api/auth/refresh').set('Cookie', first)),
+      );
+      expect(both.map((r) => r.status)).toEqual([200, 200]);
+      for (const r of both) {
+        await request(server()).get('/api/auth/me').set('Cookie', cookies(r)).expect(200);
+        await request(server()).post('/api/auth/refresh').set('Cookie', cookies(r)).expect(200);
+      }
+    });
+
+    it('a just-rotated token works again inside the window, never after it', async () => {
+      const { res } = await register();
+      const first = cookies(res);
+      await request(server()).post('/api/auth/refresh').set('Cookie', first).expect(200);
+      await request(server()).post('/api/auth/refresh').set('Cookie', first).expect(200);
+      await ageUsedRefreshTokens(REFRESH_REUSE_GRACE_SECONDS + 1);
+      await request(server()).post('/api/auth/refresh').set('Cookie', first).expect(401);
+    });
+
+    it('logout closes the window: the logged-out token never refreshes', async () => {
+      const { res } = await register();
+      const first = cookies(res);
+      const rotated = await request(server())
+        .post('/api/auth/refresh')
+        .set('Cookie', first)
+        .expect(200);
+      await request(server()).post('/api/auth/logout').set('Cookie', cookies(rotated)).expect(200);
+      await request(server()).post('/api/auth/refresh').set('Cookie', cookies(rotated)).expect(401);
+      // The token rotated a moment ago led to the session that just logged out: it can't reopen one.
+      await request(server()).post('/api/auth/refresh').set('Cookie', first).expect(401);
+    });
+
+    it('a password change closes the window for every earlier token', async () => {
+      const { email, res } = await register();
+      await db.query(`UPDATE users SET email_verified_at = now() WHERE email = $1`, [email]);
+      const first = cookies(res);
+      const rotated = await request(server())
+        .post('/api/auth/refresh')
+        .set('Cookie', first)
+        .expect(200);
+      await request(server())
+        .post('/api/auth/password')
+        .set('Cookie', cookies(rotated))
+        .send({ currentPassword: PASSWORD, newPassword: `${PASSWORD}-new` })
+        .expect(200);
+      // Within seconds of its rotation, but the password change revoked it.
+      await request(server()).post('/api/auth/refresh').set('Cookie', first).expect(401);
+      await request(server()).post('/api/auth/refresh').set('Cookie', cookies(rotated)).expect(401);
+    });
   });
 
   it('logs out by revoking the refresh token and clearing cookies', async () => {

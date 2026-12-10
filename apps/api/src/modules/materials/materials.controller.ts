@@ -67,7 +67,11 @@ export class MaterialsController {
 
   @Post(':id/confirm')
   @HttpCode(200)
-  confirm(@CurrentParticipant() participantId: string, @Param('id', ParseUUIDPipe) id: string) {
+  async confirm(
+    @CurrentParticipant() participantId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    await this.participants.assertDraftEditable(participantId);
     return this.media.confirmUpload(id, participantId);
   }
 

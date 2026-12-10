@@ -159,6 +159,8 @@ export const VERIFY_EMAIL_TTL_SECONDS = 24 * 3600;
 export const RESET_PASSWORD_TTL_SECONDS = 3600;
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 3600;
+/** A just-rotated refresh token still works this long (two tabs refreshing at once); then reuse means theft. */
+export const REFRESH_REUSE_GRACE_SECONDS = 30;
 export const VERIFY_RESEND_MAX_PER_HOUR = 3;
 
 /** Fan participant drafts (GR-13): the draft link and cookie last 2 hours. */

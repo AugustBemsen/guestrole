@@ -182,7 +182,69 @@ describe('private media storage (e2e)', () => {
     await request(server)
       .get(`/api/materials/${id}/download`)
       .set('X-Participant-Token', other.token)
+      .expect(404);
+  });
+
+  it("answers 404, not 403, for another owner's file, whatever its state (GR-54)", async () => {
+    const server = app.getHttpServer();
+    const { token } = await participantWithToken();
+    const other = await participantWithToken();
+    // Unconfirmed (unverified) upload: the owner sees not_available, a stranger sees nothing.
+    const id = await upload(token, jpeg, 'image/jpeg');
+    const owner = await request(server)
+      .get(`/api/materials/${id}/download`)
+      .set('X-Participant-Token', token)
       .expect(403);
+    expect(owner.body.error).toBe('not_available');
+    const stranger = await request(server)
+      .get(`/api/materials/${id}/download`)
+      .set('X-Participant-Token', other.token)
+      .expect(404);
+    expect(JSON.stringify(stranger.body)).not.toContain('not_available');
+    await expect(
+      app.get(MediaService).createDownloadUrl(id, { kind: 'creator', creatorId: other.creator.id }),
+    ).rejects.toMatchObject({ status: 404 });
+    // A random id and a foreign id answer the same way.
+    await request(server)
+      .get('/api/materials/00000000-0000-4000-8000-000000000000/download')
+      .set('X-Participant-Token', other.token)
+      .expect(404);
+  });
+
+  it('keeps one live file per slot and rising versions when confirms race (GR-54)', async () => {
+    const server = app.getHttpServer();
+    const { participant, token } = await participantWithToken();
+    const confirm = (id: string) =>
+      request(server).post(`/api/materials/${id}/confirm`).set('X-Participant-Token', token);
+    const live = () =>
+      db.query<{ version: number; access_state: string }[]>(
+        `SELECT version, access_state FROM materials
+          WHERE participant_id = $1 AND verified_at IS NOT NULL ORDER BY version`,
+        [participant.id],
+      );
+
+    // Three different uploads to one slot, confirmed at once.
+    const ids = await Promise.all([1, 2, 3].map(() => upload(token, jpeg, 'image/jpeg')));
+    const first = await Promise.all(ids.map(confirm));
+    expect(first.map((r) => r.status)).toEqual([200, 200, 200]);
+    let rows = await live();
+    expect(rows.map((r) => r.version)).toEqual([1, 2, 3]);
+    expect(rows.filter((r) => r.access_state === MaterialAccessState.PendingPayment)).toHaveLength(
+      1,
+    );
+
+    // The same upload confirmed five times at once: one new version, every answer agrees.
+    const again = await upload(token, jpeg, 'image/jpeg');
+    const same = await Promise.all([1, 2, 3, 4, 5].map(() => confirm(again)));
+    expect(new Set(same.map((r) => `${r.status}:${r.body.version}`))).toEqual(new Set(['200:4']));
+    rows = await live();
+    expect(rows.map((r) => r.version)).toEqual([1, 2, 3, 4]);
+    expect(rows.map((r) => r.access_state)).toEqual([
+      MaterialAccessState.Superseded,
+      MaterialAccessState.Superseded,
+      MaterialAccessState.Superseded,
+      MaterialAccessState.PendingPayment,
+    ]);
   });
 
   it('denies the creator until the order is paid and consented', async () => {
