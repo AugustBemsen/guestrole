@@ -57,3 +57,13 @@ export function slugCandidates(displayName: string, tries = 5): string[] {
   while (out.length < tries) out.push(`${base}-${randomBytes(3).toString('hex')}`);
   return out;
 }
+
+/**
+ * Public role page `/{slug}/{projectId}/roles/{roleId}`. Throws without a
+ * slug rather than emit `//{projectId}/...`, which browsers read as a link to
+ * another host. Publishing requires a slug, so this only fires on bad data.
+ */
+export function rolePagePath(slug: string | null, projectId: string, roleId: string): string {
+  if (!slug || !SLUG_PATTERN.test(slug)) throw new Error('Creator has no valid public slug');
+  return `/${slug}/${projectId}/roles/${roleId}`;
+}

@@ -87,3 +87,14 @@ export const STANDARD_PHOTO_SLOTS: readonly MaterialSlot[] = [
   },
   { slot: 'photo_full_body', label: 'Full body, standing', kind: 'photo', required: false },
 ];
+
+/** Checkout (GR-14). Commission in basis points so the math stays in integers: round(gross * 1000 / 10000). */
+export const COMMISSION_BPS = 1000;
+/** How long the fan has to pay on Stripe Checkout (P1 default: 30 minutes, the Stripe minimum). */
+export const RESERVATION_TTL_MINUTES = 30;
+/** Added to the Stripe expiry so session creation a moment after the reservation still meets Stripe's 30 minute minimum. */
+export const CHECKOUT_CREATE_GRACE_SECONDS = 60;
+/** The spot stays held this long after the Stripe session expires, so a payment completed at the last second is not oversold. */
+export const RESERVATION_WEBHOOK_GRACE_SECONDS = 5 * 60;
+/** Order status link (F06) in the Stripe success URL and the confirmation email. */
+export const ORDER_VIEW_TTL_SECONDS = 180 * 24 * 3600;

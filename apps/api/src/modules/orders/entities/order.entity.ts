@@ -3,6 +3,7 @@ import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { CoreEntity } from '../../../common/core.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { Spot } from '../../roles/entities/spot.entity';
+import { Participant } from './participant.entity';
 
 /** Immutable copy of the role as the buyer saw it at checkout. */
 export interface RoleSnapshot {
@@ -48,6 +49,19 @@ export class Order extends CoreEntity {
   @ManyToOne(() => Spot, { onDelete: 'RESTRICT' })
   @JoinColumn()
   spot?: Spot;
+
+  /**
+   * The draft this order was started from. Fulfilment links the cast record
+   * through it, so a payment that lands after the fan moved on to a newer
+   * order is still matched to them (GR-15).
+   */
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  participantId!: string | null;
+
+  @ManyToOne(() => Participant, { onDelete: 'SET NULL' })
+  @JoinColumn()
+  participant?: Participant | null;
 
   @Column({ default: false })
   isGift!: boolean;

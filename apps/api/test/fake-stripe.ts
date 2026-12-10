@@ -1,0 +1,94 @@
+import { vi } from 'vitest';
+import type {
+  CheckoutSession,
+  CheckoutSessionInput,
+  ConnectAccount,
+  StripeGateway,
+} from '../src/modules/stripe/stripe.gateway';
+import { uniq } from './fixtures';
+
+/** In-memory Stripe: no network, no keys. Accounts start in onboarding. */
+export class FakeStripe {
+  accounts = new Map<string, ConnectAccount>();
+  created = 0;
+
+  sessions = new Map<string, CheckoutSession & { input: CheckoutSessionInput }>();
+  /** Set to make the next createCheckoutSession call fail. */
+  failNextSession = false;
+  expired: string[] = [];
+
+  install(gateway: StripeGateway) {
+    vi.spyOn(gateway, 'createCheckoutSession').mockImplementation(async (input) => {
+      if (this.failNextSession) {
+        this.failNextSession = false;
+        throw new Error('Stripe is down');
+      }
+      const id = uniq('cs_test_');
+      const session = {
+        id,
+        url: `https://checkout.stripe.test/c/pay/${id}`,
+        status: 'open',
+        paymentStatus: 'unpaid',
+        expiresAt: input.expiresAt,
+        input,
+      };
+      this.sessions.set(id, session);
+      return session;
+    });
+    vi.spyOn(gateway, 'retrieveCheckoutSession').mockImplementation(async (id) => {
+      const session = this.sessions.get(id);
+      if (!session) throw new Error('No such session');
+      return session;
+    });
+    vi.spyOn(gateway, 'expireCheckoutSession').mockImplementation(async (id) => {
+      const session = this.sessions.get(id);
+      // Like Stripe: a paid (complete) session can't be expired.
+      if (session?.status === 'complete') {
+        throw new Error('Only Checkout Sessions with a status in [open] can be expired.');
+      }
+      if (session && session.status === 'open') session.status = 'expired';
+      this.expired.push(id);
+    });
+    vi.spyOn(gateway, 'createExpressAccount').mockImplementation(async () => {
+      // Simulate Stripe latency so concurrent starts overlap.
+      await new Promise((r) => setTimeout(r, 30));
+      this.created++;
+      const account: ConnectAccount = {
+        id: uniq('acct_'),
+        detailsSubmitted: false,
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        transfers: 'inactive',
+        currentlyDue: ['external_account'],
+        pastDue: [],
+        disabledReason: null,
+      };
+      this.accounts.set(account.id, account);
+      return account;
+    });
+    vi.spyOn(gateway, 'retrieveAccount').mockImplementation(async (id) => {
+      const account = this.accounts.get(id);
+      if (!account) throw new Error('No such account');
+      return account;
+    });
+    vi.spyOn(gateway, 'createOnboardingLink').mockImplementation(async (id, urls) => ({
+      url: `https://connect.stripe.test/setup/${id}?return=${encodeURIComponent(urls.returnUrl)}`,
+      expiresAt: new Date(Date.now() + 300_000),
+    }));
+    vi.spyOn(gateway, 'createDashboardLink').mockImplementation(async (id) => ({
+      url: `https://connect.stripe.test/express/${id}`,
+    }));
+  }
+
+  complete(id: string) {
+    const account = this.accounts.get(id)!;
+    Object.assign(account, {
+      detailsSubmitted: true,
+      chargesEnabled: true,
+      payoutsEnabled: true,
+      transfers: 'active',
+      currentlyDue: [],
+    });
+    return account;
+  }
+}

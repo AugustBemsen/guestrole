@@ -1,11 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { PaymentStatus, ProjectStatus, SpotState } from '@guestrole/shared';
+import {
+  CONSENT_VERSION,
+  MaterialAccessState,
+  PaymentStatus,
+  ProjectStatus,
+  REFUND_POLICY_VERSION,
+  SpotState,
+  STANDARD_PHOTO_SLOTS,
+} from '@guestrole/shared';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { DataSource, type EntityManager } from 'typeorm';
 import { Creator } from '../src/modules/creators/creator.entity';
+import { Material } from '../src/modules/materials/entities/material.entity';
+import { Consent } from '../src/modules/orders/entities/consent.entity';
 import { Order } from '../src/modules/orders/entities/order.entity';
+import { Participant } from '../src/modules/orders/entities/participant.entity';
 import { Project } from '../src/modules/projects/entities/project.entity';
 import { Role } from '../src/modules/roles/entities/role.entity';
 import { Spot } from '../src/modules/roles/entities/spot.entity';
@@ -134,3 +145,39 @@ export const ALL_CONSENTS = {
   aiDisclosure: true,
   refundPolicy: true,
 };
+
+/**
+ * A participant draft ready for checkout, written straight to the DB (selfie, optional angles
+ * verified photos and full consent), so concurrency tests skip the uploads.
+ */
+export async function makeCompleteParticipant(
+  db: Db,
+  role: Role,
+  email = `${uniq('fan')}@test.local`,
+) {
+  const participant = await db.getRepository(Participant).save({
+    roleId: role.id,
+    name: 'Test Fan',
+    email,
+  });
+  await db.getRepository(Material).insert(
+    STANDARD_PHOTO_SLOTS.map((s) => ({
+      participantId: participant.id,
+      slot: s.slot,
+      objectKey: `private/test/${uniq()}`,
+      mime: 'image/jpeg',
+      sizeBytes: 1000,
+      verifiedAt: new Date(),
+      accessState: MaterialAccessState.PendingPayment,
+    })),
+  );
+  const consent = await db.getRepository(Consent).save({
+    participantId: participant.id,
+    consentVersion: CONSENT_VERSION,
+    scopes: { likeness: true, voice: false, training: false, aiDisclosure: true },
+    age18Plus: true,
+    acceptedRefundPolicyVersion: REFUND_POLICY_VERSION,
+  });
+  await db.getRepository(Participant).update(participant.id, { consentId: consent.id });
+  return participant;
+}
