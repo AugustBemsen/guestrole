@@ -17,6 +17,12 @@ export class Baseline1796777000000 implements MigrationInterface {
               FROM generate_series(1, 8)
         $$`);
     await queryRunner.query(
+      `CREATE UNLOGGED TABLE "rate_limits" ("key" text NOT NULL, "hits" integer NOT NULL, "expires_at" TIMESTAMP WITH TIME ZONE NOT NULL, "blocked_until" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_8cb6aa4831e3e775ccf370521db" PRIMARY KEY ("key"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_rate_limits_expires_at" ON "rate_limits" ("expires_at") `,
+    );
+    await queryRunner.query(
       `CREATE TABLE "admin_audit_log" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "admin_user_id" uuid NOT NULL, "action" character varying(60) NOT NULL, "target_type" character varying(40) NOT NULL, "target_id" uuid NOT NULL, "reason" text, "details" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_9425be48a9c753f5753017c61b2" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
@@ -551,6 +557,8 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_admin_audit_log_target"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_admin_audit_log_admin"`);
     await queryRunner.query(`DROP TABLE "admin_audit_log"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_rate_limits_expires_at"`);
+    await queryRunner.query(`DROP TABLE "rate_limits"`);
     await queryRunner.query(`DROP FUNCTION gen_short_id()`);
   }
 }
