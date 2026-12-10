@@ -114,16 +114,28 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(`CREATE INDEX "IDX_spots_role_state" ON "spots" ("role_id", "state") `);
     await queryRunner.query(
+      `CREATE TYPE "public"."materials_status" AS ENUM('incomplete', 'submitted', 'replacement_requested')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "participants" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "order_id" uuid, "name" character varying(120), "email" character varying(320), "email_verified_at" TIMESTAMP WITH TIME ZONE, "materials_status" "public"."materials_status" NOT NULL DEFAULT 'incomplete', "consent_id" uuid, CONSTRAINT "REL_a4de504482b1a22228f331fccf" UNIQUE ("order_id"), CONSTRAINT "PK_1cda06c31eec1c95b3365a0283f" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_48d4a4e0ac8da6c61560c48ba9" ON "participants" ("role_id") `,
+    );
+    await queryRunner.query(
       `CREATE TYPE "public"."payment_status" AS ENUM('pending', 'paid', 'failed', 'expired', 'refunded', 'disputed')`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."payout_status" AS ENUM('pending', 'eligible', 'paid', 'held')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "orders" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "spot_id" uuid NOT NULL, "is_gift" boolean NOT NULL DEFAULT false, "buyer_name" character varying(120) NOT NULL, "buyer_email" character varying(320) NOT NULL, "role_snapshot" jsonb NOT NULL, "stripe_checkout_session_id" character varying(255), "stripe_payment_intent_id" character varying(255), "stripe_charge_id" character varying(255), "gross_cents" integer NOT NULL, "commission_cents" integer NOT NULL, "stripe_fee_cents" integer, "refunded_cents" integer NOT NULL DEFAULT '0', "net_cents" integer, "currency" character(3) NOT NULL DEFAULT 'usd', "payment_status" "public"."payment_status" NOT NULL DEFAULT 'pending', "payout_status" "public"."payout_status" NOT NULL DEFAULT 'pending', "reservation_expires_at" TIMESTAMP WITH TIME ZONE, "needs_refund" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_orders_amounts" CHECK ("gross_cents" >= 0 AND "commission_cents" >= 0 AND "commission_cents" <= "gross_cents" AND "refunded_cents" >= 0 AND "refunded_cents" <= "gross_cents" AND ("stripe_fee_cents" IS NULL OR "stripe_fee_cents" >= 0)), CONSTRAINT "PK_710e2d4957aa5878dfe94e4ac2f" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "orders" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "spot_id" uuid NOT NULL, "participant_id" uuid, "is_gift" boolean NOT NULL DEFAULT false, "buyer_name" character varying(120) NOT NULL, "buyer_email" character varying(320) NOT NULL, "role_snapshot" jsonb NOT NULL, "stripe_checkout_session_id" character varying(255), "stripe_payment_intent_id" character varying(255), "stripe_charge_id" character varying(255), "gross_cents" integer NOT NULL, "commission_cents" integer NOT NULL, "stripe_fee_cents" integer, "refunded_cents" integer NOT NULL DEFAULT '0', "net_cents" integer, "currency" character(3) NOT NULL DEFAULT 'usd', "payment_status" "public"."payment_status" NOT NULL DEFAULT 'pending', "payout_status" "public"."payout_status" NOT NULL DEFAULT 'pending', "reservation_expires_at" TIMESTAMP WITH TIME ZONE, "needs_refund" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_orders_amounts" CHECK ("gross_cents" >= 0 AND "commission_cents" >= 0 AND "commission_cents" <= "gross_cents" AND "refunded_cents" >= 0 AND "refunded_cents" <= "gross_cents" AND ("stripe_fee_cents" IS NULL OR "stripe_fee_cents" >= 0)), CONSTRAINT "PK_710e2d4957aa5878dfe94e4ac2f" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_44bddc737da3eb04a238d58b7c" ON "orders" ("role_id") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_803ceb0ba7e6c88d1d97becf13" ON "orders" ("participant_id") `,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_f67a51f9bba36f3121dadbcd5c" ON "orders" ("stripe_checkout_session_id") WHERE "stripe_checkout_session_id" IS NOT NULL`,
@@ -142,15 +154,6 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_30be6a5da6c8f27317916d2df6" ON "gifts" ("claim_token_hash") WHERE "claim_token_hash" IS NOT NULL`,
-    );
-    await queryRunner.query(
-      `CREATE TYPE "public"."materials_status" AS ENUM('incomplete', 'submitted', 'replacement_requested')`,
-    );
-    await queryRunner.query(
-      `CREATE TABLE "participants" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "order_id" uuid, "name" character varying(120), "email" character varying(320), "email_verified_at" TIMESTAMP WITH TIME ZONE, "materials_status" "public"."materials_status" NOT NULL DEFAULT 'incomplete', "consent_id" uuid, CONSTRAINT "REL_a4de504482b1a22228f331fccf" UNIQUE ("order_id"), CONSTRAINT "PK_1cda06c31eec1c95b3365a0283f" PRIMARY KEY ("id"))`,
-    );
-    await queryRunner.query(
-      `CREATE INDEX "IDX_48d4a4e0ac8da6c61560c48ba9" ON "participants" ("role_id") `,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'deleted')`,
@@ -210,19 +213,22 @@ export class Baseline1796777000000 implements MigrationInterface {
       `ALTER TABLE "spots" ADD CONSTRAINT "FK_add30c3c4d775ad32586f26a10f" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "participants" ADD CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "participants" ADD CONSTRAINT "FK_a4de504482b1a22228f331fccfa" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "orders" ADD CONSTRAINT "FK_44bddc737da3eb04a238d58b7cd" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
       `ALTER TABLE "orders" ADD CONSTRAINT "FK_3068849aaa80f2706ef0f966116" FOREIGN KEY ("spot_id") REFERENCES "spots"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "orders" ADD CONSTRAINT "FK_803ceb0ba7e6c88d1d97becf134" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "gifts" ADD CONSTRAINT "FK_bb2fe1e0d5e70c1ae1eb1879c01" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "participants" ADD CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "participants" ADD CONSTRAINT "FK_a4de504482b1a22228f331fccfa" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
       `ALTER TABLE "materials" ADD CONSTRAINT "FK_e4d636c1acd266c06e4162edb86" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
@@ -269,18 +275,21 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "materials" DROP CONSTRAINT "FK_e4d636c1acd266c06e4162edb86"`,
     );
-    await queryRunner.query(
-      `ALTER TABLE "participants" DROP CONSTRAINT "FK_a4de504482b1a22228f331fccfa"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "participants" DROP CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c"`,
-    );
     await queryRunner.query(`ALTER TABLE "gifts" DROP CONSTRAINT "FK_bb2fe1e0d5e70c1ae1eb1879c01"`);
+    await queryRunner.query(
+      `ALTER TABLE "orders" DROP CONSTRAINT "FK_803ceb0ba7e6c88d1d97becf134"`,
+    );
     await queryRunner.query(
       `ALTER TABLE "orders" DROP CONSTRAINT "FK_3068849aaa80f2706ef0f966116"`,
     );
     await queryRunner.query(
       `ALTER TABLE "orders" DROP CONSTRAINT "FK_44bddc737da3eb04a238d58b7cd"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "participants" DROP CONSTRAINT "FK_a4de504482b1a22228f331fccfa"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "participants" DROP CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c"`,
     );
     await queryRunner.query(`ALTER TABLE "spots" DROP CONSTRAINT "FK_add30c3c4d775ad32586f26a10f"`);
     await queryRunner.query(`ALTER TABLE "spots" DROP CONSTRAINT "FK_f4972fc0f77681d1f6fd21d7c38"`);
@@ -305,19 +314,20 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_441126f2e49a2ebf871331779f"`);
     await queryRunner.query(`DROP TABLE "materials"`);
     await queryRunner.query(`DROP TYPE "public"."material_access_state"`);
-    await queryRunner.query(`DROP INDEX "public"."IDX_48d4a4e0ac8da6c61560c48ba9"`);
-    await queryRunner.query(`DROP TABLE "participants"`);
-    await queryRunner.query(`DROP TYPE "public"."materials_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_30be6a5da6c8f27317916d2df6"`);
     await queryRunner.query(`DROP TABLE "gifts"`);
     await queryRunner.query(`DROP TYPE "public"."gift_claim_status"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_orders_one_live_per_spot"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_892cef7cd3962597f0a1c00679"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_f67a51f9bba36f3121dadbcd5c"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_803ceb0ba7e6c88d1d97becf13"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_44bddc737da3eb04a238d58b7c"`);
     await queryRunner.query(`DROP TABLE "orders"`);
     await queryRunner.query(`DROP TYPE "public"."payout_status"`);
     await queryRunner.query(`DROP TYPE "public"."payment_status"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_48d4a4e0ac8da6c61560c48ba9"`);
+    await queryRunner.query(`DROP TABLE "participants"`);
+    await queryRunner.query(`DROP TYPE "public"."materials_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_spots_role_state"`);
     await queryRunner.query(`DROP TABLE "spots"`);
     await queryRunner.query(`DROP TYPE "public"."spot_state"`);
