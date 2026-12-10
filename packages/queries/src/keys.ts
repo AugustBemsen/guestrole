@@ -7,3 +7,5 @@ export const CREATOR_QUERY_KEY = ['creators', 'detail'] as const;
 
 export const AUTH_QUERY_KEY = ['auth'] as const;
 export const ME_QUERY_KEY = ['auth', 'me'] as const;
+
+export const STRIPE_CONNECT_QUERY_KEY = ['stripe', 'connect'] as const;

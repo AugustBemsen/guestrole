@@ -1,0 +1,22 @@
+meta {
+  name: Start onboarding
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/stripe/connect/start
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns a Stripe onboarding URL, or 503 without Stripe keys", function () {
+    expect([200, 401, 403, 503]).to.include(res.status);
+    if (res.status === 200) expect(res.body.url).to.match(/^https:\/\//);
+  });
+}

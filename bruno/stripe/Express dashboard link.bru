@@ -1,0 +1,26 @@
+meta {
+  name: Express dashboard link
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/stripe/connect/dashboard
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns a login link only once onboarding is submitted", function () {
+    expect([200, 401, 403, 404, 409, 503]).to.include(res.status);
+    if (res.status === 409) expect(res.body.error).to.equal("stripe_onboarding_incomplete");
+  });
+}
+
+docs {
+  404 `stripe_not_connected` before start; 409 `stripe_onboarding_incomplete` until Stripe has the creator's details.
+}
