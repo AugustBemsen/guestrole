@@ -1,0 +1,50 @@
+meta {
+  name: Request replacement
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/materials/cast/{{participantId}}/replacements
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "slots": ["photo_selfie"],
+    "reason": "The selfie is blurry. Could you send a sharper one in daylight?"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("replacementRequestId", res.body.id);
+}
+
+tests {
+  test("opens one request per cast member", function () {
+    expect([201, 400, 401, 403, 404, 409, 422]).to.include(res.status);
+    if (res.status === 201) {
+      expect(res.body.status).to.equal("open");
+      expect(res.body.slots.map((s) => s.slot)).to.deep.equal(["photo_selfie"]);
+      expect(new Date(res.body.expiresAt).getTime()).to.be.above(Date.now());
+    }
+    if (res.status === 409) {
+      expect(["replacement_already_open", "materials_locked", "project_cancelled"]).to.include(res.body.error);
+    }
+    if (res.status === 422) expect(res.body.error).to.equal("unknown_slot");
+  });
+}
+
+docs {
+  CM02 (GR-21). Asks a cast member to replace or add specific files: `slots` are the role's slot keys (the selfie
+  plus any optional angles), `reason` is 1 to 500 characters and is quoted in the fan's P01 email.
+
+  One open request per cast member (409 `replacement_already_open`). Materials must still be changeable: casting
+  open or in production (409 `materials_locked`). The request expires after 7 days; P02 reminds the fan after 3.
+  When the fan submits, the creator gets C-E07 and the new files show as `replaced` and New.
+}

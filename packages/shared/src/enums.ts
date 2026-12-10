@@ -75,6 +75,8 @@ export const ReplacementRequestStatus = {
   Open: 'open',
   Fulfilled: 'fulfilled',
   Cancelled: 'cancelled',
+  /** Not fulfilled within REPLACEMENT_TTL_DAYS; the original files stay (GR-21). */
+  Expired: 'expired',
 } as const;
 export type ReplacementRequestStatus =
   (typeof ReplacementRequestStatus)[keyof typeof ReplacementRequestStatus];

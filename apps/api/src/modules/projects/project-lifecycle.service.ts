@@ -158,6 +158,13 @@ export class ProjectLifecycleService {
       releasedSessionIds = await this.releasePendingOrders(em, project.id);
       refundOrderIds = await this.refundPaidOrders(em, project.id);
       const revoked = await this.revokeMaterials(em, project.id);
+      // Nothing left to replace (GR-21).
+      await em.query(
+        `UPDATE "replacement_requests" rr SET "status" = 'cancelled', "updated_at" = now()
+           FROM "participants" p JOIN "roles" r ON r."id" = p."role_id"
+          WHERE rr."participant_id" = p."id" AND r."project_id" = $1 AND rr."status" = 'open'`,
+        [project.id],
+      );
       await this.event(em, ProjectEvent.Cancelled, project, trigger, {
         from,
         releasedCheckouts: releasedSessionIds.length,

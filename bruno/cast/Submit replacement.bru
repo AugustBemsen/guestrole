@@ -1,0 +1,26 @@
+meta {
+  name: Submit replacement
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/cast/{{castToken}}/replacements/{{replacementRequestId}}/submit
+  body: none
+  auth: none
+}
+
+tests {
+  test("closes the request once every slot has a new file", function () {
+    expect([200, 400, 401, 403, 404, 409, 410, 422]).to.include(res.status);
+    if (res.status === 200) expect(res.body.status).to.equal("fulfilled");
+    if (res.status === 409) expect(res.body.error).to.equal("replacement_closed");
+    if (res.status === 422) expect(res.body.missing).to.be.an("array");
+  });
+}
+
+docs {
+  Every requested slot needs a file uploaded since the request (422 `replacement_incomplete` with `missing`).
+  A request that is no longer open answers 409 `replacement_closed` with its `status`. On success the fan gets P03,
+  the creator C-E07, and the cast member's materials go back to submitted.
+}

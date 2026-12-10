@@ -263,6 +263,69 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > P01 renders 1`] = `
+{
+  "subject": "New casting materials requested",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+NEW CASTING MATERIALS REQUESTED
+
+Demo Creator needs a replacement for the following materials: Selfie, face straight on, Face, left profile.
+
+Reason: The selfie is blurry; please use daylight.
+
+Only resubmit the requested items, by 16 December 2026.
+
+Submit replacements https://guestrole.test/cast/sample?request=r1
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > P02 renders 1`] = `
+{
+  "subject": "A reminder about your casting materials",
+  "text": "GUESTROLE
+
+with Demo Creator
+
+
+A REMINDER ABOUT YOUR CASTING MATERIALS
+
+Your replacement submission for The Midnight Heist is still outstanding. Please send it by 16 December 2026.
+
+Submit replacements https://guestrole.test/cast/sample?request=r1
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > P03 renders 1`] = `
+{
+  "subject": "Replacement materials received",
+  "text": "GUESTROLE
+
+
+REPLACEMENT MATERIALS RECEIVED
+
+We’ve received your replacement materials for The Midnight Heist. The creator will be able to access authorised submissions.
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > P04 renders 1`] = `
 {
   "subject": "We’re in production!",

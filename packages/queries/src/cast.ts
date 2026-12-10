@@ -1,5 +1,10 @@
 import { apiClient } from '@guestrole/api-client';
-import type { CastDetails, CastMaterials, SignedUpload } from '@guestrole/types';
+import type {
+  CastDetails,
+  CastMaterials,
+  ReplacementRequestView,
+  SignedUpload,
+} from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CAST_QUERY_KEY } from './keys';
 
@@ -26,11 +31,22 @@ export function useCastMaterials(token: string | undefined) {
   });
 }
 
-/** Add or replace a photo from the casting page: signed upload, then server-side check. */
+/**
+ * Add or replace a photo from the casting page: signed upload, then server-side check.
+ * Pass `requestId` in the replacement variant (`?request={id}`): only the requested slots are allowed.
+ */
 export function useCastUpload(token: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ slot, file }: { slot: string; file: File }) => {
+    mutationFn: async ({
+      slot,
+      file,
+      requestId,
+    }: {
+      slot: string;
+      file: File;
+      requestId?: string;
+    }) => {
       const { materialId, upload } = await apiClient.post<{
         materialId: string;
         upload: SignedUpload;
@@ -38,6 +54,7 @@ export function useCastUpload(token: string) {
         slot,
         mime: file.type,
         sizeBytes: file.size,
+        ...(requestId ? { requestId } : {}),
       });
       // The signed URL is the storage provider's, not the API's, so it goes outside apiClient.
       const put = await fetch(upload.url, { method: 'PUT', headers: upload.headers, body: file });
@@ -47,6 +64,29 @@ export function useCastUpload(token: string) {
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: [...CAST_QUERY_KEY, token, 'materials'] }),
+  });
+}
+
+/** F04 replacement variant: the request's reason and slots, whatever its status. */
+export function useCastReplacement(token: string | undefined, requestId: string | undefined) {
+  return useQuery({
+    queryKey: [...CAST_QUERY_KEY, token, 'replacements', requestId],
+    queryFn: () =>
+      apiClient.get<ReplacementRequestView>(`/cast/${enc(token!)}/replacements/${enc(requestId!)}`),
+    enabled: Boolean(token && requestId),
+    retry: false,
+  });
+}
+
+/** Submit the replacement once every requested slot has a new file. 422 `replacement_incomplete` lists `missing`. */
+export function useSubmitCastReplacement(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (requestId: string) =>
+      apiClient.post<ReplacementRequestView>(
+        `/cast/${enc(token)}/replacements/${enc(requestId)}/submit`,
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...CAST_QUERY_KEY, token] }),
   });
 }
 

@@ -1,5 +1,10 @@
 import { apiClient } from '@guestrole/api-client';
-import type { MaterialDownload, MaterialExport, ProjectMaterials } from '@guestrole/types';
+import type {
+  MaterialDownload,
+  MaterialExport,
+  ProjectMaterials,
+  ReplacementRequestView,
+} from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HOME_QUERY_KEY, PROJECTS_QUERY_KEY } from './keys';
 
@@ -67,5 +72,33 @@ export function useMaterialsExport(projectId: string, exportId: string | undefin
       const status = query.state.data?.status;
       return status === 'pending' || status === 'building' ? 2000 : false;
     },
+  });
+}
+
+/**
+ * CM02: ask a cast member to replace or add specific files. The card shows the open request after
+ * the list refetches. 409 `replacement_already_open` when one is already open.
+ */
+export function useRequestReplacement(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      participantId,
+      slots,
+      reason,
+    }: {
+      participantId: string;
+      slots: string[];
+      reason: string;
+    }) =>
+      apiClient.post<ReplacementRequestView>(
+        `/projects/${projectId}/materials/cast/${participantId}/replacements`,
+        { slots, reason },
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: materialsKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY }),
+      ]),
   });
 }

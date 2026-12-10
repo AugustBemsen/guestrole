@@ -6,6 +6,8 @@ export const MONITORED_JOBS = {
   refunds: 20 * 60_000,
   /** Every 10 seconds: builds materials ZIPs and deletes old ones (GR-20). */
   'material-exports': 20 * 60_000,
+  /** Every 10 minutes: expires replacement requests and sends reminders (GR-21). */
+  replacements: 40 * 60_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 

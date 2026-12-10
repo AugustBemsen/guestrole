@@ -54,6 +54,13 @@ export interface CastMemberView {
   /** Incomplete materials or an open replacement request. */
   outstanding: boolean;
   hasNew: boolean;
+  /** The open replacement request (GR-21), if any. */
+  replacement: {
+    id: string;
+    slots: string[];
+    reason: string | null;
+    expiresAt: string | null;
+  } | null;
   slots: MaterialSlotView[];
 }
 
@@ -99,6 +106,21 @@ export class CreatorMaterialsService {
       if (!slots.has(f.slot)) slots.set(f.slot, f);
       byParticipant.set(f.participantId, slots);
     }
+
+    const openRequests: {
+      id: string;
+      participantId: string;
+      slots: string[];
+      reason: string | null;
+      expiresAt: Date | null;
+    }[] = members.length
+      ? await this.db.query(
+          `SELECT "id", "participant_id" AS "participantId", "slots", "reason", "expires_at" AS "expiresAt"
+               FROM "replacement_requests" WHERE "participant_id" = ANY($1::uuid[]) AND "status" = 'open'`,
+          [members.map((m) => m.participantId)],
+        )
+      : [];
+    const requestOf = new Map(openRequests.map((r) => [r.participantId, r]));
 
     const roles = new Map<string, RoleMaterialsView>();
     let fileCount = 0;
@@ -147,6 +169,14 @@ export class CreatorMaterialsService {
         openReplacement: m.openReplacement,
         outstanding,
         hasNew,
+        replacement: requestOf.has(m.participantId)
+          ? (({ id, slots: requested, reason, expiresAt }) => ({
+              id,
+              slots: requested,
+              reason,
+              expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+            }))(requestOf.get(m.participantId)!)
+          : null,
         slots,
       });
     }

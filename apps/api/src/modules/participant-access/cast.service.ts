@@ -23,6 +23,7 @@ import { Role } from '../roles/entities/role.entity';
 import { Spot } from '../roles/entities/spot.entity';
 import { StorageService } from '../storage/storage.service';
 import type { CastUploadDto } from './cast.dto';
+import { ReplacementsService, type ReplacementView } from '../materials/replacements.service';
 
 /** Materials can change while the project is live and not yet released (GR-53). */
 const MATERIALS_OPEN: readonly ProjectStatus[] = [
@@ -82,6 +83,8 @@ export interface CastMaterials {
   /** Add or replace photos: casting open or in production, and the order is paid. */
   canChange: boolean;
   slots: CastMaterialSlot[];
+  /** The creator's open replacement request (GR-21): highlight these slots. */
+  replacement: ReplacementView | null;
 }
 
 interface CastContext {
@@ -102,6 +105,7 @@ export class CastService {
     private readonly participants: ParticipantsService,
     private readonly media: MediaService,
     private readonly storage: StorageService,
+    private readonly replacements: ReplacementsService,
   ) {}
 
   async details(participantId: string): Promise<CastDetails> {
@@ -165,18 +169,26 @@ export class CastService {
           : null,
       })),
     );
-    return { canChange: canChange(ctx), slots };
+    const open = await this.replacements.open(participantId);
+    return {
+      canChange: canChange(ctx),
+      slots,
+      replacement: open ? await this.replacements.view(open) : null,
+    };
   }
 
   async createUpload(participantId: string, dto: CastUploadDto) {
     const ctx = await this.context(participantId);
     assertCanChange(ctx);
     const slot = await this.participants.castSlotFor(participantId, dto.slot);
+    if (dto.requestId)
+      await this.replacements.assertUploadAllowed(participantId, dto.requestId, dto.slot);
     const kind = mediaKindOf(dto.mime);
     if (kind && kind !== slot.kind) {
       throw new UnprocessableEntityException({ error: 'wrong_kind_for_slot', expected: slot.kind });
     }
-    return this.media.createUploadUrl({ participantId, ...dto });
+    const { requestId: _requestId, ...upload } = dto;
+    return this.media.createUploadUrl({ participantId, ...upload });
   }
 
   /** Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). */
@@ -188,7 +200,9 @@ export class CastService {
       select: { id: true, verifiedAt: true },
     });
     const material = await this.media.confirmUpload(materialId, participantId);
-    if (before && !before.verifiedAt) {
+    // A replacement upload is reported once, when the fan submits the request (GR-21).
+    const replacing = (await this.replacements.open(participantId))?.slots.includes(material.slot);
+    if (before && !before.verifiedAt && !replacing) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
           projectId: ctx.project.id,
@@ -199,6 +213,18 @@ export class CastService {
       );
     }
     return material;
+  }
+
+  /** F04 replacement variant: the request's reason and slots, whatever its status. */
+  async replacement(participantId: string, requestId: string): Promise<ReplacementView> {
+    await this.context(participantId);
+    return this.replacements.forParticipant(participantId, requestId);
+  }
+
+  async submitReplacement(participantId: string, requestId: string): Promise<ReplacementView> {
+    const ctx = await this.context(participantId);
+    assertCanChange(ctx);
+    return this.replacements.fulfil(participantId, requestId);
   }
 
   /**

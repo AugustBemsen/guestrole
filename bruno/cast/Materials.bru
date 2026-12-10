@@ -16,6 +16,7 @@ tests {
     if (res.status === 200) {
       expect(res.body.canChange).to.be.a("boolean");
       expect(res.body.slots).to.be.an("array");
+      expect(res.body).to.have.property("replacement");
     }
   });
 }

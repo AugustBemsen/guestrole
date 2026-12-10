@@ -34,6 +34,12 @@ export const ParticipantEvent = {
   MaterialsUpdated: 'participant.materials_updated',
   /** A fan asked for a fresh casting page link: F-LINK. */
   CastLinkRequested: 'participant.cast_link_requested',
+  /** The creator asked for replacements (GR-21): P01 with the cast link. */
+  ReplacementRequested: 'participant.replacement_requested',
+  /** A request still open after REPLACEMENT_REMINDER_DAYS: P02. */
+  ReplacementReminder: 'participant.replacement_reminder',
+  /** The fan submitted the replacements: P03 to the fan, C-E07 to the creator. */
+  ReplacementFulfilled: 'participant.replacement_fulfilled',
 } as const;
 export type ParticipantEvent = (typeof ParticipantEvent)[keyof typeof ParticipantEvent];
 

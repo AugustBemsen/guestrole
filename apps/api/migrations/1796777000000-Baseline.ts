@@ -207,13 +207,16 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_exports_due" ON "exports" ("created_at") WHERE "status" IN ('pending', 'building')`,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."replacement_request_status" AS ENUM('open', 'fulfilled', 'cancelled')`,
+      `CREATE TYPE "public"."replacement_request_status" AS ENUM('open', 'fulfilled', 'cancelled', 'expired')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "replacement_requests" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "participant_id" uuid NOT NULL, "material_ids" uuid array NOT NULL DEFAULT '{}', "reason" text, "status" "public"."replacement_request_status" NOT NULL DEFAULT 'open', "token_hash" character varying(64), "expires_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_5a0d173cb73f2cda890c59bd05c" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "replacement_requests" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "participant_id" uuid NOT NULL, "material_ids" uuid array NOT NULL DEFAULT '{}', "slots" character varying(40) array NOT NULL DEFAULT '{}', "requested_by" uuid, "reason" text, "status" "public"."replacement_request_status" NOT NULL DEFAULT 'open', "token_hash" character varying(64), "expires_at" TIMESTAMP WITH TIME ZONE, "reminded_at" TIMESTAMP WITH TIME ZONE, "fulfilled_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_5a0d173cb73f2cda890c59bd05c" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_d4a2cfd888db0c2ce63495ffa9" ON "replacement_requests" ("participant_id") `,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_replacement_requests_one_open" ON "replacement_requests" ("participant_id") WHERE "status" = 'open'`,
     );
     await queryRunner.query(
       `CREATE TABLE "consents" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "participant_id" uuid NOT NULL, "consent_version" character varying(20) NOT NULL, "scopes" jsonb NOT NULL, "age_18_plus" boolean NOT NULL, "accepted_refund_policy_version" character varying(20), "ip_hash" character varying(64), CONSTRAINT "PK_9efc68eb6aba7d638fb6ea034dd" PRIMARY KEY ("id"))`,
@@ -402,6 +405,7 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TYPE "public"."refund_reason"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_9ea2ae42111f8eec6541292e66"`);
     await queryRunner.query(`DROP TABLE "consents"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_replacement_requests_one_open"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_d4a2cfd888db0c2ce63495ffa9"`);
     await queryRunner.query(`DROP TABLE "replacement_requests"`);
     await queryRunner.query(`DROP TYPE "public"."replacement_request_status"`);

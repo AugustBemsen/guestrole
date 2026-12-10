@@ -1,5 +1,14 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEmail, IsInt, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
+import {
+  IsEmail,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class CastUploadDto {
   /** Material slot of the role, for example `photo_selfie` or `photo_left`. */
@@ -14,6 +23,11 @@ export class CastUploadDto {
   @IsInt()
   @Min(1)
   sizeBytes!: number;
+
+  /** Set in the replacement variant (GR-21): the upload must be one of the request's slots. */
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
 }
 
 export class CastConfirmDto {

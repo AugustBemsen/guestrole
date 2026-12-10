@@ -237,3 +237,81 @@ export function RefundConfirmed({ amountCents, currency, orderRef }: RefundConfi
     </TransactionalLayout>
   );
 }
+
+export interface ReplacementRequestedData {
+  creator: string;
+  project: string;
+  /** Labels of the requested items, for example "Selfie, face straight on". */
+  items: string[];
+  reason: string;
+  /** The fan's casting page opened on the request (GR-53 link with `?request=`). */
+  castUrl: string;
+  /** For example "16 December 2026". */
+  dueOn: string;
+  brand?: EmailBrand;
+}
+/** P01: the creator asked for replacements (GR-21). Never names the role (mystery gifts, GR-31). */
+export function ReplacementRequested({
+  creator,
+  project,
+  items,
+  reason,
+  castUrl,
+  dueOn,
+  brand,
+}: ReplacementRequestedData) {
+  return (
+    <ActionLayout
+      preview={`${creator} needs replacement materials for ${project}.`}
+      heading="New casting materials requested"
+      brand={brand}
+      action={{ label: 'Submit replacements', url: castUrl }}
+    >
+      <P>
+        {creator} needs a replacement for the following materials: {items.join(', ')}.
+      </P>
+      <P>Reason: {reason}</P>
+      <P>Only resubmit the requested items, by {dueOn}.</P>
+    </ActionLayout>
+  );
+}
+
+export interface ReplacementReminderData {
+  project: string;
+  castUrl: string;
+  dueOn: string;
+  brand?: EmailBrand;
+}
+/** P02: the replacement request is still open after 3 days. */
+export function ReplacementReminder({ project, castUrl, dueOn, brand }: ReplacementReminderData) {
+  return (
+    <ActionLayout
+      preview={`Your replacement materials for ${project} are still outstanding.`}
+      heading="A reminder about your casting materials"
+      brand={brand}
+      action={{ label: 'Submit replacements', url: castUrl }}
+    >
+      <P>
+        Your replacement submission for {project} is still outstanding. Please send it by {dueOn}.
+      </P>
+    </ActionLayout>
+  );
+}
+
+export interface ReplacementReceivedData {
+  project: string;
+}
+/** P03: the fan submitted the requested replacements. */
+export function ReplacementReceived({ project }: ReplacementReceivedData) {
+  return (
+    <TransactionalLayout
+      preview={`We’ve received your replacement materials for ${project}.`}
+      heading="Replacement materials received"
+    >
+      <P>
+        We’ve received your replacement materials for {project}. The creator will be able to access
+        authorised submissions.
+      </P>
+    </TransactionalLayout>
+  );
+}
