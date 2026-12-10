@@ -20,9 +20,10 @@ import { assertNoMysteryRoleNamed, mysteryRoleNames } from '../gifts/secrecy';
 import { type RoleSummary, RolesService } from '../roles/roles.service';
 import { PublicImagesService } from '../storage/public-images.service';
 import { Project, type ProjectDisclosures } from './entities/project.entity';
+import { ReleaseEstimateChange } from './entities/release-estimate-change.entity';
 import type { PublishBlocker } from './lifecycle.errors';
 import { ProjectLifecycleService } from './project-lifecycle.service';
-import type { ProjectFieldsDto } from './projects.dto';
+import type { ProjectFieldsDto, ReleaseEstimateChangeDto } from './projects.dto';
 
 /** Field names the editor uses (and `editableFields` lists). */
 export type ProjectField =
@@ -72,6 +73,17 @@ export interface ProjectDetail {
   roles: RoleSummary[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** One move of the release estimate (GR-36), as the creator sees it in CM06. */
+export interface ReleaseEstimateChangeView {
+  id: string;
+  /** `YYYY-MM`, null if the project had none. */
+  from: string | null;
+  /** `YYYY-MM`. */
+  to: string;
+  note: string;
+  createdAt: string;
 }
 
 export interface PublishCheck {
@@ -145,19 +157,103 @@ export class ProjectEditorService {
       await em.save(project);
       const to = month(project.releaseEstimateCurrent);
       if (project.status !== ProjectStatus.Draft && to && to !== from) {
-        assertNoMysteryRoleNamed(
-          [dto.estimateChangeReason],
-          await mysteryRoleNames(em, project.id),
-        );
-        // P07 to the cast after commit (GR-27).
-        await recordEvent(em, ProjectEvent.EstimateChanged, 'project', project.id, {
-          from,
-          to,
-          reason: dto.estimateChangeReason?.trim() || null,
-        });
+        // A live estimate never moves silently (GR-36): the cast gets the note in P07.
+        const note = dto.estimateChangeReason?.trim();
+        if (!note) {
+          throw new UnprocessableEntityException({
+            error: 'invalid_field',
+            field: 'estimateChangeReason',
+            message: 'Add a note to your cast about the new release estimate.',
+          });
+        }
+        await this.recordEstimateChange(em, project, from, to, note);
       }
     });
     return this.get(creatorId, projectId);
+  }
+
+  /**
+   * CM06 (GR-36): move a live project's release estimate. Only `release_estimate_current` changes; the
+   * original stays what fans bought into. Must differ from the current month, not be in the past nor before
+   * casting closes, and carry a note (1 to 500 characters, no mystery role name). Answers the project.
+   */
+  async changeReleaseEstimate(
+    creatorId: string,
+    projectId: string,
+    dto: ReleaseEstimateChangeDto,
+  ): Promise<ProjectDetail> {
+    await this.db.transaction(async (em) => {
+      const project = await this.owned(em, creatorId, projectId, true);
+      if (
+        project.status !== ProjectStatus.CastingOpen &&
+        project.status !== ProjectStatus.InProduction
+      ) {
+        throw notEditable(project.status);
+      }
+      const from = month(project.releaseEstimateCurrent);
+      if (dto.releaseEstimate === from) {
+        throw new UnprocessableEntityException({
+          error: 'estimate_unchanged',
+          field: 'releaseEstimate',
+          message: 'Pick a month other than the current estimate.',
+        });
+      }
+      const note = dto.note.trim();
+      if (!note) {
+        throw new UnprocessableEntityException({
+          error: 'invalid_field',
+          field: 'note',
+          message: 'Add a note to your cast about the new release estimate.',
+        });
+      }
+      this.apply(project, { releaseEstimate: dto.releaseEstimate }, project.status);
+      await em.save(project);
+      await this.recordEstimateChange(em, project, from, dto.releaseEstimate, note);
+    });
+    return this.get(creatorId, projectId);
+  }
+
+  /** CM06 history, newest first. */
+  async releaseEstimateChanges(
+    creatorId: string,
+    projectId: string,
+  ): Promise<ReleaseEstimateChangeView[]> {
+    await this.owned(this.db.manager, creatorId, projectId);
+    const rows = await this.db.getRepository(ReleaseEstimateChange).find({
+      where: { projectId },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      from: month(r.fromMonth),
+      to: month(r.toMonth)!,
+      note: r.note,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  /** History row plus the P07 event, in the caller's transaction (the project row is locked). */
+  private async recordEstimateChange(
+    em: EntityManager,
+    project: Project,
+    from: string | null,
+    to: string,
+    note: string,
+  ) {
+    assertNoMysteryRoleNamed([note], await mysteryRoleNames(em, project.id));
+    const change = await em.save(ReleaseEstimateChange, {
+      projectId: project.id,
+      fromMonth: from ? `${from}-01` : null,
+      toMonth: `${to}-01`,
+      note,
+    });
+    // P07 to the cast after commit (GR-27), keyed by the change (GR-36).
+    await recordEvent(em, ProjectEvent.EstimateChanged, 'project', project.id, {
+      changeId: change.id,
+      from,
+      to,
+      reason: note,
+    });
   }
 
   async publishCheck(creatorId: string, projectId: string): Promise<PublishCheck> {

@@ -7,6 +7,8 @@ import type {
   ProjectFieldsInput,
   ProjectListItem,
   PublishCheck,
+  ReleaseEstimateChange,
+  ReleaseEstimateChangeInput,
   ReleaseProjectInput,
   ReleaseProjectPreview,
   ReleaseProjectResult,
@@ -78,6 +80,36 @@ export function useUpdateProject(projectId: string) {
     mutationFn: (input: ProjectFieldsInput) =>
       apiClient.patch<ProjectDetail>(`/projects/${projectId}`, input),
     onSuccess: onSaved,
+  });
+}
+
+/** CM06 (GR-36): the history of the release estimate, newest first. */
+export function useReleaseEstimateChanges(projectId: string | undefined) {
+  return useQuery({
+    queryKey: [...projectKey(projectId ?? ''), 'release-estimate-changes'],
+    queryFn: () =>
+      apiClient.get<ReleaseEstimateChange[]>(`/projects/${projectId}/release-estimate/changes`),
+    enabled: Boolean(projectId),
+  });
+}
+
+/**
+ * CM06 (GR-36): move a live project's release estimate with a note to the cast (P07). The original estimate
+ * never changes. 422 `estimate_unchanged`, `invalid_field` (past, before casting closes, empty note) or
+ * `names_mystery_role`; 409 `project_not_editable` once released or cancelled.
+ */
+export function useChangeReleaseEstimate(projectId: string) {
+  const onSaved = useProjectSaved();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReleaseEstimateChangeInput) =>
+      apiClient.post<ProjectDetail>(`/projects/${projectId}/release-estimate`, input),
+    onSuccess: (project) => {
+      onSaved(project);
+      void queryClient.invalidateQueries({
+        queryKey: [...projectKey(projectId), 'release-estimate-changes'],
+      });
+    },
   });
 }
 

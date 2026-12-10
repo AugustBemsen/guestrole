@@ -60,22 +60,23 @@ reminder policy, so their triggers are wired once GR-18 decides it.
 
 ## Production and release
 
-| ID  | Trigger                                                                  | Template                 | Key                                          | Status |
-| --- | ------------------------------------------------------------------------ | ------------------------ | -------------------------------------------- | ------ |
-| P01 | `participant.replacement_requested` (GR-21)                              | `ReplacementRequested`   | `replacement:{requestId}:P01`                | built  |
-| P02 | `participant.replacement_reminder` (day 3)                               | `ReplacementReminder`    | `replacement:{requestId}:P02`                | built  |
-| P03 | `participant.replacement_fulfilled`                                      | `ReplacementReceived`    | `replacement:{requestId}:P03`                | built  |
-| P04 | `project.casting_finished` (GR-23)                                       | `InProduction`           | `order:{orderId}:P04`                        | built  |
-| P05 | Cast update to everyone (`update-deliveries` job, GR-22)                 | `CastUpdate`             | `update:{updateId}:{participantId}`          | built  |
-| P06 | Cast update to one cast member                                           | `PersonalUpdate`         | `update:{updateId}:{participantId}`          | built  |
-| P07 | `project.estimate_changed`: the release estimate of a live project moved | `ReleaseEstimateChanged` | `project:{id}:P07:{YYYY-MM}:{participantId}` | built  |
-| P08 | Release delayed                                                          | `ProductionDelay`        | —                                            | gated  |
-| P09 | `project.released` (GR-25)                                               | `CastReleased`           | `release:{projectId}:P09:{participantId}`    | built  |
-| P10 | `project.released`, to the buyer of each claimed gift                    | `GiftReleased`           | `release:{projectId}:P10:{orderId}`          | built  |
+| ID  | Trigger                                                                  | Template                 | Key                                       | Status |
+| --- | ------------------------------------------------------------------------ | ------------------------ | ----------------------------------------- | ------ |
+| P01 | `participant.replacement_requested` (GR-21)                              | `ReplacementRequested`   | `replacement:{requestId}:P01`             | built  |
+| P02 | `participant.replacement_reminder` (day 3)                               | `ReplacementReminder`    | `replacement:{requestId}:P02`             | built  |
+| P03 | `participant.replacement_fulfilled`                                      | `ReplacementReceived`    | `replacement:{requestId}:P03`             | built  |
+| P04 | `project.casting_finished` (GR-23)                                       | `InProduction`           | `order:{orderId}:P04`                     | built  |
+| P05 | Cast update to everyone (`update-deliveries` job, GR-22)                 | `CastUpdate`             | `update:{updateId}:{participantId}`       | built  |
+| P06 | Cast update to one cast member                                           | `PersonalUpdate`         | `update:{updateId}:{participantId}`       | built  |
+| P07 | `project.estimate_changed`: the release estimate of a live project moved | `ReleaseEstimateChanged` | `estimate:{changeId}:P07:{participantId}` | built  |
+| P08 | Release delayed                                                          | `ProductionDelay`        | —                                         | gated  |
+| P09 | `project.released` (GR-25)                                               | `CastReleased`           | `release:{projectId}:P09:{participantId}` | built  |
+| P10 | `project.released`, to the buyer of each claimed gift                    | `GiftReleased`           | `release:{projectId}:P10:{orderId}`       | built  |
 
-P07 is new in GR-27. The release estimate can now move in production too (`PATCH /projects/:id` with
-`releaseEstimate` and an optional `estimateChangeReason`); every other field is locked there (409 `field_locked`).
-Only the latest estimate is emailed: a change superseded before the outbox ran is skipped.
+P07 is new in GR-27. The release estimate can move while casting is open and in production (CM06,
+`POST /projects/:id/release-estimate`, or `PATCH /projects/:id` with `estimateChangeReason`); the note is required
+since GR-36 and kept in `release_estimate_changes`. The key carries the change id, so moving back to an earlier
+month sends again. Only the latest change is emailed: one superseded before the outbox ran is skipped.
 
 ## Issues, refunds and cancellations
 

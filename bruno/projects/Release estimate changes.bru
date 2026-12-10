@@ -1,0 +1,33 @@
+meta {
+  name: Release estimate changes
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/release-estimate/changes
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("lists the history, newest first", function () {
+    expect([200, 401, 403, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body).to.be.an("array");
+      res.body.forEach(function (c) {
+        expect(c.to).to.match(/^\d{4}-\d{2}$/);
+        expect(c.note).to.be.a("string");
+      });
+    }
+  });
+}
+
+docs {
+  CM06 history (GR-36): every move of the release estimate with its note, newest first. Another creator's
+  project answers 404.
+}

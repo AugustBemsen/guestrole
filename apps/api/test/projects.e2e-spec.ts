@@ -352,7 +352,16 @@ describe('project editor (e2e)', () => {
     const past = await patch(auth, id, { releaseEstimate: monthFromNow(-1) }).expect(422);
     expect(past.body).toMatchObject({ error: 'invalid_field', field: 'releaseEstimate' });
     await patch(auth, id, { releaseEstimate: null }).expect(422);
-    const delayed = await patch(auth, id, { releaseEstimate: monthFromNow(6) }).expect(200);
+    // A live estimate never moves without a note to the cast (GR-36).
+    const silent = await patch(auth, id, { releaseEstimate: monthFromNow(6) }).expect(422);
+    expect(silent.body).toMatchObject({ error: 'invalid_field', field: 'estimateChangeReason' });
+    await patch(auth, id, { releaseEstimate: monthFromNow(6), estimateChangeReason: '   ' }).expect(
+      422,
+    );
+    const delayed = await patch(auth, id, {
+      releaseEstimate: monthFromNow(6),
+      estimateChangeReason: 'Editing takes longer.',
+    }).expect(200);
     expect(delayed.body.releaseEstimate).toBe(monthFromNow(6));
     expect(delayed.body.releaseEstimateOriginal).toBe(live.releaseEstimateOriginal);
 

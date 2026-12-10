@@ -1,0 +1,41 @@
+meta {
+  name: Change release estimate
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/release-estimate
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "releaseEstimate": "2099-01",
+    "note": "We are adding a scene, so the video moves to January."
+  }
+}
+
+tests {
+  test("moves the estimate, or refuses a draft", function () {
+    expect([200, 401, 403, 404, 409, 422]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.releaseEstimate).to.equal("2099-01");
+      expect(res.body.releaseEstimateOriginal).to.not.equal("2099-01");
+    }
+    if (res.status === 409) expect(res.body.error).to.equal("project_not_editable");
+  });
+}
+
+docs {
+  CM06 (GR-36). Casting open or in production only (409 `project_not_editable` otherwise). `releaseEstimate`
+  `YYYY-MM` must differ from the current estimate (422 `estimate_unchanged`), not be in the past or before
+  casting closes (422 `invalid_field`). `note` is required, 1 to 500 characters, and must not name a mystery role
+  (422 `names_mystery_role`). Only the current estimate changes; `releaseEstimateOriginal` never does. The cast
+  gets P07 with the note; moving it again before the email goes out sends only the latest.
+}

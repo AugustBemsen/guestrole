@@ -355,7 +355,11 @@ describe('email catalogue (e2e)', () => {
       await runOutbox();
       await runOutbox();
 
-      const sent = await rows(`project:${s.project.id}:P07:2027-04:${fan.participant.id}`);
+      const [change] = await db.query<{ id: string }[]>(
+        `SELECT id FROM release_estimate_changes WHERE project_id = $1`,
+        [s.project.id],
+      );
+      const sent = await rows(`estimate:${change.id}:P07:${fan.participant.id}`);
       expect(sent).toHaveLength(1);
       const mail = outbox.filter((m) => m.to === fan.email && m.template === 'P07');
       expect(mail).toHaveLength(1);

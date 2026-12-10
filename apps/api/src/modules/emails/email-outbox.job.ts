@@ -563,10 +563,23 @@ export class EmailOutboxJob {
    */
   private async estimateChanged(event: DomainEvent, em: EntityManager) {
     const project = await em.getRepository(Project).findOneBy({ id: event.aggregateId });
-    const p = event.payload as { from: string | null; to: string; reason?: string | null };
+    const p = event.payload as {
+      changeId?: string;
+      from: string | null;
+      to: string;
+      reason?: string | null;
+    };
     if (!project || !p.to) return;
     // Superseded by a later change: only the latest estimate is worth an email.
     if (monthOf(project.releaseEstimateCurrent) !== p.to) return;
+    if (p.changeId) {
+      const [latest] = await em.query<{ id: string }[]>(
+        `SELECT id FROM release_estimate_changes WHERE project_id = $1
+          ORDER BY created_at DESC, id DESC LIMIT 1`,
+        [project.id],
+      );
+      if (latest?.id !== p.changeId) return;
+    }
     const creator = await em.getRepository(Creator).findOne({
       where: { id: project.creatorId },
       select: { id: true, displayName: true },
@@ -574,7 +587,11 @@ export class EmailOutboxJob {
     if (!creator) return;
     for (const m of await this.castRecipients(em, project.id)) {
       if (!m.email) continue;
-      await this.sendOnce(em, `project:${project.id}:P07:${p.to}:${m.participantId}`, {
+      // Keyed by the change (GR-36): moving back to an earlier month tells the cast again; a retry never does.
+      const key = p.changeId
+        ? `estimate:${p.changeId}:P07:${m.participantId}`
+        : `project:${project.id}:P07:${p.to}:${m.participantId}`;
+      await this.sendOnce(em, key, {
         template: 'P07',
         to: m.email,
         mysteryCheck: { participantId: m.participantId, creatorText: [p.reason] },

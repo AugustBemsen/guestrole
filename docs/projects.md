@@ -56,6 +56,25 @@ accepted so the editor can resend the whole form. A shorter or cleared closing t
 estimate can move (409 `field_locked` otherwise); moving it on a live project emails the cast (P07, GR-27, see
 `docs/emails.md`). Released and cancelled projects are read only (409 `project_not_editable`). Roles keep their own rules (GR-19).
 
+## Changing the release estimate (CM06, GR-36)
+
+`POST /api/projects/:id/release-estimate` with `{ releaseEstimate: 'YYYY-MM', note }`, while casting is open or in
+production (409 `project_not_editable` otherwise). The month must differ from the current one (422
+`estimate_unchanged`) and is checked like any live date (422 `invalid_field`: past, or before casting closes). The
+note is required, 1 to 500 characters after trimming, and must not name a claimed mystery gift's role (422
+`names_mystery_role`).
+
+- Only `release_estimate_current` moves. `release_estimate_original` (what fans bought into, for refund
+  eligibility) is set once at publish and never changes.
+- Every move is a row in `release_estimate_changes` (from, to, note; append only). `GET
+/api/projects/:id/release-estimate/changes` lists them, newest first. A `PATCH` that moves a live estimate needs
+  `estimateChangeReason` (same rules) and lands in the same history.
+- Changes lock the project row, and the history is ordered by insert time, so racing requests leave one unbroken
+  chain (e2e test with six at once).
+- P07 goes to the cast once per change (key `estimate:{changeId}:P07:{participantId}`), so moving back to an
+  earlier month tells them again. A change superseded before the outbox runs is skipped: only the latest is sent.
+- No email to the creator: they made the change (`docs/emails.md`).
+
 ## One active project
 
 A creator has at most one draft, casting_open or in_production project: a partial unique index
@@ -66,7 +85,7 @@ active project's id and status. Two tabs creating at once get one draft and one 
 
 Types in `@guestrole/types` (`ProjectDetail`, `ProjectFieldsInput`, `PublishCheck`, `PublishBlocker`). Hooks in
 `@guestrole/queries`: `useProject`, `usePublishCheck`, `useCreateProject`, `useUpdateProject` (autosave on blur and
-every 10 seconds of change), `usePublishProject`, `useDeleteDraft`, `useProjectArtworkUpload`,
+every 10 seconds of change), `usePublishProject`, `useChangeReleaseEstimate`, `useReleaseEstimateChanges` (CM06), `useDeleteDraft`, `useProjectArtworkUpload`,
 `useRoleArtworkUpload`.
 
 ## Strict booleans
