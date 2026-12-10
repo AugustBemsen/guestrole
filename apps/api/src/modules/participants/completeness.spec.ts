@@ -48,19 +48,22 @@ describe('consent requirements', () => {
     expect(consentRequirements(slotsForRole({ extras: [] }), {})).toEqual({
       training: false,
       voice: false,
+      refundPolicy: true,
     });
     const voiceRole = slotsForRole({ extras: [{ slot: 'voice_line', kind: 'voice' }] });
     expect(consentRequirements(voiceRole, { modelTraining: true })).toEqual({
       training: true,
       voice: true,
+      refundPolicy: true,
     });
+    expect(consentRequirements(voiceRole, {}, { giftRecipient: true }).refundPolicy).toBe(false);
   });
 
   it('lists every unticked required box', () => {
     expect(
       missingConsents(
         { ...allConsents, age18Plus: false, refundPolicy: false },
-        { training: true, voice: false },
+        { training: true, voice: false, refundPolicy: true },
       ),
     ).toEqual(['age_18_plus', 'training', 'refund_policy']);
   });
@@ -68,7 +71,7 @@ describe('consent requirements', () => {
 
 describe('checkCompleteness', () => {
   const slots = slotsForRole({ extras: [{ slot: 'costume', kind: 'photo', required: false }] });
-  const requirements = { training: false, voice: false };
+  const requirements = { training: false, voice: false, refundPolicy: true };
 
   it('is incomplete without the selfie, even with every optional angle', () => {
     const result = checkCompleteness({

@@ -36,3 +36,6 @@ export const HOME_QUERY_KEY = ['home'] as const;
 
 /** F07 gift management (GR-29), by management token. */
 export const GIFT_MANAGE_QUERY_KEY = ['gifts', 'manage'] as const;
+
+/** F08 claim link (GR-30), by claim token. */
+export const CLAIM_QUERY_KEY = ['claim'] as const;

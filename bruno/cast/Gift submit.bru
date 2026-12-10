@@ -1,0 +1,24 @@
+meta {
+  name: Gift submit
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/cast/{{castToken}}/submit
+  body: none
+  auth: none
+}
+
+tests {
+  test("submits a gift recipient's casting once consent and photos are in", function () {
+    expect([200, 401, 403, 409, 410, 422]).to.include(res.status);
+    if (res.status === 200) expect(res.body.gift.submitted).to.equal(true);
+    if (res.status === 422) expect(res.body.error).to.equal("draft_incomplete");
+  });
+}
+
+docs {
+  F04 gift variant "Submit" (GR-30). The creator sees the recipient's materials from now on; G07 goes to the
+  recipient and C-E07 to the creator. Submitting again changes nothing. 422 `draft_incomplete` with `completeness`.
+}

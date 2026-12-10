@@ -737,3 +737,86 @@ export function GiftReady(d: GiftReadyData) {
     </ActionLayout>
   );
 }
+
+export interface GiftClaimedData {
+  project: string;
+  /** The name the buyer gave the recipient. */
+  recipientName: string;
+  /** The buyer's management page (F07). */
+  manageUrl: string;
+  brand?: EmailBrand;
+}
+/** G02: to the buyer once the recipient verified their email and took the gift (GR-30). */
+export function GiftClaimed({ project, recipientName, manageUrl, brand }: GiftClaimedData) {
+  return (
+    <ActionLayout
+      preview={`${recipientName} has accepted their gift for ${project}.`}
+      heading="Your gift has been claimed"
+      brand={brand}
+      action={{ label: 'Manage gift', url: manageUrl }}
+    >
+      <P>
+        {recipientName} has accepted their gift for {project}. We’ll guide them through their
+        participation requirements.
+      </P>
+    </ActionLayout>
+  );
+}
+
+export interface GiftVerifyEmailData {
+  project: string;
+  /** 6-digit code to type on the claim page. */
+  code: string;
+  /** The claim link with a one-time verification value: the same as typing the code. */
+  verifyUrl: string;
+  /** How long the code and link work. */
+  minutes: number;
+  brand?: EmailBrand;
+}
+/** G06: to the person claiming a mystery gift (GR-30). Never the role: the recipient must not learn it. */
+export function GiftVerifyEmail({ project, code, verifyUrl, minutes, brand }: GiftVerifyEmailData) {
+  return (
+    <ActionLayout
+      preview={`Your code is ${code}. Confirm your email to accept your mystery appearance.`}
+      heading="Verify your email"
+      brand={brand}
+      action={{ label: 'Verify email', url: verifyUrl }}
+    >
+      <P>Confirm your email to continue accepting your mystery appearance in {project}.</P>
+      <P>
+        Your code: <strong>{code}</strong>
+      </P>
+      <P>
+        The code and button work for {minutes} minutes. If you did not ask for this, you can ignore
+        this email.
+      </P>
+    </ActionLayout>
+  );
+}
+
+export interface GiftReadyForCastData {
+  project: string;
+  /** The recipient's secure casting page (GR-53). */
+  castUrl: string;
+  brand?: EmailBrand;
+}
+/** G07: to the recipient once their consent and required photos are in (GR-30). No role name. */
+export function GiftReadyForCast({ project, castUrl, brand }: GiftReadyForCastData) {
+  return (
+    <ActionLayout
+      preview={`You’re in the cast of ${project}.`}
+      heading="Your moment on screen awaits"
+      brand={brand}
+      action={{ label: 'Open your casting page', url: castUrl }}
+    >
+      <P>
+        Your gift has been accepted and your required materials and consent are confirmed for{' '}
+        {project}. Watch your inbox for private Cast Updates and release news.
+      </P>
+      <P>
+        Your casting page is private: use it to check your details or update your photos. Don’t
+        share the link.
+      </P>
+    </ActionLayout>
+  );
+}

@@ -19,13 +19,26 @@ export interface CastDetails {
     releaseMessage: string | null;
     creator: { displayName: string; slug: string | null };
   };
+  /**
+   * For a mystery gift recipient everything here is null until the project is released (GR-30): the role is
+   * the surprise. Show `gift.disclosure` instead.
+   */
   role: {
-    id: string;
-    name: string;
+    id: string | null;
+    name: string | null;
     typeLabel: string | null;
-    /** Personal orders only; gift recipients get the mystery card (GR-31). */
+    /** Personal orders only. */
     promisedAppearance: string | null;
   };
+  /** Gift recipients only (GR-30): show F04 gift variant (consent, photos, submit) until `submitted`. */
+  gift: {
+    submitted: boolean;
+    /** The buyer's name and note. */
+    from: string | null;
+    message: string | null;
+    /** The creator's consent-safe summary of the role. */
+    disclosure: string | null;
+  } | null;
   spotNumber: number | null;
   /** Cast updates this fan received (GR-22); open media with `useCastUpdateMedia`. */
   updates: { id: string; body: string; sentAt: string; mediaKind: 'image' | 'clip' | null }[];
@@ -61,7 +74,9 @@ export interface CastMaterials {
  * over 30 days ago): show "Send me a new link". 403 `not_cast`, 409 `materials_locked`,
  * 422 `unknown_slot` / `wrong_kind_for_slot` / `file_type_mismatch`. Replacements (GR-21):
  * 422 `slot_not_requested` (upload outside the request), 422 `replacement_incomplete` (submit with
- * `missing` slots), 409 `replacement_closed` (request no longer open).
+ * `missing` slots), 409 `replacement_closed` (request no longer open). Gift recipients (GR-30): 409
+ * `already_submitted` (consent after submit), 422 `draft_incomplete` (submit with `completeness`),
+ * 422 `consent_incomplete` (with `missing`), 409 `not_a_gift`.
  */
 export type CastErrorCode =
   | 'link_invalid'
@@ -73,4 +88,8 @@ export type CastErrorCode =
   | 'file_type_mismatch'
   | 'slot_not_requested'
   | 'replacement_incomplete'
-  | 'replacement_closed';
+  | 'replacement_closed'
+  | 'not_a_gift'
+  | 'already_submitted'
+  | 'draft_incomplete'
+  | 'consent_incomplete';

@@ -60,3 +60,74 @@ export interface GiftResendResult {
  * checkout codes in `CheckoutErrorCode`.
  */
 export type GiftErrorCode = 'gifts_disabled' | 'link_invalid' | 'gift_not_active';
+
+/** F08 states of `/claim/{token}`. An unknown, reissued or never-paid link is 404 `link_invalid` instead. */
+export type ClaimState = 'valid' | 'claimed' | 'expired' | 'declined' | 'revoked' | 'cancelled';
+
+/** The mystery role card (GR-30). Never the role's name, artwork, description, price or ID. */
+export interface MysteryCard {
+  project: {
+    title: string | null;
+    artworkUrl: string | null;
+    releaseEstimate: string | null;
+    disclosures: { aiGeneration: boolean; modelTraining: boolean };
+  };
+  creator: { displayName: string };
+  role: {
+    /** The creator's consent-safe summary, or null. */
+    disclosure: string | null;
+    /** What the recipient will provide. */
+    slots: { slot: string; label: string; kind: string; required: boolean }[];
+  };
+  consentRequirements: { training: boolean; voice: boolean; refundPolicy: boolean };
+}
+
+/** `GET /api/claim/:token` (F08). */
+export interface ClaimView {
+  state: ClaimState;
+  recipientName: string | null;
+  /** The buyer's name and note. */
+  from: string | null;
+  message: string | null;
+  claimExpiresAt: string | null;
+  /** Only when `state` is `valid`. */
+  card: MysteryCard | null;
+  supportEmail: string;
+}
+
+/** `POST /api/claim/:token/start`: sends G06 (6-digit code and a button). */
+export interface ClaimStartInput {
+  name: string;
+  email: string;
+}
+
+export interface ClaimStartResult {
+  sent: true;
+  expiresAt: string;
+}
+
+/** `POST /api/claim/:token/verify`: the code, or `linkToken` from the `v` query value of G06's button. */
+export type ClaimVerifyInput = { code: string } | { linkToken: string };
+
+/** The gift is claimed. Continue on `/cast/{castToken}` (F04 gift variant); G07 repeats the link later. */
+export interface ClaimVerifyResult {
+  castToken: string;
+  castPath: string;
+}
+
+/**
+ * Claim errors: 404 `link_invalid`; 409 `already_claimed`, `claim_expired`, `gift_declined`, `gift_revoked`,
+ * `gift_cancelled`; 429 `too_many_codes`; 422 `code_invalid` (with `attemptsLeft`); 410 `code_locked` or
+ * `code_expired` (ask for a new code).
+ */
+export type ClaimErrorCode =
+  | 'link_invalid'
+  | 'already_claimed'
+  | 'claim_expired'
+  | 'gift_declined'
+  | 'gift_revoked'
+  | 'gift_cancelled'
+  | 'too_many_codes'
+  | 'code_invalid'
+  | 'code_locked'
+  | 'code_expired';

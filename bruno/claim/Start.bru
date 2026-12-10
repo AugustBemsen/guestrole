@@ -1,0 +1,32 @@
+meta {
+  name: Send code
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/claim/{{claimToken}}/start
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Sam Recipient",
+    "email": "sam@example.com"
+  }
+}
+
+tests {
+  test("emails a 6-digit code, or says why the gift can't be claimed", function () {
+    expect([202, 404, 409, 429]).to.include(res.status);
+    if (res.status === 202) expect(res.body.expiresAt).to.be.a("string");
+    if (res.status === 409) {
+      expect(["already_claimed", "claim_expired", "gift_declined", "gift_revoked", "gift_cancelled"]).to.include(res.body.error);
+    }
+  });
+}
+
+docs {
+  Sends G06. A new code replaces the previous one. At most 5 codes per gift per hour (429 `too_many_codes`).
+}

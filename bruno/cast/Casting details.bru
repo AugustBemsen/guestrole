@@ -14,7 +14,7 @@ tests {
   test("shows this fan's casting, or refuses the link", function () {
     expect([200, 401, 403, 410]).to.include(res.status);
     if (res.status === 200) {
-      expect(res.body).to.include.keys("participant", "order", "project", "role", "spotNumber", "updates");
+      expect(res.body).to.include.keys("participant", "order", "project", "role", "gift", "spotNumber", "updates");
     }
     if (res.status === 401) expect(res.body.error).to.equal("link_invalid");
   });

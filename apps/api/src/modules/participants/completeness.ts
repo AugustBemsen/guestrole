@@ -38,15 +38,19 @@ export interface ConsentRequirements {
   training: boolean;
   /** The role asks for a voice recording. */
   voice: boolean;
+  /** The participant pays, so accepts the refund policy. False for a gift recipient (the buyer paid, GR-30). */
+  refundPolicy: boolean;
 }
 
 export function consentRequirements(
   slots: MaterialSlot[],
   disclosures: { modelTraining?: boolean },
+  opts: { giftRecipient?: boolean } = {},
 ): ConsentRequirements {
   return {
     training: disclosures.modelTraining === true,
     voice: slots.some((s) => s.kind === 'voice' && s.required),
+    refundPolicy: opts.giftRecipient !== true,
   };
 }
 
@@ -67,7 +71,7 @@ export function missingConsents(answers: ConsentAnswers, req: ConsentRequirement
   if (req.voice && !answers.voice) missing.push('voice');
   if (!answers.aiDisclosure) missing.push('ai_disclosure');
   if (req.training && !answers.training) missing.push('training');
-  if (!answers.refundPolicy) missing.push('refund_policy');
+  if (req.refundPolicy && !answers.refundPolicy) missing.push('refund_policy');
   return missing;
 }
 

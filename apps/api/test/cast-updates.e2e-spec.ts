@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
   GiftClaimStatus,
+  MaterialsStatus,
   PaymentStatus,
   ProjectStatus,
   SpotState,
@@ -86,6 +87,12 @@ describe('cast updates (e2e)', () => {
         orderId: order.id,
         claimStatus: opts.claimed === false ? GiftClaimStatus.Unclaimed : GiftClaimStatus.Claimed,
       });
+      // A claimed recipient joins the cast once they submit consent and photos (GR-30).
+      if (opts.claimed !== false) {
+        await db
+          .getRepository(Participant)
+          .update(participant.id, { materialsStatus: MaterialsStatus.Submitted });
+      }
     }
     const token = (await app.get(CastLinkService).issue(participant.id)).token;
     return { participant, order, email, token, spotNumber };

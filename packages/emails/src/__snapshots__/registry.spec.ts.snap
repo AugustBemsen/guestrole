@@ -395,6 +395,25 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > G02 renders 1`] = `
+{
+  "subject": "Your gift has been claimed",
+  "text": "GUESTROLE
+
+
+YOUR GIFT HAS BEEN CLAIMED
+
+Sam has accepted their gift for The Midnight Heist. We’ll guide them through their participation requirements.
+
+Manage gift https://guestrole.test/gift/manage/sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > G03 renders 1`] = `
 {
   "subject": "Your mystery gift is waiting",
@@ -429,6 +448,50 @@ The claim window for your gift for The Midnight Heist has ended. Contact support
 [Approved gift policy options, set by GR-18]
 
 Contact support support@guestrole.test
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > G06 renders 1`] = `
+{
+  "subject": "Verify your email",
+  "text": "GUESTROLE
+
+
+VERIFY YOUR EMAIL
+
+Confirm your email to continue accepting your mystery appearance in The Midnight Heist.
+
+Your code: 482913
+
+The code and button work for 15 minutes. If you did not ask for this, you can ignore this email.
+
+Verify email https://guestrole.test/claim/sample?v=sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
+exports[`email templates > G07 renders 1`] = `
+{
+  "subject": "Your moment on screen awaits",
+  "text": "GUESTROLE
+
+
+YOUR MOMENT ON SCREEN AWAITS
+
+Your gift has been accepted and your required materials and consent are confirmed for The Midnight Heist. Watch your inbox for private Cast Updates and release news.
+
+Your casting page is private: use it to check your details or update your photos. Don’t share the link.
+
+Open your casting page https://guestrole.test/cast/sample
 
 ----------------------------------------
 

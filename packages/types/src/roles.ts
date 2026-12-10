@@ -8,6 +8,8 @@ export interface RoleSummary {
   typeLabel: string | null;
   description: string | null;
   promisedAppearance: string | null;
+  /** Shown to mystery gift recipients instead of the role (GR-30). Short, consent safe, no role name. */
+  recipientDisclosure: string | null;
   priceCents: number;
   currency: string;
   totalSpots: number;
@@ -30,6 +32,8 @@ export interface RoleInput {
   typeLabel?: string | null;
   description?: string | null;
   promisedAppearance?: string | null;
+  /** Up to 500 characters; empty clears it. Locked with the other fields once the role sells. */
+  recipientDisclosure?: string | null;
   priceCents?: number;
   /** 1 to 500. Draft or unsold roles only; live roles grow with useAddRoleSpots. */
   totalSpots?: number;

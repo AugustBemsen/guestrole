@@ -36,8 +36,10 @@ export interface CastMaterialRow {
 /**
  * The creator's cast for a project (GR-20). Every visibility rule is in this
  * query, never in the client: the creator's own project, a paid order that is
- * not being refunded, recorded consent, and for a gift a claimed one. A
- * cancelled project's cast is not returned at all (GR-24).
+ * not being refunded, recorded consent, and for a gift a claimed one whose
+ * recipient has submitted at least once (GR-30; a later replacement request
+ * keeps them listed). A cancelled project's cast is not returned at
+ * all (GR-24).
  */
 export async function castMembers(
   em: EntityManager,
@@ -63,7 +65,7 @@ export async function castMembers(
         AND ($3::uuid IS NULL OR r."id" = $3::uuid)
         AND o."payment_status" = 'paid' AND o."needs_refund" = false
         AND p."consent_id" IS NOT NULL
-        AND (o."is_gift" = false OR g."claim_status" = 'claimed')
+        AND (o."is_gift" = false OR (g."claim_status" = 'claimed' AND p."materials_status" <> 'incomplete'))
       ORDER BY r."created_at", r."id", s."spot_number"`,
     [projectId, creatorId, roleId ?? null],
   );

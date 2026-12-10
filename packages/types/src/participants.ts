@@ -19,7 +19,8 @@ export interface ConsentInput {
   training?: boolean;
   /** Required only when `consentRequirements.voice` is true. */
   voice?: boolean;
-  refundPolicy: boolean;
+  /** Required only when `consentRequirements.refundPolicy` is true (false for a gift recipient). */
+  refundPolicy?: boolean;
 }
 
 export interface Completeness {
@@ -41,7 +42,7 @@ export interface ParticipantDraft {
   slots: DraftSlot[];
   consentVersion: string;
   refundPolicyVersion: string;
-  consentRequirements: { training: boolean; voice: boolean };
+  consentRequirements: { training: boolean; voice: boolean; refundPolicy: boolean };
   consent: (Required<ConsentInput> & { version: string; recordedAt: string }) | null;
   completeness: Completeness;
 }

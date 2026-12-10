@@ -17,6 +17,7 @@ auth:bearer {
 body:json {
   {
     "description": "Updated description",
+    "recipientDisclosure": "A short speaking moment, filmed indoors.",
     "priceCents": 3000
   }
 }
@@ -33,4 +34,7 @@ tests {
 docs {
   Any field of an unsold, unreserved role, including `totalSpots`. 409 `role_locked` once a spot is paid for,
   `role_reserved` while a checkout is in progress.
+
+  `recipientDisclosure` (GR-30, up to 500 characters, empty clears it): what a mystery gift recipient sees instead
+  of the role. Keep it short, consent safe and free of the role name.
 }

@@ -37,20 +37,23 @@ named ticket), **deferred** (not in the beta; how it is handled instead).
 
 ## Gifts (GR-29, GR-30, GR-31)
 
-| ID  | Trigger                                    | Template      | Key                                                        | Status      |
-| --- | ------------------------------------------ | ------------- | ---------------------------------------------------------- | ----------- |
-| G01 | Gift purchased (buyer)                     | `GiftReady`   | `order:{id}:G01`, resend `order:{id}:G01:resend:{eventId}` | built       |
-| G02 | Gift claimed (buyer)                       | —             | —                                                          | later GR-30 |
-| G03 | Gift not claimed yet (buyer)               | `GiftWaiting` | —                                                          | gated       |
-| G04 | Gift declined (buyer)                      | —             | —                                                          | later GR-30 |
-| G05 | Gift claim window ended (buyer)            | `GiftExpired` | —                                                          | gated       |
-| G06 | Recipient verifies their email             | —             | —                                                          | later GR-30 |
-| G07 | Recipient's materials and consent complete | —             | —                                                          | later GR-30 |
-| G08 | Recipient's materials still missing        | —             | —                                                          | later GR-30 |
-| G09 | Gift link no longer valid                  | —             | —                                                          | later GR-30 |
-| G10 | Replacement gift link                      | —             | —                                                          | later GR-30 |
+| ID  | Trigger                                    | Template           | Key                                                        | Status      |
+| --- | ------------------------------------------ | ------------------ | ---------------------------------------------------------- | ----------- |
+| G01 | Gift purchased (buyer)                     | `GiftReady`        | `order:{id}:G01`, resend `order:{id}:G01:resend:{eventId}` | built       |
+| G02 | Gift claimed (buyer)                       | `GiftClaimed`      | `order:{id}:G02`                                           | built       |
+| G03 | Gift not claimed yet (buyer)               | `GiftWaiting`      | —                                                          | gated       |
+| G04 | Gift declined (buyer)                      | —                  | —                                                          | later GR-30 |
+| G05 | Gift claim window ended (buyer)            | `GiftExpired`      | —                                                          | gated       |
+| G06 | Recipient verifies their email             | `GiftVerifyEmail`  | `gift-claim:{verificationId}:G06`                          | built       |
+| G07 | Recipient's materials and consent complete | `GiftReadyForCast` | `order:{id}:G07`                                           | built       |
+| G08 | Recipient's materials still missing        | —                  | —                                                          | later GR-30 |
+| G09 | Gift link no longer valid                  | —                  | —                                                          | later GR-30 |
+| G10 | Replacement gift link                      | —                  | —                                                          | later GR-30 |
 
-The gift tickets add their templates, triggers and keys to this table. G03 and G05 depend on the expiry and
+The gift tickets add their templates, triggers and keys to this table. G02 goes out when the recipient verifies
+their email (its copy says "we'll guide them through their participation requirements"), not when they submit.
+G06 is sent directly, not through the outbox, because the code exists only in memory. On submit the creator also
+gets C-E07 (key `order:{id}:C-E07:gift-submitted`). G03 and G05 depend on the expiry and
 reminder policy, so their triggers are wired once GR-18 decides it.
 
 ## Production and release

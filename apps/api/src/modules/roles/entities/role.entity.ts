@@ -38,6 +38,13 @@ export class Role extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   promisedAppearance!: string | null;
 
+  /**
+   * What a mystery gift recipient may know about this role before the video (Q19 default: the creator writes a
+   * short, consent-safe summary per role). Null: the recipient sees no role details at all (GR-30, GR-31).
+   */
+  @Column({ type: 'text', nullable: true })
+  recipientDisclosure!: string | null;
+
   @Column({ type: 'int' })
   priceCents!: number;
 
