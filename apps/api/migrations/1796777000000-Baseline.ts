@@ -47,6 +47,15 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE UNIQUE INDEX "IDX_3c684201387598116a47fed23c" ON "creators" ("slug") WHERE "slug" IS NOT NULL AND "deleted_at" IS NULL`,
     );
     await queryRunner.query(
+      `CREATE TABLE "domain_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "type" character varying(80) NOT NULL, "aggregate_type" character varying(40) NOT NULL, "aggregate_id" uuid NOT NULL, "payload" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "processed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_66e0920a32dda3a89b46ee7a981" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_domain_events_aggregate" ON "domain_events" ("aggregate_type", "aggregate_id") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_domain_events_unprocessed" ON "domain_events" ("created_at") WHERE "processed_at" IS NULL`,
+    );
+    await queryRunner.query(
       `CREATE TYPE "public"."email_status" AS ENUM('queued', 'sent', 'failed')`,
     );
     await queryRunner.query(
@@ -321,6 +330,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_1260671b391cc9ae9826e124fb"`);
     await queryRunner.query(`DROP TABLE "email_events"`);
     await queryRunner.query(`DROP TYPE "public"."email_status"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_domain_events_unprocessed"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_domain_events_aggregate"`);
+    await queryRunner.query(`DROP TABLE "domain_events"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_3c684201387598116a47fed23c"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_cd245499c28d4a0235ff5ec738"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_5d0c29cb6412776aa03b3c4846"`);

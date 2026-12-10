@@ -11,3 +11,15 @@ export const COMMISSION_RATE = 0.1;
 
 /** Default currency for prices and orders (ISO 4217, lowercase as Stripe uses it). */
 export const DEFAULT_CURRENCY = 'usd';
+
+/**
+ * Required before a draft can be published (GR-5). Roles also need a price of
+ * at least MIN_ROLE_PRICE_CENTS and at least one spot.
+ */
+export const PUBLISH_REQUIRED_PROJECT_FIELDS = [
+  'type',
+  'title',
+  'description',
+  'closesAt',
+  'releaseEstimateCurrent',
+] as const;
