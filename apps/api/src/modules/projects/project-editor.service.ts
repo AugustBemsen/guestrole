@@ -16,6 +16,7 @@ import {
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, In, Not, QueryFailedError } from 'typeorm';
 import { ProjectEvent, recordEvent } from '../events/domain-events';
+import { assertNoMysteryRoleNamed, mysteryRoleNames } from '../gifts/secrecy';
 import { type RoleSummary, RolesService } from '../roles/roles.service';
 import { PublicImagesService } from '../storage/public-images.service';
 import { Project, type ProjectDisclosures } from './entities/project.entity';
@@ -144,6 +145,10 @@ export class ProjectEditorService {
       await em.save(project);
       const to = month(project.releaseEstimateCurrent);
       if (project.status !== ProjectStatus.Draft && to && to !== from) {
+        assertNoMysteryRoleNamed(
+          [dto.estimateChangeReason],
+          await mysteryRoleNames(em, project.id),
+        );
         // P07 to the cast after commit (GR-27).
         await recordEvent(em, ProjectEvent.EstimateChanged, 'project', project.id, {
           from,

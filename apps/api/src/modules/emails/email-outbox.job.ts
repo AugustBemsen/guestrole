@@ -540,6 +540,7 @@ export class EmailOutboxJob {
       await this.sendOnce(em, `project:${project.id}:P07:${p.to}:${m.participantId}`, {
         template: 'P07',
         to: m.email,
+        mysteryCheck: { participantId: m.participantId, creatorText: [p.reason] },
         data: {
           project: project.title ?? 'The project',
           oldEstimate: p.from ? formatMonth(p.from) : null,
@@ -870,6 +871,10 @@ export class EmailOutboxJob {
       template: 'P01',
       to: ctx.email,
       idempotencyKey: `replacement:${ctx.request.id}:P01`,
+      mysteryCheck: {
+        participantId: ctx.participant.id,
+        creatorText: [ctx.request.reason, ...ctx.request.slots.map((x) => labels.get(x) ?? x)],
+      },
       data: {
         creator: ctx.creator.displayName,
         project: ctx.project.title ?? 'the project',

@@ -52,7 +52,9 @@ named ticket), **deferred** (not in the beta; how it is handled instead).
 
 The gift tickets add their templates, triggers and keys to this table. G02 goes out when the recipient verifies
 their email (its copy says "we'll guide them through their participation requirements"), not when they submit.
-G06 is sent directly, not through the outbox, because the code exists only in memory. On submit the creator also
+Mystery secrecy (GR-31): `RECIPIENT_TEMPLATE_IDS` lists what a gift recipient can receive, and none of those
+templates takes a role name. Creator text in P01, P05/P06 and P07 is checked at send time; a match is suppressed with
+an A-ALERT `mystery_leak`. G06 is sent directly, not through the outbox, because the code exists only in memory. On submit the creator also
 gets C-E07 (key `order:{id}:C-E07:gift-submitted`). G03 and G05 depend on the expiry and
 reminder policy, so their triggers are wired once GR-18 decides it.
 
@@ -124,14 +126,15 @@ payment.
 Admin alerts (`EmailService.alert`) send one email per incident and log an `ALERT` line. They carry IDs and
 technical messages only, never personal data:
 
-| Kind             | When                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| `webhook_failed` | A Stripe webhook handler threw (Stripe retries; one alert per event ID)            |
-| `email_failed`   | An email failed after every attempt (an alert email that fails is only logged)     |
-| `outbox_failed`  | An outbox event failed 5 times. After 20 failures it is left with its `last_error` |
-| `refund_failed`  | A refund failed (with X09 to the buyer)                                            |
-| `dispute_opened` | `charge.dispute.created`                                                           |
-| `late_payment`   | A payment arrived after the spot was gone; the refund job returns it automatically |
+| Kind             | When                                                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `webhook_failed` | A Stripe webhook handler threw (Stripe retries; one alert per event ID)                        |
+| `email_failed`   | An email failed after every attempt (an alert email that fails is only logged)                 |
+| `outbox_failed`  | An outbox event failed 5 times. After 20 failures it is left with its `last_error`             |
+| `refund_failed`  | A refund failed (with X09 to the buyer)                                                        |
+| `dispute_opened` | `charge.dispute.created`                                                                       |
+| `mystery_leak`   | Creator text in an email to a gift recipient named their role; that email was not sent (GR-31) |
+| `late_payment`   | A payment arrived after the spot was gone; the refund job returns it automatically             |
 
 Overdue fulfilment and unsafe content alerts belong to the admin console (GR-32 onwards); stale jobs are already
 reported by `GET /api/health/jobs`.

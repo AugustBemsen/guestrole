@@ -81,6 +81,29 @@ States: `valid`, `claimed`, `expired` (past `claim_expires_at`, or the project w
 Slot labels are creator text and reach the recipient: Studio should ask creators to keep extra slot labels neutral on
 giftable roles.
 
+## Secrecy (GR-31)
+
+Nothing a recipient receives before the video may name their role.
+
+- **Pages.** F08 returns the mystery card built by `recipientSafeRole` (`gifts/secrecy.ts`). `RecipientSafeRole` is a
+  branded type, so a full role can't be passed where a safe one is expected. The cast page nulls the role's ID, name
+  and type for a gift recipient until release, and lists only cast updates that were actually sent.
+- **Templates.** `RECIPIENT_TEMPLATE_IDS` in `packages/emails` lists every template a recipient can get. A
+  compile-time check fails the build if one of them takes a `role: string`.
+- **Creator text.** Creator-written text is the only remaining way to leak the role. It is checked twice:
+  - When it is written: a replacement reason or a release estimate reason that names a claimed gift's role (whole
+    word, any case, current name or the name it sold under) gets 422 `names_mystery_role`. Cast updates already
+    need the creator's mystery confirmation (GR-22).
+  - When it is sent: `EmailService.send({ mysteryCheck })` checks P01, P05/P06 and P07 again. A match is not sent
+    (status `suppressed`, `last_error = mystery_leak`), the admin gets A-ALERT `mystery_leak`, and an update
+    delivery is marked skipped, so it never shows on the cast page either.
+- **Stripe.** Checkout sessions carry only the buyer's email, so Stripe receipts go to the buyer.
+- **Files.** Download names are `{slot}.{ext}`, and update media has no file name. Slot keys and labels come from
+  creator text: keep them neutral on giftable roles.
+- **Test.** `test/mystery-secrecy.e2e-spec.ts` runs the whole journey with a role named `SECRET_ROLE_SENTINEL` and
+  searches every recipient response and email (subject, text and HTML, attributes and URLs included).
+- **After release.** The video is out, so the cast page shows the role. P09 still doesn't name it.
+
 ## Rate limits
 
 Checkout and cancel: 20 per hour per IP. F07: 60 per minute. Resend: 5 per hour per IP, plus once an hour per gift.

@@ -150,8 +150,10 @@ export class CastService {
       `SELECT u."id", u."body", d."created_at" AS sent_at, u."media_kind"
          FROM "update_deliveries" d JOIN "updates" u ON u."id" = d."update_id"
         WHERE d."participant_id" = $1 AND d."status" <> 'skipped'
+          AND ($2::boolean = false OR d."status" = 'sent')
         ORDER BY d."created_at" ASC`,
-      [participant.id],
+      // A gift recipient sees an update only once it passed the mystery check and was sent (GR-31).
+      [participant.id, order.isGift],
     );
     const draft = await this.participants.getDraft(participant.id);
     const hidden = order.isGift && project.status !== ProjectStatus.Released;

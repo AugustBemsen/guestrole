@@ -20,6 +20,7 @@ import { HeartbeatService } from '../ops/heartbeat.service';
 import { Participant } from '../orders/entities/participant.entity';
 import { Project } from '../projects/entities/project.entity';
 import { Role } from '../roles/entities/role.entity';
+import { assertNoMysteryRoleNamed } from '../gifts/secrecy';
 import { castMaterials, castMembers, slotsOf } from './cast-materials';
 import { Material } from './entities/material.entity';
 import { ReplacementRequest } from './entities/replacement-request.entity';
@@ -96,6 +97,14 @@ export class ReplacementsService {
           error: 'replacement_already_open',
           message: 'This cast member already has an open replacement request.',
         });
+      }
+      if (member.isGift) {
+        // The recipient reads this reason (P01, F04): it must not reveal their role (GR-31).
+        const sold = await em.query(
+          `SELECT "role_snapshot"->>'name' AS "name" FROM "orders" WHERE "id" = $1`,
+          [member.orderId],
+        );
+        assertNoMysteryRoleNamed([input.reason], [member.roleName, sold[0]?.name]);
       }
       const allowed = slotsOf(member).map((s) => s.slot);
       const slots = [...new Set(input.slots)];

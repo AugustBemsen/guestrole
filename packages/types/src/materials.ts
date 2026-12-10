@@ -96,7 +96,8 @@ export type ReplacementRequestStatus = 'open' | 'fulfilled' | 'cancelled' | 'exp
 /**
  * A replacement request (GR-21). The creator asks with `POST …/materials/cast/:participantId/replacements`
  * (`{ slots, reason }`, reason up to 500 characters). Errors: 409 `replacement_already_open`,
- * 409 `materials_locked`, 422 `unknown_slot`. The fan answers on `/cast/{token}?request={id}`.
+ * 409 `materials_locked`, 422 `unknown_slot`, 422 `names_mystery_role` (the reason names a gift recipient's role,
+ * GR-31: reword it). The fan answers on `/cast/{token}?request={id}`.
  */
 export interface ReplacementRequestView {
   id: string;

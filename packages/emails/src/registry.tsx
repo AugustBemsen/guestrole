@@ -280,6 +280,39 @@ export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];
 /** Emails to fans, gift buyers and recipients (F, G, P, X). They never mention accounts or logging in. */
 export const FAN_TEMPLATE_IDS = EMAIL_TEMPLATE_IDS.filter((id) => /^[FGPX]\d/.test(id));
 
+/**
+ * Templates a mystery gift recipient can receive (GR-31). None takes a role name: F04 takes `role: null` for a
+ * recipient, the rest have no role field at all. The API also checks every email to a recipient for the role name
+ * before sending (EmailService, `recipientParticipantId`).
+ */
+export const RECIPIENT_TEMPLATE_IDS = [
+  'F04',
+  'G06',
+  'G07',
+  'P01',
+  'P02',
+  'P03',
+  'P04',
+  'P05',
+  'P06',
+  'P07',
+  'P09',
+  'X05',
+] as const satisfies readonly EmailTemplateId[];
+export type RecipientTemplateId = (typeof RECIPIENT_TEMPLATE_IDS)[number];
+
+/** Compile-time guard: adding `role: string` to a recipient template's data breaks the build. */
+type TakesRoleName<K extends EmailTemplateId> = K extends EmailTemplateId
+  ? EmailTemplateData[K] extends { role: string }
+    ? K
+    : never
+  : never;
+type RecipientTemplatesTakingRoleName = TakesRoleName<RecipientTemplateId>;
+const recipientTemplatesTakeNoRoleName: [RecipientTemplatesTakingRoleName] extends [never]
+  ? true
+  : RecipientTemplatesTakingRoleName = true;
+void recipientTemplatesTakeNoRoleName;
+
 export interface RenderedEmail {
   subject: string;
   html: string;
