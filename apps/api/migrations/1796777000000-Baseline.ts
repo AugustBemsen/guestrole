@@ -1,13 +1,21 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CoreSchema1796778234856 implements MigrationInterface {
-  name = 'CoreSchema1796778234856';
+/**
+ * The whole schema in one migration. Nothing is deployed yet, so each ticket updates this file instead of adding a
+ * migration (review rule, 10 Dec 2026). Generated from the entities with `pnpm db:migration:generate`, plus what
+ * TypeORM cannot express: the gen_short_id() default and the UNLOGGED rate_limits table. After the first
+ * production deploy, schema changes become new migrations after this one.
+ */
+export class Baseline1796777000000 implements MigrationInterface {
+  name = 'Baseline1796777000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // The example creators from GR-3 have no login; clear them before
-    // creators.user_id becomes NOT NULL. Nothing is deployed yet.
-    await queryRunner.query(`DELETE FROM "creators"`);
-    await queryRunner.query(`DROP INDEX "public"."IDX_ad50330caa4013d9d962edf184"`);
+    // projects.short_id default (GR-11): 8 random base62 characters. A function, so the column default has no
+    // casts for TypeORM to diff.
+    await queryRunner.query(`CREATE FUNCTION gen_short_id() RETURNS varchar LANGUAGE sql VOLATILE AS $$
+            SELECT string_agg(substr('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', 1 + floor(random() * 62)::int, 1), '')
+              FROM generate_series(1, 8)
+        $$`);
     await queryRunner.query(
       `CREATE TABLE "admin_audit_log" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "admin_user_id" uuid NOT NULL, "action" character varying(60) NOT NULL, "target_type" character varying(40) NOT NULL, "target_id" uuid NOT NULL, "details" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_9425be48a9c753f5753017c61b2" PRIMARY KEY ("id"))`,
     );
@@ -15,7 +23,7 @@ export class CoreSchema1796778234856 implements MigrationInterface {
       `CREATE INDEX "IDX_admin_audit_log_target" ON "admin_audit_log" ("target_type", "target_id") `,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."action_token_purpose" AS ENUM('verify_email', 'reset_password', 'refresh_session', 'order_view', 'participant_draft', 'gift_claim', 'replacement')`,
+      `CREATE TYPE "public"."action_token_purpose" AS ENUM('verify_email', 'reset_password', 'refresh_session', 'order_view', 'participant_draft', 'gift_claim', 'replacement', 'participant_access')`,
     );
     await queryRunner.query(
       `CREATE TABLE "action_tokens" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "purpose" "public"."action_token_purpose" NOT NULL, "token_hash" character varying(64) NOT NULL, "subject_id" uuid NOT NULL, "expires_at" TIMESTAMP WITH TIME ZONE NOT NULL, "used_at" TIMESTAMP WITH TIME ZONE, "revoked_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_d29a2a18dc1b6b8abe2a151bea0" PRIMARY KEY ("id"))`,
@@ -33,13 +41,49 @@ export class CoreSchema1796778234856 implements MigrationInterface {
       `CREATE UNIQUE INDEX "IDX_97672ac88f789774dd47f7c8be" ON "users" ("email") `,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."email_status" AS ENUM('queued', 'sent', 'failed')`,
+      `CREATE TABLE "creators" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "user_id" uuid NOT NULL, "slug" character varying(40), "display_name" character varying(120) NOT NULL, "avatar_key" text, "bio" text, "links" jsonb NOT NULL DEFAULT '[]', "profile_completed_at" TIMESTAMP WITH TIME ZONE, "stripe_account_id" character varying(64), "stripe_ready" boolean NOT NULL DEFAULT false, "stripe_requirements_due" jsonb NOT NULL DEFAULT '[]', "stripe_requirements_emailed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_864c435572b9eccb3e6d9e3fb0" UNIQUE ("user_id"), CONSTRAINT "CHK_creators_slug_format" CHECK ("slug" ~ '^[a-z][a-z0-9-]{1,28}[a-z0-9]$'), CONSTRAINT "PK_b27dd693f7df17bbfc21f00166a" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
-      `CREATE TABLE "email_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "idempotency_key" character varying(200) NOT NULL, "template" character varying(60) NOT NULL, "recipient_hash" character varying(64) NOT NULL, "provider_message_id" character varying(255), "status" "public"."email_status" NOT NULL DEFAULT 'queued', "attempts" integer NOT NULL DEFAULT '0', CONSTRAINT "PK_2ab38c98c3ca9385eff428134c2" PRIMARY KEY ("id"))`,
+      `CREATE INDEX "IDX_5d0c29cb6412776aa03b3c4846" ON "creators" ("created_at") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_cd245499c28d4a0235ff5ec738" ON "creators" ("deleted_at") `,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_3c684201387598116a47fed23c" ON "creators" ("slug") WHERE "slug" IS NOT NULL AND "deleted_at" IS NULL`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_creators_stripe_account" ON "creators" ("stripe_account_id") WHERE "stripe_account_id" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "creator_slug_history" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "old_slug" character varying(40) NOT NULL, "creator_id" uuid NOT NULL, CONSTRAINT "PK_aff86ba0ce675d91b362012c46b" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_8f0b8fbf7ed74792bd6374b281" ON "creator_slug_history" ("old_slug") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_af90ad4fde5ac85088947f9275" ON "creator_slug_history" ("creator_id") `,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "domain_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "type" character varying(80) NOT NULL, "aggregate_type" character varying(40) NOT NULL, "aggregate_id" uuid NOT NULL, "payload" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "processed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_66e0920a32dda3a89b46ee7a981" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_domain_events_aggregate" ON "domain_events" ("aggregate_type", "aggregate_id") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_domain_events_unprocessed" ON "domain_events" ("created_at") WHERE "processed_at" IS NULL`,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."email_status" AS ENUM('queued', 'sent', 'failed', 'delivered', 'bounced', 'complained')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "email_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "idempotency_key" character varying(200) NOT NULL, "template" character varying(60) NOT NULL, "template_version" integer NOT NULL DEFAULT '1', "recipient_hash" character varying(64) NOT NULL, "provider_message_id" character varying(255), "status" "public"."email_status" NOT NULL DEFAULT 'queued', "attempts" integer NOT NULL DEFAULT '0', "last_error" text, CONSTRAINT "PK_2ab38c98c3ca9385eff428134c2" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_1260671b391cc9ae9826e124fb" ON "email_events" ("idempotency_key") `,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_5849ab758066faf38326ae5f67" ON "email_events" ("provider_message_id") WHERE "provider_message_id" IS NOT NULL`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_dd2135cb553e454156b26e68ca" ON "email_events" ("status") `,
@@ -48,7 +92,7 @@ export class CoreSchema1796778234856 implements MigrationInterface {
       `CREATE TYPE "public"."project_status" AS ENUM('draft', 'casting_open', 'in_production', 'released', 'cancelled')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "projects" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "creator_id" uuid NOT NULL, "type" character varying(40), "title" character varying(140), "description" text, "artwork_key" text, "preview_url" text, "closes_at" TIMESTAMP WITH TIME ZONE, "release_estimate_original" date, "release_estimate_current" date, "status" "public"."project_status" NOT NULL DEFAULT 'draft', "release_url" text, "disclosures" jsonb NOT NULL DEFAULT '{}', "published_at" TIMESTAMP WITH TIME ZONE, "closed_at" TIMESTAMP WITH TIME ZONE, "released_at" TIMESTAMP WITH TIME ZONE, "cancelled_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_6271df0a7aed1d6c0691ce6ac50" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "projects" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "creator_id" uuid NOT NULL, "short_id" character varying(12) NOT NULL DEFAULT gen_short_id(), "type" character varying(40), "title" character varying(140), "description" text, "artwork_key" text, "preview_url" text, "closes_at" TIMESTAMP WITH TIME ZONE, "release_estimate_original" date, "release_estimate_current" date, "status" "public"."project_status" NOT NULL DEFAULT 'draft', "release_url" text, "disclosures" jsonb NOT NULL DEFAULT '{}', "published_at" TIMESTAMP WITH TIME ZONE, "closed_at" TIMESTAMP WITH TIME ZONE, "released_at" TIMESTAMP WITH TIME ZONE, "cancelled_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_6271df0a7aed1d6c0691ce6ac50" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_301eb04c3ee67cb2ab9cb2ab7b" ON "projects" ("created_at") `,
@@ -60,13 +104,16 @@ export class CoreSchema1796778234856 implements MigrationInterface {
       `CREATE INDEX "IDX_4b86fad39217ca10aace123c7b" ON "projects" ("creator_id") `,
     );
     await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_projects_short_id" ON "projects" ("short_id") `,
+    );
+    await queryRunner.query(
       `CREATE INDEX "IDX_a27865a7be17886e3088f4a650" ON "projects" ("status") `,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "UQ_projects_one_active_per_creator" ON "projects" ("creator_id") WHERE "status" IN ('draft', 'casting_open', 'in_production') AND "deleted_at" IS NULL`,
     );
     await queryRunner.query(
-      `CREATE TABLE "roles" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "project_id" uuid NOT NULL, "name" character varying(120) NOT NULL, "type_label" character varying(60), "artwork_key" text, "description" text, "promised_appearance" text, "price_cents" integer NOT NULL, "currency" character(3) NOT NULL DEFAULT 'usd', "total_spots" integer NOT NULL, "photo_requirements" jsonb NOT NULL DEFAULT '{}', "voice_requirements" jsonb NOT NULL DEFAULT '{}', "extras" jsonb NOT NULL DEFAULT '[]', "consent_version" character varying(20), "locked" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_roles_total_spots_min" CHECK ("total_spots" >= 1), CONSTRAINT "CHK_roles_price_min" CHECK ("price_cents" >= 500), CONSTRAINT "PK_c1433d71a4838793a49dcad46ab" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "roles" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "project_id" uuid NOT NULL, "name" character varying(120) NOT NULL, "type_label" character varying(60), "artwork_key" text, "description" text, "promised_appearance" text, "price_cents" integer NOT NULL, "currency" character(3) NOT NULL DEFAULT 'usd', "total_spots" integer NOT NULL, "photo_requirements" jsonb NOT NULL DEFAULT '{}', "voice_requirements" jsonb NOT NULL DEFAULT '{}', "extras" jsonb NOT NULL DEFAULT '[]', "consent_version" character varying(20), "locked" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_roles_total_spots_max" CHECK ("total_spots" <= 500), CONSTRAINT "CHK_roles_price_max" CHECK ("price_cents" <= 1000000), CONSTRAINT "CHK_roles_total_spots_min" CHECK ("total_spots" >= 1), CONSTRAINT "CHK_roles_price_min" CHECK ("price_cents" >= 500), CONSTRAINT "PK_c1433d71a4838793a49dcad46ab" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_e5a52fc6f7a8dae64f645b0914" ON "roles" ("created_at") `,
@@ -85,25 +132,40 @@ export class CoreSchema1796778234856 implements MigrationInterface {
     );
     await queryRunner.query(`CREATE INDEX "IDX_spots_role_state" ON "spots" ("role_id", "state") `);
     await queryRunner.query(
+      `CREATE TYPE "public"."materials_status" AS ENUM('incomplete', 'submitted', 'replacement_requested')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "participants" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "order_id" uuid, "name" character varying(120), "email" character varying(320), "email_verified_at" TIMESTAMP WITH TIME ZONE, "materials_status" "public"."materials_status" NOT NULL DEFAULT 'incomplete', "consent_id" uuid, CONSTRAINT "REL_a4de504482b1a22228f331fccf" UNIQUE ("order_id"), CONSTRAINT "PK_1cda06c31eec1c95b3365a0283f" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_48d4a4e0ac8da6c61560c48ba9" ON "participants" ("role_id") `,
+    );
+    await queryRunner.query(
       `CREATE TYPE "public"."payment_status" AS ENUM('pending', 'paid', 'failed', 'expired', 'refunded', 'disputed')`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."payout_status" AS ENUM('pending', 'eligible', 'paid', 'held')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "orders" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "spot_id" uuid NOT NULL, "is_gift" boolean NOT NULL DEFAULT false, "buyer_name" character varying(120) NOT NULL, "buyer_email" character varying(320) NOT NULL, "role_snapshot" jsonb NOT NULL, "stripe_checkout_session_id" character varying(255), "stripe_payment_intent_id" character varying(255), "stripe_charge_id" character varying(255), "gross_cents" integer NOT NULL, "commission_cents" integer NOT NULL, "stripe_fee_cents" integer, "refunded_cents" integer NOT NULL DEFAULT '0', "net_cents" integer, "currency" character(3) NOT NULL DEFAULT 'usd', "payment_status" "public"."payment_status" NOT NULL DEFAULT 'pending', "payout_status" "public"."payout_status" NOT NULL DEFAULT 'pending', "reservation_expires_at" TIMESTAMP WITH TIME ZONE, "needs_refund" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_orders_amounts" CHECK ("gross_cents" >= 0 AND "commission_cents" >= 0 AND "commission_cents" <= "gross_cents" AND "refunded_cents" >= 0 AND "refunded_cents" <= "gross_cents" AND ("stripe_fee_cents" IS NULL OR "stripe_fee_cents" >= 0)), CONSTRAINT "PK_710e2d4957aa5878dfe94e4ac2f" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "orders" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "spot_id" uuid NOT NULL, "participant_id" uuid, "is_gift" boolean NOT NULL DEFAULT false, "buyer_name" character varying(120) NOT NULL, "buyer_email" character varying(320) NOT NULL, "role_snapshot" jsonb NOT NULL, "stripe_checkout_session_id" character varying(255), "stripe_payment_intent_id" character varying(255), "stripe_charge_id" character varying(255), "gross_cents" integer NOT NULL, "commission_cents" integer NOT NULL, "stripe_fee_cents" integer, "refunded_cents" integer NOT NULL DEFAULT '0', "net_cents" integer, "currency" character(3) NOT NULL DEFAULT 'usd', "payment_status" "public"."payment_status" NOT NULL DEFAULT 'pending', "payout_status" "public"."payout_status" NOT NULL DEFAULT 'pending', "reservation_expires_at" TIMESTAMP WITH TIME ZONE, "needs_refund" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_orders_amounts" CHECK ("gross_cents" >= 0 AND "commission_cents" >= 0 AND "commission_cents" <= "gross_cents" AND "refunded_cents" >= 0 AND "refunded_cents" <= "gross_cents" AND ("stripe_fee_cents" IS NULL OR "stripe_fee_cents" >= 0)), CONSTRAINT "PK_710e2d4957aa5878dfe94e4ac2f" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_44bddc737da3eb04a238d58b7c" ON "orders" ("role_id") `,
     );
     await queryRunner.query(
+      `CREATE INDEX "IDX_803ceb0ba7e6c88d1d97becf13" ON "orders" ("participant_id") `,
+    );
+    await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_f67a51f9bba36f3121dadbcd5c" ON "orders" ("stripe_checkout_session_id") WHERE "stripe_checkout_session_id" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_orders_payment_intent" ON "orders" ("stripe_payment_intent_id") WHERE "stripe_payment_intent_id" IS NOT NULL`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_892cef7cd3962597f0a1c00679" ON "orders" ("payment_status") `,
     );
     await queryRunner.query(
-      `CREATE UNIQUE INDEX "UQ_orders_one_live_per_spot" ON "orders" ("spot_id") WHERE "payment_status" IN ('pending', 'paid')`,
+      `CREATE UNIQUE INDEX "UQ_orders_one_live_per_spot" ON "orders" ("spot_id") WHERE "payment_status" IN ('pending', 'paid') AND "needs_refund" = false`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."gift_claim_status" AS ENUM('unclaimed', 'claimed', 'expired', 'declined', 'revoked')`,
@@ -115,19 +177,10 @@ export class CoreSchema1796778234856 implements MigrationInterface {
       `CREATE UNIQUE INDEX "IDX_30be6a5da6c8f27317916d2df6" ON "gifts" ("claim_token_hash") WHERE "claim_token_hash" IS NOT NULL`,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."materials_status" AS ENUM('incomplete', 'submitted', 'replacement_requested')`,
-    );
-    await queryRunner.query(
-      `CREATE TABLE "participants" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "order_id" uuid, "name" character varying(120), "email" character varying(320), "email_verified_at" TIMESTAMP WITH TIME ZONE, "materials_status" "public"."materials_status" NOT NULL DEFAULT 'incomplete', "consent_id" uuid, CONSTRAINT "REL_a4de504482b1a22228f331fccf" UNIQUE ("order_id"), CONSTRAINT "PK_1cda06c31eec1c95b3365a0283f" PRIMARY KEY ("id"))`,
-    );
-    await queryRunner.query(
-      `CREATE INDEX "IDX_48d4a4e0ac8da6c61560c48ba9" ON "participants" ("role_id") `,
-    );
-    await queryRunner.query(
       `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'deleted')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "preview_key" text, "verified_at" TIMESTAMP WITH TIME ZONE, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_441126f2e49a2ebf871331779f" ON "materials" ("created_at") `,
@@ -165,27 +218,11 @@ export class CoreSchema1796778234856 implements MigrationInterface {
     await queryRunner.query(
       `CREATE TABLE "update_deliveries" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "update_id" uuid NOT NULL, "participant_id" uuid NOT NULL, "email_event_id" uuid, "status" character varying(20) NOT NULL DEFAULT 'pending', CONSTRAINT "UQ_update_deliveries_update_participant" UNIQUE ("update_id", "participant_id"), CONSTRAINT "PK_9a62d696e6013172b814a14eb73" PRIMARY KEY ("id"))`,
     );
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "handle"`);
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "is_active"`);
-    await queryRunner.query(`ALTER TABLE "creators" ADD "user_id" uuid NOT NULL`);
-    await queryRunner.query(
-      `ALTER TABLE "creators" ADD CONSTRAINT "UQ_864c435572b9eccb3e6d9e3fb0d" UNIQUE ("user_id")`,
-    );
-    await queryRunner.query(`ALTER TABLE "creators" ADD "slug" character varying(40)`);
-    await queryRunner.query(`ALTER TABLE "creators" ADD "avatar_key" text`);
-    await queryRunner.query(`ALTER TABLE "creators" ADD "links" jsonb NOT NULL DEFAULT '[]'`);
-    await queryRunner.query(`ALTER TABLE "creators" ADD "stripe_account_id" character varying(64)`);
-    await queryRunner.query(
-      `ALTER TABLE "creators" ADD "stripe_ready" boolean NOT NULL DEFAULT false`,
-    );
-    await queryRunner.query(
-      `CREATE UNIQUE INDEX "IDX_3c684201387598116a47fed23c" ON "creators" ("slug") WHERE "slug" IS NOT NULL AND "deleted_at" IS NULL`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "creators" ADD CONSTRAINT "CHK_creators_slug_format" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$')`,
-    );
     await queryRunner.query(
       `ALTER TABLE "creators" ADD CONSTRAINT "FK_864c435572b9eccb3e6d9e3fb0d" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "creator_slug_history" ADD CONSTRAINT "FK_af90ad4fde5ac85088947f92756" FOREIGN KEY ("creator_id") REFERENCES "creators"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
       `ALTER TABLE "projects" ADD CONSTRAINT "FK_4b86fad39217ca10aace123c7bd" FOREIGN KEY ("creator_id") REFERENCES "creators"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
@@ -200,19 +237,22 @@ export class CoreSchema1796778234856 implements MigrationInterface {
       `ALTER TABLE "spots" ADD CONSTRAINT "FK_add30c3c4d775ad32586f26a10f" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "participants" ADD CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "participants" ADD CONSTRAINT "FK_a4de504482b1a22228f331fccfa" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "orders" ADD CONSTRAINT "FK_44bddc737da3eb04a238d58b7cd" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
       `ALTER TABLE "orders" ADD CONSTRAINT "FK_3068849aaa80f2706ef0f966116" FOREIGN KEY ("spot_id") REFERENCES "spots"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "orders" ADD CONSTRAINT "FK_803ceb0ba7e6c88d1d97becf134" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "gifts" ADD CONSTRAINT "FK_bb2fe1e0d5e70c1ae1eb1879c01" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "participants" ADD CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "participants" ADD CONSTRAINT "FK_a4de504482b1a22228f331fccfa" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
       `ALTER TABLE "materials" ADD CONSTRAINT "FK_e4d636c1acd266c06e4162edb86" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
@@ -259,18 +299,21 @@ export class CoreSchema1796778234856 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "materials" DROP CONSTRAINT "FK_e4d636c1acd266c06e4162edb86"`,
     );
-    await queryRunner.query(
-      `ALTER TABLE "participants" DROP CONSTRAINT "FK_a4de504482b1a22228f331fccfa"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "participants" DROP CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c"`,
-    );
     await queryRunner.query(`ALTER TABLE "gifts" DROP CONSTRAINT "FK_bb2fe1e0d5e70c1ae1eb1879c01"`);
+    await queryRunner.query(
+      `ALTER TABLE "orders" DROP CONSTRAINT "FK_803ceb0ba7e6c88d1d97becf134"`,
+    );
     await queryRunner.query(
       `ALTER TABLE "orders" DROP CONSTRAINT "FK_3068849aaa80f2706ef0f966116"`,
     );
     await queryRunner.query(
       `ALTER TABLE "orders" DROP CONSTRAINT "FK_44bddc737da3eb04a238d58b7cd"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "participants" DROP CONSTRAINT "FK_a4de504482b1a22228f331fccfa"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "participants" DROP CONSTRAINT "FK_48d4a4e0ac8da6c61560c48ba9c"`,
     );
     await queryRunner.query(`ALTER TABLE "spots" DROP CONSTRAINT "FK_add30c3c4d775ad32586f26a10f"`);
     await queryRunner.query(`ALTER TABLE "spots" DROP CONSTRAINT "FK_f4972fc0f77681d1f6fd21d7c38"`);
@@ -279,21 +322,11 @@ export class CoreSchema1796778234856 implements MigrationInterface {
       `ALTER TABLE "projects" DROP CONSTRAINT "FK_4b86fad39217ca10aace123c7bd"`,
     );
     await queryRunner.query(
+      `ALTER TABLE "creator_slug_history" DROP CONSTRAINT "FK_af90ad4fde5ac85088947f92756"`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "creators" DROP CONSTRAINT "FK_864c435572b9eccb3e6d9e3fb0d"`,
     );
-    await queryRunner.query(`ALTER TABLE "creators" DROP CONSTRAINT "CHK_creators_slug_format"`);
-    await queryRunner.query(`DROP INDEX "public"."IDX_3c684201387598116a47fed23c"`);
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "stripe_ready"`);
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "stripe_account_id"`);
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "links"`);
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "avatar_key"`);
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "slug"`);
-    await queryRunner.query(
-      `ALTER TABLE "creators" DROP CONSTRAINT "UQ_864c435572b9eccb3e6d9e3fb0d"`,
-    );
-    await queryRunner.query(`ALTER TABLE "creators" DROP COLUMN "user_id"`);
-    await queryRunner.query(`ALTER TABLE "creators" ADD "is_active" boolean NOT NULL DEFAULT true`);
-    await queryRunner.query(`ALTER TABLE "creators" ADD "handle" character varying(40) NOT NULL`);
     await queryRunner.query(`DROP TABLE "update_deliveries"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_3b3f8709fd79cb8065572e9658"`);
     await queryRunner.query(`DROP TABLE "updates"`);
@@ -308,19 +341,21 @@ export class CoreSchema1796778234856 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_441126f2e49a2ebf871331779f"`);
     await queryRunner.query(`DROP TABLE "materials"`);
     await queryRunner.query(`DROP TYPE "public"."material_access_state"`);
-    await queryRunner.query(`DROP INDEX "public"."IDX_48d4a4e0ac8da6c61560c48ba9"`);
-    await queryRunner.query(`DROP TABLE "participants"`);
-    await queryRunner.query(`DROP TYPE "public"."materials_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_30be6a5da6c8f27317916d2df6"`);
     await queryRunner.query(`DROP TABLE "gifts"`);
     await queryRunner.query(`DROP TYPE "public"."gift_claim_status"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_orders_one_live_per_spot"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_892cef7cd3962597f0a1c00679"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_orders_payment_intent"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_f67a51f9bba36f3121dadbcd5c"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_803ceb0ba7e6c88d1d97becf13"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_44bddc737da3eb04a238d58b7c"`);
     await queryRunner.query(`DROP TABLE "orders"`);
     await queryRunner.query(`DROP TYPE "public"."payout_status"`);
     await queryRunner.query(`DROP TYPE "public"."payment_status"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_48d4a4e0ac8da6c61560c48ba9"`);
+    await queryRunner.query(`DROP TABLE "participants"`);
+    await queryRunner.query(`DROP TYPE "public"."materials_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_spots_role_state"`);
     await queryRunner.query(`DROP TABLE "spots"`);
     await queryRunner.query(`DROP TYPE "public"."spot_state"`);
@@ -330,15 +365,28 @@ export class CoreSchema1796778234856 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "roles"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_projects_one_active_per_creator"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_a27865a7be17886e3088f4a650"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_projects_short_id"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_4b86fad39217ca10aace123c7b"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_11b52372ea51f9159efe2402d9"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_301eb04c3ee67cb2ab9cb2ab7b"`);
     await queryRunner.query(`DROP TABLE "projects"`);
     await queryRunner.query(`DROP TYPE "public"."project_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_dd2135cb553e454156b26e68ca"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_5849ab758066faf38326ae5f67"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_1260671b391cc9ae9826e124fb"`);
     await queryRunner.query(`DROP TABLE "email_events"`);
     await queryRunner.query(`DROP TYPE "public"."email_status"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_domain_events_unprocessed"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_domain_events_aggregate"`);
+    await queryRunner.query(`DROP TABLE "domain_events"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_af90ad4fde5ac85088947f9275"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_8f0b8fbf7ed74792bd6374b281"`);
+    await queryRunner.query(`DROP TABLE "creator_slug_history"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_creators_stripe_account"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_3c684201387598116a47fed23c"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_cd245499c28d4a0235ff5ec738"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_5d0c29cb6412776aa03b3c4846"`);
+    await queryRunner.query(`DROP TABLE "creators"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_97672ac88f789774dd47f7c8be"`);
     await queryRunner.query(`DROP TABLE "users"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_action_tokens_subject"`);
@@ -347,8 +395,6 @@ export class CoreSchema1796778234856 implements MigrationInterface {
     await queryRunner.query(`DROP TYPE "public"."action_token_purpose"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_admin_audit_log_target"`);
     await queryRunner.query(`DROP TABLE "admin_audit_log"`);
-    await queryRunner.query(
-      `CREATE UNIQUE INDEX "IDX_ad50330caa4013d9d962edf184" ON "creators" ("handle") WHERE (deleted_at IS NULL)`,
-    );
+    await queryRunner.query(`DROP FUNCTION gen_short_id()`);
   }
 }
