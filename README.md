@@ -35,6 +35,10 @@ Open http://localhost:5173. The web app calls the API through Vite's `/api` prox
 
 The API runs pending migrations on boot (`DATABASE_MIGRATIONS_RUN=true`).
 
+Until the first production deploy the schema is one migration, `apps/api/migrations/1796777000000-Baseline.ts`,
+and a change to the schema regenerates it (steps in "Adding a resource"). A local database built from an
+older version of it will not update: drop and recreate it (`pnpm db:down -v && pnpm db:up`), then `pnpm db:migrate`.
+
 ## Commands
 
 ```bash
@@ -83,7 +87,10 @@ const creators = useCreators({
 
 1. Create `apps/api/src/modules/<name>/` with `<name>.entity.ts` (extend `BaseEntity`), a service extending `TypeOrmCrudService`, a `@Crud()` controller and a module. Register the module in `app.module.ts`.
 2. Entities double as DTOs: add `class-validator` decorators with `CrudValidationGroups` (`CREATE` / `UPDATE`) on each writable field. Read-only fields get no validators, so the ValidationPipe rejects them in request bodies.
-3. `pnpm db:migration:generate migrations/Add<Name>` and review the SQL. Never use `synchronize`.
+3. Regenerate the baseline against an empty database: delete `apps/api/migrations/1796777000000-Baseline.ts`, run
+   `pnpm db:migration:generate migrations/Baseline`, rename the file and class back to `1796777000000`, keep the
+   header and the hand-written parts (gen_short_id, UNLOGGED rate_limits), and review the SQL. No separate migration
+   files until the first production deploy. Never use `synchronize`.
 4. Add its types to `packages/types` and its hooks and query keys to `packages/queries`.
 5. Add its requests to `bruno/<name>/` (with a test block each), and run `pnpm api:test`.
 
