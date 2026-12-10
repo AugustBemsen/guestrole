@@ -195,6 +195,18 @@ export class ReplacementsService {
       );
       const missing = row.slots.filter((s) => !fresh.some((m) => m.slot === s));
       if (missing.length) {
+        // GR-39: an upload still waiting for its malware scan is not missing, just not checked yet.
+        const [scanning]: unknown[] = await em.query(
+          `SELECT 1 FROM "materials" WHERE "participant_id" = $1 AND "slot" = ANY($2::text[])
+              AND "access_state" = 'pending_scan' AND "deleted_at" IS NULL AND "created_at" >= $3 LIMIT 1`,
+          [participantId, missing, row.createdAt],
+        );
+        if (scanning) {
+          throw new ConflictException({
+            error: 'files_scanning',
+            message: 'We are still checking your new files. Try again in a minute.',
+          });
+        }
         throw new UnprocessableEntityException({ error: 'replacement_incomplete', missing });
       }
       await em.update(ReplacementRequest, row.id, {

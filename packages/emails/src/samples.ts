@@ -77,6 +77,12 @@ export const SAMPLE_DATA: EmailTemplateData = {
     project: 'The Midnight Heist',
     castUrl: 'https://guestrole.test/cast/sample',
   },
+  F08: {
+    project: 'The Midnight Heist',
+    item: 'Selfie, face straight on',
+    castUrl: 'https://guestrole.test/cast/sample',
+    brand: { creatorName: 'Demo Creator' },
+  },
   P01: {
     creator: 'Demo Creator',
     project: 'The Midnight Heist',

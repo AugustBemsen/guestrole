@@ -37,6 +37,8 @@ import {
   CastConfirmed,
   type CastConfirmedData,
   DelayOptions,
+  FileRejected,
+  type FileRejectedData,
   GiftExpired,
   GiftReady,
   type GiftReadyData,
@@ -113,6 +115,7 @@ export interface EmailTemplateData {
   X08: RefundConfirmedData;
   X09: RefundIssueData;
   F04: CastLinkData;
+  F08: FileRejectedData;
   P01: ReplacementRequestedData;
   P02: ReplacementReminderData;
   P03: ReplacementReceivedData;
@@ -219,6 +222,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
   X08: { version: 2, subject: () => 'Your refund has been processed', component: RefundConfirmed },
   X09: { version: 1, subject: () => 'An update about your refund', component: RefundIssue },
   F04: { version: 2, subject: () => 'Your secure casting link', component: CastLink },
+  F08: { version: 1, subject: () => 'Please upload that file again', component: FileRejected },
   P01: {
     version: 1,
     subject: () => 'New casting materials requested',
@@ -291,6 +295,7 @@ export const FAN_TEMPLATE_IDS = EMAIL_TEMPLATE_IDS.filter((id) => /^[FGPX]\d/.te
  */
 export const RECIPIENT_TEMPLATE_IDS = [
   'F04',
+  'F08',
   'G06',
   'G07',
   'P01',

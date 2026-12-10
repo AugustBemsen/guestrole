@@ -7,6 +7,7 @@ import {
   CAST_LINK_TTL_SECONDS,
   MATERIALS_NOTICE_WINDOW_SECONDS,
   ORDER_VIEW_TTL_SECONDS,
+  PaymentStatus,
   REVIEW_WINDOW_DAYS,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, IsNull } from 'typeorm';
@@ -73,6 +74,7 @@ export class EmailOutboxJob {
     [ProjectEvent.EstimateChanged]: (event, em) => this.estimateChanged(event, em),
     [ParticipantEvent.MaterialsUpdated]: (event, em) => this.materialsUpdated(event, em),
     [ParticipantEvent.CastLinkRequested]: (event, em) => this.castLinkRequested(event, em),
+    [ParticipantEvent.MaterialRejected]: (event, em) => this.materialRejected(event, em),
     [ParticipantEvent.ReplacementRequested]: (event, em) => this.replacementRequested(event, em),
     [ParticipantEvent.ReplacementReminder]: (event, em) => this.replacementReminder(event, em),
     [ParticipantEvent.ReplacementFulfilled]: (event, em) => this.replacementFulfilled(event, em),
@@ -852,6 +854,7 @@ export class EmailOutboxJob {
     const slots: { slot: string }[] = await em.query(
       `SELECT DISTINCT "slot" FROM "materials"
         WHERE "participant_id" = $1 AND "verified_at" >= $2 AND "deleted_at" IS NULL
+          AND "access_state" <> 'pending_scan'
         ORDER BY "slot"`,
       [event.aggregateId, windowStart],
     );
@@ -965,6 +968,41 @@ export class EmailOutboxJob {
         role: ctx.role.name,
         slots: ctx.request.slots,
         projectUrl: this.emails.webUrl(`/studio/projects/${ctx.project.id}`),
+      },
+    });
+  }
+
+  /**
+   * F08: the malware scan rejected an upload (GR-39). Only to a cast member (paid order): a fan still on the
+   * casting page before checkout sees the slot marked `rejected` there instead. No role name (mystery gifts); the
+   * slot label, which a creator may have written, is checked against the role at send time.
+   */
+  private async materialRejected(event: DomainEvent, em: EntityManager) {
+    const { materialId, slot } = event.payload as { materialId: string; slot: string };
+    const participant = await em
+      .getRepository(Participant)
+      .createQueryBuilder('p')
+      .addSelect('p.email')
+      .where('p.id = :id', { id: event.aggregateId })
+      .getOne();
+    if (!participant?.email || !participant.orderId) return;
+    const order = await em.getRepository(Order).findOneBy({ id: participant.orderId });
+    if (!order || order.paymentStatus !== PaymentStatus.Paid) return;
+    const role = await em
+      .getRepository(Role)
+      .findOne({ where: { id: participant.roleId }, withDeleted: true });
+    if (!role) return;
+    const item = slotsForRole(role).find((s) => s.slot === slot)?.label ?? 'one of your files';
+    await this.emails.send({
+      template: 'F08',
+      to: participant.email,
+      idempotencyKey: `material:${materialId}:F08`,
+      mysteryCheck: { participantId: participant.id, creatorText: [item] },
+      data: {
+        project: order.roleSnapshot.projectTitle ?? 'the project',
+        item,
+        castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, participant.id)),
+        brand: { creatorName: order.roleSnapshot.creatorDisplayName },
       },
     });
   }

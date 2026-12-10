@@ -56,9 +56,13 @@ export interface CastMaterialSlot {
     id: string;
     version: number;
     mime: string;
-    /** 5-minute signed thumbnail URL; null when no preview exists (HEIC). */
+    /** 5-minute signed thumbnail URL; null when no preview exists (HEIC) or the file is still being scanned. */
     previewUrl: string | null;
+    /** Waiting for the malware scan (GR-39): show "Checking your file". */
+    scanning: boolean;
   } | null;
+  /** The last file uploaded here failed the malware scan and was deleted (GR-39): ask for it again. */
+  rejected: boolean;
 }
 
 export interface CastMaterials {

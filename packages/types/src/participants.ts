@@ -8,7 +8,10 @@ export interface MaterialSlot {
 
 export interface DraftSlot extends MaterialSlot {
   /** The current verified file in this slot, if any. */
-  material: { id: string; mime: string; version: number } | null;
+  /** `scanning`: waiting for the malware scan (GR-39); it counts for completeness but nobody can open it yet. */
+  material: { id: string; mime: string; version: number; scanning: boolean } | null;
+  /** The last file uploaded here failed the malware scan and was deleted (GR-39): ask for it again. */
+  rejected: boolean;
 }
 
 export interface ConsentInput {

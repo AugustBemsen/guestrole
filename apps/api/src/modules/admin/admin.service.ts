@@ -10,6 +10,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   ActionTokenPurpose,
   GiftClaimStatus,
+  MaterialAccessState,
   PaymentStatus,
   ProjectStatus,
   RefundReason,
@@ -698,7 +699,11 @@ export class AdminService {
           version: m.version,
           mime: m.mime,
           accessState: m.accessState,
-          url: (await this.media.createDownloadUrl(m.id, actor, 'original')).url,
+          // Never a link to a file the malware scan has not cleared (GR-39).
+          url:
+            m.accessState === MaterialAccessState.PendingScan
+              ? null
+              : (await this.media.createDownloadUrl(m.id, actor, 'original')).url,
         })),
       ),
     };

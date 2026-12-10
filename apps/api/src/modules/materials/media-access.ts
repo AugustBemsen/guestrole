@@ -21,7 +21,7 @@ export type AccessDecision = { allowed: true } | { allowed: false; reason: strin
 
 /**
  * GR-12 authorisation matrix, kept pure so it is unit tested on its own:
- * - nobody gets an unverified or deleted file;
+ * - nobody gets an unverified, deleted, unscanned or infected file (GR-39);
  * - admin: always;
  * - the participant (holding a valid token for this participant): their own files;
  * - the creator: only their own project's files, only once the order is paid,
@@ -29,6 +29,13 @@ export type AccessDecision = { allowed: true } | { allowed: false; reason: strin
  */
 export function canDownload(actor: MediaActor, m: MaterialAccessFacts): AccessDecision {
   if (!m.verified || m.deleted || m.accessState === MaterialAccessState.Deleted) {
+    return { allowed: false, reason: 'not_available' };
+  }
+  // Malware scan (GR-39): an unscanned or infected file is never served, to anyone. Fails closed.
+  if (m.accessState === MaterialAccessState.PendingScan) {
+    return { allowed: false, reason: 'scan_pending' };
+  }
+  if (m.accessState === MaterialAccessState.Infected) {
     return { allowed: false, reason: 'not_available' };
   }
   switch (actor.kind) {
