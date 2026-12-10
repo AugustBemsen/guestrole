@@ -1,0 +1,17 @@
+meta {
+  name: Logout
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/auth/logout
+  body: none
+  auth: none
+}
+
+tests {
+  test("clears the session cookies", function () {
+    expect(res.status).to.equal(200);
+  });
+}

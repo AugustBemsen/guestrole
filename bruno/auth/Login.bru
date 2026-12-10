@@ -1,0 +1,34 @@
+meta {
+  name: Login
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{creatorEmail}}",
+    "password": "correct horse battery"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setVar("accessToken", res.body.accessToken);
+}
+
+tests {
+  test("signs in", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.user.email).to.equal(bru.getVar("creatorEmail"));
+  });
+}
+
+docs {
+  401 with the same message for an unknown email or a wrong password. Unverified creators can sign in; the web
+  app sends them to the verify screen (C02).
+}

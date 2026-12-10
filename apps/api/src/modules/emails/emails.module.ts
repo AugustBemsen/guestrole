@@ -25,6 +25,6 @@ import { ResendEmailProvider } from './resend.provider';
     EmailService,
     EmailOutboxJob,
   ],
-  exports: [EmailService],
+  exports: [EmailService, EMAIL_CONFIG],
 })
 export class EmailsModule {}
