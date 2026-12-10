@@ -23,7 +23,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_admin_audit_log_target" ON "admin_audit_log" ("target_type", "target_id") `,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."action_token_purpose" AS ENUM('verify_email', 'reset_password', 'refresh_session', 'order_view', 'participant_draft', 'gift_claim', 'replacement', 'participant_access', 'update_media')`,
+      `CREATE TYPE "public"."action_token_purpose" AS ENUM('verify_email', 'reset_password', 'refresh_session', 'order_view', 'participant_draft', 'gift_claim', 'replacement', 'participant_access', 'update_media', 'change_email')`,
     );
     await queryRunner.query(
       `CREATE TABLE "action_tokens" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "purpose" "public"."action_token_purpose" NOT NULL, "token_hash" character varying(64) NOT NULL, "subject_id" uuid NOT NULL, "expires_at" TIMESTAMP WITH TIME ZONE NOT NULL, "used_at" TIMESTAMP WITH TIME ZONE, "revoked_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_d29a2a18dc1b6b8abe2a151bea0" PRIMARY KEY ("id"))`,
@@ -35,7 +35,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_action_tokens_subject" ON "action_tokens" ("purpose", "subject_id") `,
     );
     await queryRunner.query(
-      `CREATE TABLE "users" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "email" character varying(320) NOT NULL, "password_hash" text NOT NULL, "email_verified_at" TIMESTAMP WITH TIME ZONE, "terms_version_accepted" character varying(20), "guidelines_version_accepted" character varying(20), "session_version" integer NOT NULL DEFAULT '0', CONSTRAINT "CHK_users_email_lowercase" CHECK ("email" = lower("email")), CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "users" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "email" character varying(320) NOT NULL, "password_hash" text NOT NULL, "email_verified_at" TIMESTAMP WITH TIME ZONE, "terms_version_accepted" character varying(20), "guidelines_version_accepted" character varying(20), "session_version" integer NOT NULL DEFAULT '0', "pending_email" character varying(320), "deletion_requested_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "CHK_users_email_lowercase" CHECK ("email" = lower("email")), CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_97672ac88f789774dd47f7c8be" ON "users" ("email") `,
@@ -147,7 +147,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TYPE "public"."payout_status" AS ENUM('pending', 'eligible', 'paid', 'held')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "orders" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "spot_id" uuid NOT NULL, "participant_id" uuid, "is_gift" boolean NOT NULL DEFAULT false, "buyer_name" character varying(120) NOT NULL, "buyer_email" character varying(320) NOT NULL, "role_snapshot" jsonb NOT NULL, "stripe_checkout_session_id" character varying(255), "stripe_payment_intent_id" character varying(255), "stripe_charge_id" character varying(255), "gross_cents" integer NOT NULL, "commission_cents" integer NOT NULL, "stripe_fee_cents" integer, "refunded_cents" integer NOT NULL DEFAULT '0', "net_cents" integer, "currency" character(3) NOT NULL DEFAULT 'usd', "payment_status" "public"."payment_status" NOT NULL DEFAULT 'pending', "payout_status" "public"."payout_status" NOT NULL DEFAULT 'pending', "eligible_at" TIMESTAMP WITH TIME ZONE, "reservation_expires_at" TIMESTAMP WITH TIME ZONE, "needs_refund" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_orders_amounts" CHECK ("gross_cents" >= 0 AND "commission_cents" >= 0 AND "commission_cents" <= "gross_cents" AND "refunded_cents" >= 0 AND "refunded_cents" <= "gross_cents" AND ("stripe_fee_cents" IS NULL OR "stripe_fee_cents" >= 0)), CONSTRAINT "PK_710e2d4957aa5878dfe94e4ac2f" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "orders" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "role_id" uuid NOT NULL, "spot_id" uuid NOT NULL, "participant_id" uuid, "is_gift" boolean NOT NULL DEFAULT false, "buyer_name" character varying(120) NOT NULL, "buyer_email" character varying(320) NOT NULL, "role_snapshot" jsonb NOT NULL, "stripe_checkout_session_id" character varying(255), "stripe_payment_intent_id" character varying(255), "stripe_charge_id" character varying(255), "gross_cents" integer NOT NULL, "commission_cents" integer NOT NULL, "stripe_fee_cents" integer, "refunded_cents" integer NOT NULL DEFAULT '0', "net_cents" integer, "currency" character(3) NOT NULL DEFAULT 'usd', "payment_status" "public"."payment_status" NOT NULL DEFAULT 'pending', "payout_status" "public"."payout_status" NOT NULL DEFAULT 'pending', "eligible_at" TIMESTAMP WITH TIME ZONE, "payout_notified_status" character varying(10), "reservation_expires_at" TIMESTAMP WITH TIME ZONE, "needs_refund" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_orders_amounts" CHECK ("gross_cents" >= 0 AND "commission_cents" >= 0 AND "commission_cents" <= "gross_cents" AND "refunded_cents" >= 0 AND "refunded_cents" <= "gross_cents" AND ("stripe_fee_cents" IS NULL OR "stripe_fee_cents" >= 0)), CONSTRAINT "PK_710e2d4957aa5878dfe94e4ac2f" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_44bddc737da3eb04a238d58b7c" ON "orders" ("role_id") `,
@@ -208,6 +208,18 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_exports_due" ON "exports" ("created_at") WHERE "status" IN ('pending', 'building')`,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."payout_record_status" AS ENUM('pending', 'paid', 'failed')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "payouts" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "creator_id" uuid NOT NULL, "stripe_transfer_id" character varying(255), "amount_cents" integer NOT NULL, "currency" character(3) NOT NULL, "order_ids" uuid array NOT NULL, "status" "public"."payout_record_status" NOT NULL DEFAULT 'pending', "created_by" uuid NOT NULL, CONSTRAINT "CHK_payouts_amount" CHECK ("amount_cents" > 0), CONSTRAINT "PK_76855dc4f0a6c18c72eea302e87" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_e5417d679c3efc331193873c45" ON "payouts" ("creator_id") `,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_payouts_stripe_transfer" ON "payouts" ("stripe_transfer_id") WHERE "stripe_transfer_id" IS NOT NULL`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."replacement_request_status" AS ENUM('open', 'fulfilled', 'cancelled', 'expired')`,
@@ -325,6 +337,9 @@ export class Baseline1796777000000 implements MigrationInterface {
       `ALTER TABLE "exports" ADD CONSTRAINT "FK_82fbfceb735f3dd721154759258" FOREIGN KEY ("requested_by") REFERENCES "creators"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "payouts" ADD CONSTRAINT "FK_e5417d679c3efc331193873c458" FOREIGN KEY ("creator_id") REFERENCES "creators"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "replacement_requests" ADD CONSTRAINT "FK_d4a2cfd888db0c2ce63495ffa91" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
@@ -368,6 +383,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `ALTER TABLE "replacement_requests" DROP CONSTRAINT "FK_d4a2cfd888db0c2ce63495ffa91"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "payouts" DROP CONSTRAINT "FK_e5417d679c3efc331193873c458"`,
     );
     await queryRunner.query(
       `ALTER TABLE "exports" DROP CONSTRAINT "FK_82fbfceb735f3dd721154759258"`,
@@ -432,6 +450,10 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_d4a2cfd888db0c2ce63495ffa9"`);
     await queryRunner.query(`DROP TABLE "replacement_requests"`);
     await queryRunner.query(`DROP TYPE "public"."replacement_request_status"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_payouts_stripe_transfer"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_e5417d679c3efc331193873c45"`);
+    await queryRunner.query(`DROP TABLE "payouts"`);
+    await queryRunner.query(`DROP TYPE "public"."payout_record_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_exports_due"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_d4d3441c8f65ee3c5626bc594b"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_1f4409c52647fba8e538d7554d"`);
