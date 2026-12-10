@@ -24,6 +24,16 @@ export class Project extends BaseEntity {
   @Column({ type: 'uuid' })
   creatorId!: string;
 
+  /**
+   * Public id in fan links, `/{slug}/{shortId}` (GR-11, Q3 default): 8
+   * random base62 characters from the `gen_short_id()` database default, so
+   * every insert path gets one. Not a secret: drafts answer 404 anyway. The
+   * unique index is the guard.
+   */
+  @Index('UQ_projects_short_id', { unique: true })
+  @Column({ type: 'varchar', length: 12, default: () => 'gen_short_id()' })
+  shortId!: string;
+
   @ManyToOne(() => Creator, (creator) => creator.projects, { onDelete: 'RESTRICT' })
   @JoinColumn()
   creator?: Creator;
@@ -82,3 +92,6 @@ export class Project extends BaseEntity {
   @OneToMany('Role', 'project')
   roles?: Role[];
 }
+
+/** Format of `Project.shortId`. */
+export const SHORT_ID_PATTERN = /^[0-9A-Za-z]{8}$/;

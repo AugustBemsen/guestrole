@@ -11,3 +11,4 @@ export * from './roles';
 export * from './cast';
 export * from './profile';
 export * from './projects';
+export * from './casting';

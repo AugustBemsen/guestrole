@@ -10,6 +10,12 @@ export class Baseline1796777000000 implements MigrationInterface {
   name = 'Baseline1796777000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
+    // projects.short_id default (GR-11): 8 random base62 characters. A function, so the column default has no
+    // casts for TypeORM to diff.
+    await queryRunner.query(`CREATE FUNCTION gen_short_id() RETURNS varchar LANGUAGE sql VOLATILE AS $$
+            SELECT string_agg(substr('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', 1 + floor(random() * 62)::int, 1), '')
+              FROM generate_series(1, 8)
+        $$`);
     await queryRunner.query(
       `CREATE TABLE "admin_audit_log" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "admin_user_id" uuid NOT NULL, "action" character varying(60) NOT NULL, "target_type" character varying(40) NOT NULL, "target_id" uuid NOT NULL, "details" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_9425be48a9c753f5753017c61b2" PRIMARY KEY ("id"))`,
     );
@@ -86,7 +92,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TYPE "public"."project_status" AS ENUM('draft', 'casting_open', 'in_production', 'released', 'cancelled')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "projects" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "creator_id" uuid NOT NULL, "type" character varying(40), "title" character varying(140), "description" text, "artwork_key" text, "preview_url" text, "closes_at" TIMESTAMP WITH TIME ZONE, "release_estimate_original" date, "release_estimate_current" date, "status" "public"."project_status" NOT NULL DEFAULT 'draft', "release_url" text, "disclosures" jsonb NOT NULL DEFAULT '{}', "published_at" TIMESTAMP WITH TIME ZONE, "closed_at" TIMESTAMP WITH TIME ZONE, "released_at" TIMESTAMP WITH TIME ZONE, "cancelled_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_6271df0a7aed1d6c0691ce6ac50" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "projects" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "creator_id" uuid NOT NULL, "short_id" character varying(12) NOT NULL DEFAULT gen_short_id(), "type" character varying(40), "title" character varying(140), "description" text, "artwork_key" text, "preview_url" text, "closes_at" TIMESTAMP WITH TIME ZONE, "release_estimate_original" date, "release_estimate_current" date, "status" "public"."project_status" NOT NULL DEFAULT 'draft', "release_url" text, "disclosures" jsonb NOT NULL DEFAULT '{}', "published_at" TIMESTAMP WITH TIME ZONE, "closed_at" TIMESTAMP WITH TIME ZONE, "released_at" TIMESTAMP WITH TIME ZONE, "cancelled_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_6271df0a7aed1d6c0691ce6ac50" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_301eb04c3ee67cb2ab9cb2ab7b" ON "projects" ("created_at") `,
@@ -96,6 +102,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_4b86fad39217ca10aace123c7b" ON "projects" ("creator_id") `,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_projects_short_id" ON "projects" ("short_id") `,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_a27865a7be17886e3088f4a650" ON "projects" ("status") `,
@@ -356,6 +365,7 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "roles"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_projects_one_active_per_creator"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_a27865a7be17886e3088f4a650"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_projects_short_id"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_4b86fad39217ca10aace123c7b"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_11b52372ea51f9159efe2402d9"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_301eb04c3ee67cb2ab9cb2ab7b"`);
@@ -385,5 +395,6 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TYPE "public"."action_token_purpose"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_admin_audit_log_target"`);
     await queryRunner.query(`DROP TABLE "admin_audit_log"`);
+    await queryRunner.query(`DROP FUNCTION gen_short_id()`);
   }
 }

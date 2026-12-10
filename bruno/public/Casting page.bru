@@ -1,0 +1,32 @@
+meta {
+  name: Casting page
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/public/creators/{{creatorSlug}}/projects/{{projectShortId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns the project and role cards with spots left", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(["open", "sold_out", "in_production", "released", "cancelled"]).to.include(
+        res.body.project.variant,
+      );
+      res.body.roles.forEach(function (r) {
+        expect(r.spotsLeft).to.be.a("number");
+        expect(r.purchasable).to.be.a("boolean");
+      });
+    }
+  });
+}
+
+docs {
+  `variant` drives the page: `open` (roles purchasable), `sold_out`, `in_production` (casting closed, also right
+  after the closing time), `released` (no public Watch Video link, Q12), `cancelled`. Spots left = total minus sold
+  minus reservations that have not expired.
+}

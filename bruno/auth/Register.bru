@@ -24,6 +24,7 @@ script:post-response {
   if (res.status === 201) {
     bru.setVar("accessToken", res.body.accessToken);
     bru.setVar("creatorEmail", res.body.user.email);
+    bru.setVar("creatorSlug", res.body.user.creator.slug);
   }
 }
 

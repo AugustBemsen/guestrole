@@ -1,0 +1,27 @@
+meta {
+  name: Role page
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/public/creators/{{creatorSlug}}/projects/{{projectShortId}}/roles/{{roleId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns the role snapshot with requirements and consent summary", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.role.slots[0].slot).to.equal("photo_selfie");
+      expect(res.body.role.consent.items).to.include("refund_policy");
+      expect(res.body.role.giftable).to.be.a("boolean");
+    }
+  });
+}
+
+docs {
+  Buy this role goes to F04 when `purchasable`; Gift this role shows when `giftable` (env `GIFTS_ENABLED`, off until
+  GR-29). `consent.items` lists the F04 checkboxes in order.
+}

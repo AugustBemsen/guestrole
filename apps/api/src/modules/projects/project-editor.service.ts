@@ -46,6 +46,8 @@ const ALL_FIELDS: readonly ProjectField[] = [
 /** C08 / C15 view of the creator's own project. */
 export interface ProjectDetail {
   id: string;
+  /** Public id in fan links, `/{slug}/{shortId}` (GR-11). */
+  shortId: string;
   status: ProjectStatus;
   type: string | null;
   title: string | null;
@@ -267,6 +269,7 @@ export class ProjectEditorService {
     const artworkKey = await this.artworkKey(this.db.manager, project.id);
     return {
       id: project.id,
+      shortId: project.shortId,
       status: project.status,
       type: project.type,
       title: project.title,

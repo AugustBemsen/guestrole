@@ -24,7 +24,7 @@ Then it creates the Stripe Checkout Session (mode payment, server price, `client
 
 - Pay again with an open, unexpired session: the same session URL comes back (`reused: true`).
 - Session already complete but no webhook yet: 409 `payment_processing`.
-- Stripe cancel URL (never built without a creator slug; publishing requires one): `/{slug}/{projectId}/roles/{roleId}/checkout?cancelled=1`. F05 calls `POST /api/checkout/cancel`,
+- Stripe cancel URL (never built without a creator slug; publishing requires one): `/{slug}/{projectShortId}/roles/{roleId}/checkout?cancelled=1`. F05 calls `POST /api/checkout/cancel`,
   which expires the Stripe session first, then expires the order and frees the spot. If Stripe says the session was
   already paid (the fan paid in another tab), nothing is released and the answer is
   `{ released: false, paymentProcessing: true, orderId }`; the paid webhook completes the order.

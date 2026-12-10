@@ -33,6 +33,7 @@
         "API_PROXY_TARGET",
         "STRIPE_*",
         "JOBS_ENABLED",
+        "GIFTS_ENABLED",
         "EMAIL_*",
         "RESEND_API_KEY",
         "SUPPORT_EMAIL",
