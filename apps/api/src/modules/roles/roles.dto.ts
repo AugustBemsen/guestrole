@@ -1,8 +1,53 @@
-import { MIN_ROLE_PRICE_CENTS } from '@guestrole/shared';
-import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  MAX_ROLE_EXTRA_SLOTS,
+  MAX_ROLE_PRICE_CENTS,
+  MAX_ROLE_SPOTS,
+  MIN_ROLE_PRICE_CENTS,
+} from '@guestrole/shared';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { StrictBoolean } from '../../common/strict-boolean';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/**
+ * A creator-defined material slot (GR-9): a label, required or optional. The
+ * selfie and standard angles always exist and are not listed here. `slot` is
+ * the stable key; leave it out on a new slot and the server makes one.
+ */
+export class RoleExtraSlotDto {
+  @IsOptional()
+  @Matches(/^[a-z0-9_]{1,40}$/)
+  slot?: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  label!: string;
+
+  /** `voice` only while FEATURES.voiceRequirements is on (beta). */
+  @IsIn(['photo', 'voice'])
+  kind!: 'photo' | 'voice';
+
+  @StrictBoolean()
+  @IsBoolean()
+  required!: boolean;
+}
 
 /** Role fields a creator sets (C08). Price is integer cents; currency comes from the default. */
 export class UpdateRoleDto {
@@ -32,15 +77,23 @@ export class UpdateRoleDto {
   @IsOptional()
   @IsInt()
   @Min(MIN_ROLE_PRICE_CENTS)
-  @Max(100_000_00)
+  @Max(MAX_ROLE_PRICE_CENTS)
   priceCents?: number;
 
   /** Draft or unsold roles only; a live role grows with POST /roles/:id/spots. */
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(MAX_ROLE_SPOTS)
   totalSpots?: number;
+
+  /** Replaces the role's extra slots (photo requirements beyond the standard ones). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_ROLE_EXTRA_SLOTS)
+  @ValidateNested({ each: true })
+  @Type(() => RoleExtraSlotDto)
+  extras?: RoleExtraSlotDto[];
 }
 
 export class CreateRoleDto extends UpdateRoleDto {
@@ -52,12 +105,12 @@ export class CreateRoleDto extends UpdateRoleDto {
 
   @IsInt()
   @Min(MIN_ROLE_PRICE_CENTS)
-  @Max(100_000_00)
+  @Max(MAX_ROLE_PRICE_CENTS)
   declare priceCents: number;
 
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(MAX_ROLE_SPOTS)
   declare totalSpots: number;
 }
 

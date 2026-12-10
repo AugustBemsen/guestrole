@@ -1,0 +1,74 @@
+import {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_TITLE_MAX_LENGTH,
+  PROJECT_TYPES,
+} from '@guestrole/shared';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { StrictBoolean } from '../../common/strict-boolean';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+export class ProjectDisclosuresDto {
+  /** May the footage train a project-specific model? AI generation itself is always disclosed. */
+  @StrictBoolean()
+  @IsBoolean()
+  modelTraining!: boolean;
+}
+
+/**
+ * C08 project fields (GR-9). Every field is optional so the editor can
+ * autosave whatever it has; `null` clears a field on a draft. Publish checks
+ * that the required ones are set (GET /projects/:id/publish-check).
+ */
+export class ProjectFieldsDto {
+  @IsOptional()
+  @IsIn(PROJECT_TYPES)
+  type?: string | null;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(PROJECT_TITLE_MAX_LENGTH)
+  title?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(PROJECT_DESCRIPTION_MAX_LENGTH)
+  description?: string | null;
+
+  /** Beta: refused while FEATURES.previewVideo is off. */
+  @IsOptional()
+  @Transform(trim)
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  previewUrl?: string | null;
+
+  /** ISO 8601 with an offset or `Z`; stored in UTC. */
+  @IsOptional()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/(Z|[+-]\d{2}:\d{2})$/, { message: 'closesAt needs a time zone offset or Z' })
+  closesAt?: string | null;
+
+  /** Month and year, `YYYY-MM`. */
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'releaseEstimate must be YYYY-MM' })
+  releaseEstimate?: string | null;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProjectDisclosuresDto)
+  disclosures?: ProjectDisclosuresDto;
+}

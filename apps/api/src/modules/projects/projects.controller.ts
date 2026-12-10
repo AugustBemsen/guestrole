@@ -1,0 +1,90 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { CreatorAuthGuard, CurrentUser } from '../auth/auth.guard';
+import type { SessionUser } from '../auth/auth.service';
+import { ArtworkConfirmDto, ArtworkUploadDto } from '../storage/public-images.dto';
+import { ProjectEditorService } from './project-editor.service';
+import { ProjectFieldsDto } from './projects.dto';
+
+/**
+ * Project draft editor and publish gate (GR-9, C08 and C15). Signed-in
+ * creator only; another creator's project answers 404. Roles are managed
+ * under /projects/:projectId/roles and /roles/:roleId (GR-19).
+ */
+@Controller('projects')
+@UseGuards(CreatorAuthGuard)
+export class ProjectsController {
+  constructor(private readonly editor: ProjectEditorService) {}
+
+  @Post()
+  create(@CurrentUser() user: SessionUser, @Body() dto: ProjectFieldsDto) {
+    return this.editor.create(user.creator.id, dto);
+  }
+
+  @Get(':projectId')
+  get(@CurrentUser() user: SessionUser, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.editor.get(user.creator.id, projectId);
+  }
+
+  @Patch(':projectId')
+  update(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: ProjectFieldsDto,
+  ) {
+    return this.editor.update(user.creator.id, projectId, dto);
+  }
+
+  /** The review section: every reason publish would fail, without trying. */
+  @Get(':projectId/publish-check')
+  publishCheck(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    return this.editor.publishCheck(user.creator.id, projectId);
+  }
+
+  @Post(':projectId/publish')
+  @HttpCode(200)
+  publish(@CurrentUser() user: SessionUser, @Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.editor.publish(user.creator.id, projectId);
+  }
+
+  @Delete(':projectId')
+  @HttpCode(204)
+  async remove(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    await this.editor.deleteDraft(user.creator.id, projectId);
+  }
+
+  @Post(':projectId/artwork/upload-url')
+  artworkUpload(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: ArtworkUploadDto,
+  ) {
+    return this.editor.artworkUpload(user.creator.id, projectId, dto.mime, dto.sizeBytes);
+  }
+
+  @Post(':projectId/artwork')
+  @HttpCode(200)
+  confirmArtwork(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: ArtworkConfirmDto,
+  ) {
+    return this.editor.confirmArtwork(user.creator.id, projectId, dto.key);
+  }
+}

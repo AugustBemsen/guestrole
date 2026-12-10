@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { CreatorAuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.service';
+import { ArtworkConfirmDto, ArtworkUploadDto } from '../storage/public-images.dto';
 import { AddSpotsDto, CreateRoleDto, UpdateRoleDto } from './roles.dto';
 import { RolesService } from './roles.service';
 
@@ -55,6 +56,25 @@ export class RolesController {
     @Body() dto: AddSpotsDto,
   ) {
     return this.roles.addSpots(user.creator.id, roleId, dto);
+  }
+
+  @Post('roles/:roleId/artwork/upload-url')
+  artworkUpload(
+    @CurrentUser() user: SessionUser,
+    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Body() dto: ArtworkUploadDto,
+  ) {
+    return this.roles.artworkUpload(user.creator.id, roleId, dto.mime, dto.sizeBytes);
+  }
+
+  @Post('roles/:roleId/artwork')
+  @HttpCode(200)
+  confirmArtwork(
+    @CurrentUser() user: SessionUser,
+    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Body() dto: ArtworkConfirmDto,
+  ) {
+    return this.roles.confirmArtwork(user.creator.id, roleId, dto.key);
   }
 
   @Delete('roles/:roleId')

@@ -6,16 +6,14 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { UPLOAD_URL_TTL_SECONDS } from '@guestrole/shared';
-import { randomUUID } from 'node:crypto';
-import { fileTypeFromBuffer } from 'file-type';
+import { AVATAR_MAX_BYTES } from '@guestrole/shared';
 import { DataSource, type EntityManager, Not, QueryFailedError } from 'typeorm';
 import { EmailService } from '../emails/email.service';
-import { StorageService } from '../storage/storage.service';
+import { PublicImagesService } from '../storage/public-images.service';
 import { User } from '../users/entities/user.entity';
 import { CreatorSlugHistory } from './creator-slug-history.entity';
 import { Creator, type CreatorLink } from './creator.entity';
-import { AVATAR_MAX_BYTES, AVATAR_MIMES, type UpdateProfileDto } from './profile.dto';
+import type { UpdateProfileDto } from './profile.dto';
 import { type SlugProblem, slugProblem } from './slug';
 
 export interface CreatorProfile {
@@ -42,7 +40,7 @@ export class ProfileService {
 
   constructor(
     @InjectDataSource() private readonly db: DataSource,
-    private readonly storage: StorageService,
+    private readonly images: PublicImagesService,
     private readonly emails: EmailService,
   ) {}
 
@@ -60,7 +58,7 @@ export class ProfileService {
       displayName: creator.displayName,
       bio: creator.bio,
       links: creator.links,
-      avatarUrl: creator.avatarKey ? this.storage.publicUrl(creator.avatarKey) : null,
+      avatarUrl: this.images.url(creator.avatarKey),
       profileCompleted: Boolean(creator.profileCompletedAt),
     };
   }
@@ -134,60 +132,34 @@ export class ProfileService {
   }
 
   /** Signed upload for a new avatar into the public assets bucket. */
-  async avatarUpload(creatorId: string, mime: string, sizeBytes: number) {
-    const key = `pa/avatars/${creatorId}/${randomUUID()}`;
-    const upload = await this.storage.signUpload(
-      'public',
-      key,
-      mime,
-      sizeBytes,
-      UPLOAD_URL_TTL_SECONDS,
-    );
-    return { key, upload };
+  avatarUpload(creatorId: string, mime: string, sizeBytes: number) {
+    return this.images.signUpload(avatarPrefix(creatorId), mime, sizeBytes);
   }
 
   /** Checks the uploaded bytes, then makes it the avatar and deletes the old one. */
   async confirmAvatar(creatorId: string, key: string): Promise<CreatorProfile> {
-    if (!key.startsWith(`pa/avatars/${creatorId}/`)) {
-      throw new UnprocessableEntityException({ error: 'not_your_upload' });
-    }
-    const head = await this.storage.head('public', key);
-    if (!head) throw new UnprocessableEntityException({ error: 'not_uploaded' });
-    const sniffed = await fileTypeFromBuffer(await this.storage.read('public', key, 4100));
-    if (
-      !sniffed ||
-      !(AVATAR_MIMES as readonly string[]).includes(sniffed.mime) ||
-      head.sizeBytes > AVATAR_MAX_BYTES
-    ) {
-      await this.storage.delete('public', key);
-      throw new UnprocessableEntityException({ error: 'file_type_mismatch' });
-    }
-    const before = await this.db
-      .getRepository(Creator)
-      .createQueryBuilder('c')
-      .addSelect('c.avatarKey')
-      .where('c.id = :creatorId', { creatorId })
-      .getOneOrFail();
+    await this.images.verify(avatarPrefix(creatorId), key, AVATAR_MAX_BYTES);
+    const before = await this.avatarKey(creatorId);
     await this.db.getRepository(Creator).update(creatorId, { avatarKey: key });
-    if (before.avatarKey && before.avatarKey !== key) {
-      await this.storage.delete('public', before.avatarKey).catch((err: Error) => {
-        this.logger.warn(`Old avatar of creator ${creatorId} not deleted: ${err.message}`);
-      });
-    }
+    if (before !== key) await this.images.remove(before, creatorId);
     return this.get(creatorId);
   }
 
   async removeAvatar(creatorId: string): Promise<CreatorProfile> {
-    const before = await this.db
+    const before = await this.avatarKey(creatorId);
+    await this.db.getRepository(Creator).update(creatorId, { avatarKey: null });
+    await this.images.remove(before, creatorId);
+    return this.get(creatorId);
+  }
+
+  private async avatarKey(creatorId: string): Promise<string | null> {
+    const row = await this.db
       .getRepository(Creator)
       .createQueryBuilder('c')
       .addSelect('c.avatarKey')
       .where('c.id = :creatorId', { creatorId })
       .getOneOrFail();
-    await this.db.getRepository(Creator).update(creatorId, { avatarKey: null });
-    if (before.avatarKey)
-      await this.storage.delete('public', before.avatarKey).catch(() => undefined);
-    return this.get(creatorId);
+    return row.avatarKey;
   }
 
   /** Free for this creator: no other creator has it now (deleted ones included) or had it before. */
@@ -223,6 +195,8 @@ export class ProfileService {
       );
   }
 }
+
+const avatarPrefix = (creatorId: string) => `pa/avatars/${creatorId}`;
 
 function slugTaken() {
   return new ConflictException({ error: 'slug_taken', message: 'That URL is taken. Try another.' });

@@ -1,6 +1,7 @@
 import { PASSWORD_MIN_LENGTH } from '@guestrole/shared';
 import { Transform } from 'class-transformer';
 import { Equals, IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { StrictBoolean } from '../../common/strict-boolean';
 
 const lower = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -22,10 +23,12 @@ export class RegisterDto {
   displayName!: string;
 
   /** Terms of Service (W05), current version. */
+  @StrictBoolean()
   @Equals(true)
   acceptTerms!: boolean;
 
   /** Creator Guidelines (W08), current version. */
+  @StrictBoolean()
   @Equals(true)
   acceptGuidelines!: boolean;
 }

@@ -1,7 +1,8 @@
 import { apiClient } from '@guestrole/api-client';
 import type { CreateRoleInput, RoleInput, RoleSummary } from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ROLES_QUERY_KEY } from './keys';
+import { PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
+import { uploadPublicImage } from './public-image';
 
 const rolesKey = (projectId: string) => [...ROLES_QUERY_KEY, 'project', projectId] as const;
 
@@ -16,7 +17,12 @@ export function useProjectRoles(projectId: string | undefined) {
 
 function useInvalidateRoles() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+  // The project editor embeds roles and its publish check depends on them.
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY }),
+    ]);
 }
 
 /** Add a role (draft or casting open). */
@@ -39,7 +45,7 @@ export function useUpdateRole() {
   });
 }
 
-/** Add 1 to 100 spots to any role while casting is open, locked or sold out included. */
+/** Add 1 to 100 spots to any role while casting is open, locked or sold out included (500 per role at most). */
 export function useAddRoleSpots() {
   const invalidate = useInvalidateRoles();
   return useMutation({
@@ -54,6 +60,20 @@ export function useDeleteRole() {
   const invalidate = useInvalidateRoles();
   return useMutation({
     mutationFn: (roleId: string) => apiClient.delete<void>(`/roles/${roleId}`),
+    onSuccess: invalidate,
+  });
+}
+
+/** Role artwork (JPEG, PNG or WebP, 10 MB max); same lock rules as editing the role. */
+export function useRoleArtworkUpload() {
+  const invalidate = useInvalidateRoles();
+  return useMutation({
+    mutationFn: ({ roleId, file }: { roleId: string; file: File }) =>
+      uploadPublicImage<RoleSummary>(
+        `/roles/${roleId}/artwork/upload-url`,
+        `/roles/${roleId}/artwork`,
+        file,
+      ),
     onSuccess: invalidate,
   });
 }

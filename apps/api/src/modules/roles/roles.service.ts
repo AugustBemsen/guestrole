@@ -1,8 +1,19 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { PaymentStatus, ProjectStatus, SpotState } from '@guestrole/shared';
+import {
+  ARTWORK_MAX_BYTES,
+  CONSENT_VERSION,
+  type MaterialSlot,
+  PaymentStatus,
+  ProjectStatus,
+  SpotState,
+  STANDARD_PHOTO_SLOTS,
+} from '@guestrole/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
+import { PublicImagesService } from '../storage/public-images.service';
+import { slotsForRole } from '../participants/completeness';
+import { normalizeExtras } from './role-extras';
 import type { AddSpotsDto, CreateRoleDto, UpdateRoleDto } from './roles.dto';
 import { Role } from './entities/role.entity';
 import { Spot } from './entities/spot.entity';
@@ -19,6 +30,13 @@ export interface RoleSummary {
   priceCents: number;
   currency: string;
   totalSpots: number;
+  artworkUrl: string | null;
+  /** Creator-defined slots; the selfie and standard angles always come first in `slots`. */
+  extras: MaterialSlot[];
+  /** Every material slot a fan sees for this role, standard ones included. */
+  slots: MaterialSlot[];
+  /** Fan consent text version stamped on the role (set on create and again at publish). */
+  consentVersion: string | null;
   locked: boolean;
   spots: { sold: number; reserved: number; available: number };
   /** No paid order and no live checkout: every field can change, or it can be deleted. */
@@ -35,7 +53,10 @@ const MANAGEABLE: readonly ProjectStatus[] = [ProjectStatus.Draft, ProjectStatus
  */
 @Injectable()
 export class RolesService {
-  constructor(@InjectDataSource() private readonly db: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly images: PublicImagesService,
+  ) {}
 
   async list(creatorId: string, projectId: string): Promise<RoleSummary[]> {
     await this.ownedProject(this.db.manager, creatorId, projectId);
@@ -58,6 +79,8 @@ export class RolesService {
         promisedAppearance: dto.promisedAppearance ?? null,
         priceCents: dto.priceCents,
         totalSpots: dto.totalSpots,
+        extras: dto.extras ? normalizeExtras(dto.extras) : [],
+        consentVersion: CONSENT_VERSION,
       });
       await em.insert(
         Spot,
@@ -75,7 +98,11 @@ export class RolesService {
     return this.db.transaction(async (em) => {
       const project = await this.projectOfRole(em, creatorId, roleId);
       this.assertManageable(project);
-      const role = await editRole(em, roleId, { ...dto });
+      const { extras, ...fields } = dto;
+      const role = await editRole(em, roleId, {
+        ...fields,
+        ...(extras !== undefined ? { extras: normalizeExtras(extras) } : {}),
+      });
       return this.summary(em, role);
     });
   }
@@ -86,6 +113,29 @@ export class RolesService {
       const role = await addSpots(em, roleId, dto.count);
       return this.summary(em, role);
     });
+  }
+
+  /** Signed upload for role artwork; confirm with confirmArtwork. */
+  async artworkUpload(creatorId: string, roleId: string, mime: string, sizeBytes: number) {
+    await this.projectOfRole(this.db.manager, creatorId, roleId);
+    return this.images.signUpload(rolePrefix(roleId), mime, sizeBytes);
+  }
+
+  /** Same rules as any role edit: not on a locked or reserved role. */
+  async confirmArtwork(creatorId: string, roleId: string, key: string): Promise<RoleSummary> {
+    // Ownership first: verify deletes a bad upload, which only the owner may cause.
+    await this.projectOfRole(this.db.manager, creatorId, roleId);
+    await this.images.verify(rolePrefix(roleId), key, ARTWORK_MAX_BYTES);
+    let before: string | null = null;
+    const summary = await this.db.transaction(async (em) => {
+      const project = await this.projectOfRole(em, creatorId, roleId);
+      this.assertManageable(project);
+      before = await this.artworkKey(em, roleId);
+      const role = await editRole(em, roleId, { artworkKey: key });
+      return this.summary(em, role);
+    });
+    if (before !== key) await this.images.remove(before, roleId);
+    return summary;
   }
 
   /** CM08: soft-deletes an unsold, unreserved role and removes its unused spots. */
@@ -118,6 +168,7 @@ export class RolesService {
       `SELECT "state", count(*)::int AS n FROM "spots" WHERE "role_id" = $1 GROUP BY "state"`,
       [role.id],
     );
+    const artworkKey = await this.artworkKey(em, role.id);
     const count = (state: SpotState) => rows.find((r) => r.state === state)?.n ?? 0;
     const [{ live }] = await em.query(
       `SELECT count(*)::int AS live FROM "orders"
@@ -134,6 +185,10 @@ export class RolesService {
       priceCents: role.priceCents,
       currency: role.currency,
       totalSpots: role.totalSpots,
+      artworkUrl: this.images.url(artworkKey),
+      extras: slotsForRole(role).slice(STANDARD_PHOTO_SLOTS.length),
+      slots: slotsForRole(role),
+      consentVersion: role.consentVersion,
       locked: role.locked,
       spots: {
         sold: count(SpotState.Sold),
@@ -142,6 +197,18 @@ export class RolesService {
       },
       editable: !role.locked && live === 0,
     };
+  }
+
+  private async artworkKey(em: EntityManager, roleId: string): Promise<string | null> {
+    const row = await em
+      .getRepository(Role)
+      .createQueryBuilder('r')
+      .select('r.id')
+      .addSelect('r.artworkKey')
+      .where('r.id = :roleId', { roleId })
+      .withDeleted()
+      .getOne();
+    return row?.artworkKey ?? null;
   }
 
   private async ownedProject(
@@ -186,3 +253,5 @@ export class RolesService {
     }
   }
 }
+
+const rolePrefix = (roleId: string) => `pa/roles/${roleId}`;

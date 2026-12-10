@@ -15,10 +15,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+import { AVATAR_MAX_BYTES, PUBLIC_IMAGE_MIMES } from '@guestrole/shared';
 
-export const AVATAR_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class CreatorLinkDto {
   @Transform(trim)
@@ -73,7 +72,7 @@ export class SlugQueryDto {
 }
 
 export class AvatarUploadDto {
-  @IsIn(AVATAR_MIMES)
+  @IsIn(PUBLIC_IMAGE_MIMES)
   mime!: string;
 
   @Type(() => Number)

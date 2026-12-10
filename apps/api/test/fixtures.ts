@@ -46,9 +46,11 @@ export async function makeProject(db: Db, creatorId: string, overrides: Partial<
   return db.getRepository(Project).save({
     creatorId,
     status: ProjectStatus.Draft,
-    type: 'short_film',
+    type: 'film',
     title: 'Test Project',
     description: 'A test project.',
+    artworkKey: `pa/projects/${randomUUID()}/${randomUUID()}`,
+    disclosures: { aiGeneration: true, modelTraining: false },
     closesAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
     releaseEstimateOriginal: '2027-03-01',
     releaseEstimateCurrent: '2027-03-01',
@@ -61,6 +63,7 @@ export async function makeRole(db: Db, projectId: string, overrides: Partial<Rol
   const role = await db.getRepository(Role).save({
     projectId,
     name: 'Test Role',
+    promisedAppearance: 'A background extra in the cafe scene.',
     priceCents: 1000,
     totalSpots: 1,
     ...overrides,

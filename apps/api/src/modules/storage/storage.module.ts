@@ -1,13 +1,15 @@
 import { Logger, Module, type OnModuleInit } from '@nestjs/common';
 import { STORAGE_CONFIG, storageConfigFromEnv } from './storage.config';
+import { PublicImagesService } from './public-images.service';
 import { StorageService } from './storage.service';
 
 @Module({
   providers: [
     { provide: STORAGE_CONFIG, useFactory: () => storageConfigFromEnv() },
     StorageService,
+    PublicImagesService,
   ],
-  exports: [StorageService],
+  exports: [StorageService, PublicImagesService],
 })
 export class StorageModule implements OnModuleInit {
   constructor(private readonly storage: StorageService) {}

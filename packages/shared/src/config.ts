@@ -6,6 +6,47 @@
 /** Minimum role price, in cents (USD). */
 export const MIN_ROLE_PRICE_CENTS = 500;
 
+/** Maximum role price, in cents (USD 10,000), GR-9. */
+export const MAX_ROLE_PRICE_CENTS = 1_000_000;
+
+/** Spots per role, GR-9: 1 to 500. Adding spots later (GR-19) can't pass the maximum either. */
+export const MAX_ROLE_SPOTS = 500;
+
+/** Creator-defined extra material slots per role (labels, required or optional), GR-9. */
+export const MAX_ROLE_EXTRA_SLOTS = 10;
+
+/** Project types on C08 (GR-9). Stored as these keys; labels are UI copy. */
+export const PROJECT_TYPES = ['film', 'series_episode', 'music_video', 'sketch', 'other'] as const;
+export type ProjectType = (typeof PROJECT_TYPES)[number];
+
+export const PROJECT_TITLE_MAX_LENGTH = 80;
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 2000;
+
+/**
+ * Project fields a creator can still change after publishing (GR-9, default for Q4). `closesAt` can only move
+ * later. Everything else (type, title, disclosures, preview) is locked once casting is open.
+ */
+export const PROJECT_FIELDS_EDITABLE_WHEN_LIVE = [
+  'description',
+  'artwork',
+  'releaseEstimate',
+  'closesAt',
+] as const;
+
+/** Public images (avatars, project and role artwork): verified by magic bytes after upload. */
+export const PUBLIC_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+export const ARTWORK_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Beta features (off for launch). The API refuses their fields while off, so a client can't store data that no
+ * screen shows: preview video URL on projects, voice requirements on roles.
+ */
+export const FEATURES = {
+  previewVideo: false,
+  voiceRequirements: false,
+} as const;
+
 /** Platform commission as a fraction of gross. Computed server side only. */
 export const COMMISSION_RATE = 0.1;
 

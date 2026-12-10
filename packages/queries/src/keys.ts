@@ -20,3 +20,5 @@ export const CAST_QUERY_KEY = ['cast'] as const;
 
 export const PROFILE_QUERY_KEY = ['profile'] as const;
 export const SLUG_AVAILABILITY_QUERY_KEY = ['profile', 'slug-available'] as const;
+
+export const PROJECTS_QUERY_KEY = ['projects'] as const;

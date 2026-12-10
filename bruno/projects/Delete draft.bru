@@ -1,0 +1,26 @@
+meta {
+  name: Delete draft
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/projects/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("only your own drafts can be deleted", function () {
+    expect([204, 401, 403, 404, 409]).to.include(res.status);
+  });
+}
+
+docs {
+  Soft deletes a draft and its roles. A published project answers 409 (use Finish casting or Cancel instead).
+  This request targets a nil id so running the collection never deletes your draft.
+}

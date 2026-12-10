@@ -1,0 +1,99 @@
+import type { AvatarUploadTicket } from './profile';
+import type { RoleSummary } from './roles';
+
+/** C08 project type keys; labels are UI copy. */
+export type ProjectType = 'film' | 'series_episode' | 'music_video' | 'sketch' | 'other';
+
+export type ProjectStatus = 'draft' | 'casting_open' | 'in_production' | 'released' | 'cancelled';
+
+/** Editor field names, as `editableFields` and publish reasons use them. */
+export type ProjectField =
+  | 'type'
+  | 'title'
+  | 'description'
+  | 'artwork'
+  | 'previewUrl'
+  | 'closesAt'
+  | 'releaseEstimate'
+  | 'disclosures';
+
+/** The creator's own project, `GET /projects/:id` (GR-9, C08 and C15). */
+export interface ProjectDetail {
+  id: string;
+  status: ProjectStatus;
+  type: ProjectType | null;
+  title: string | null;
+  description: string | null;
+  artworkUrl: string | null;
+  previewUrl: string | null;
+  /** ISO 8601, UTC. Show it in the creator's time zone. */
+  closesAt: string | null;
+  /** `YYYY-MM`. */
+  releaseEstimate: string | null;
+  /** The estimate at publish. */
+  releaseEstimateOriginal: string | null;
+  disclosures: { aiGeneration: true; modelTraining: boolean | null };
+  publishedAt: string | null;
+  closedAt: string | null;
+  /** Everything in a draft; description, artwork, releaseEstimate and closesAt (later only) once live. */
+  editableFields: ProjectField[];
+  roles: RoleSummary[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * `POST /projects` and `PATCH /projects/:id` (autosave). Every field optional; `null` clears it on a draft.
+ * Artwork has its own upload (useProjectArtworkUpload).
+ */
+export interface ProjectFieldsInput {
+  type?: ProjectType | null;
+  /** At most 80 characters. */
+  title?: string | null;
+  /** At most 2000 characters. */
+  description?: string | null;
+  /** Beta, refused while the preview video feature is off. */
+  previewUrl?: string | null;
+  /** ISO 8601 with an offset or `Z`. */
+  closesAt?: string | null;
+  /** `YYYY-MM`. */
+  releaseEstimate?: string | null;
+  disclosures?: { modelTraining: boolean };
+}
+
+/** One reason publish would fail; show each inline next to its field or role. */
+export type PublishBlocker =
+  | { code: 'missing_field'; field: ProjectField | 'modelTraining' }
+  | { code: 'invalid_field'; field: ProjectField }
+  | { code: 'closes_at_in_past' }
+  | { code: 'release_estimate_in_past' }
+  | { code: 'release_before_close' }
+  | { code: 'no_roles' }
+  | { code: 'role_incomplete'; roleId: string; fields: string[] }
+  /** Link to the Stripe Connect flow (useStripeOnboardingLink). */
+  | { code: 'stripe_not_ready' }
+  | { code: 'creator_slug_missing' }
+  | { code: 'other_active_project'; projectId: string };
+
+/** `GET /projects/:id/publish-check`, for the review section. Not a draft: `{ ready: false, reasons: [] }`. */
+export interface PublishCheck {
+  ready: boolean;
+  reasons: PublishBlocker[];
+}
+
+/**
+ * Project editor errors: 409 `other_active_project` (with `projectId`), `field_locked` (with `fields`),
+ * `closes_at_shortened`, `project_not_editable`; 422 `invalid_field` (live date rules) and `PublishBlocked`
+ * (with `reasons`); 400 `feature_disabled`; artwork 422 `not_your_upload`, `not_uploaded`, `file_type_mismatch`.
+ */
+export type ProjectErrorCode =
+  | 'other_active_project'
+  | 'field_locked'
+  | 'closes_at_shortened'
+  | 'project_not_editable'
+  | 'invalid_field'
+  | 'PublishBlocked'
+  | 'feature_disabled';
+
+/** Signed upload for a public image: PUT the file, then confirm with `key`. */
+export type ImageUploadTicket = AvatarUploadTicket;

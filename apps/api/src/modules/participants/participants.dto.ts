@@ -8,6 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { StrictBoolean } from '../../common/strict-boolean';
 
 export class CreateParticipantDto {
   @IsUUID()
@@ -29,23 +30,29 @@ export class CreateParticipantDto {
 
 /** Each box is a separate, unticked checkbox on F04; the server checks which are required. */
 export class ConsentDto {
+  @StrictBoolean()
   @IsBoolean()
   age18Plus!: boolean;
 
+  @StrictBoolean()
   @IsBoolean()
   likeness!: boolean;
 
+  @StrictBoolean()
   @IsBoolean()
   aiDisclosure!: boolean;
 
   @IsOptional()
+  @StrictBoolean()
   @IsBoolean()
   training?: boolean;
 
   @IsOptional()
+  @StrictBoolean()
   @IsBoolean()
   voice?: boolean;
 
+  @StrictBoolean()
   @IsBoolean()
   refundPolicy!: boolean;
 }
