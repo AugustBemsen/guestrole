@@ -35,6 +35,10 @@ Open http://localhost:5173. The web app calls the API through Vite's `/api` prox
 
 The API runs pending migrations on boot (`DATABASE_MIGRATIONS_RUN=true`).
 
+The schema starts from one `Baseline` migration (10 Dec 2026, before anything was deployed). A local database
+created from the earlier per-ticket migrations will not take it: recreate it (`pnpm db:down -v && pnpm db:up`, or
+drop and create the database) and run `pnpm db:migrate`.
+
 ## Commands
 
 ```bash
