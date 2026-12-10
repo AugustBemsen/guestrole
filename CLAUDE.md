@@ -11,7 +11,8 @@ MVP monorepo. Read README.md first: layout, commands, and the CRUD convention li
 - Entities double as DTOs. `class-validator` and `class-transformer` decorators on entity fields are load-bearing;
   don't remove them.
 - Import `./common/crud.setup` before anything that loads a `@Crud()` controller (main.ts, scripts, tests already do).
-- Schema changes only through migrations in `apps/api/migrations`. Never enable `synchronize`.
+- Schema changes only through migrations in `apps/api/migrations`. Never enable `synchronize`. Until the first
+  production deploy there is one `Baseline` migration: regenerate it, don't add migration files (README).
 - Controllers stay thin; logic goes in services.
 - Web: fetch through the hooks in `@guestrole/queries` (built on `apiClient`), never raw `fetch` or axios in a
   component. Zustand is for UI state only.
