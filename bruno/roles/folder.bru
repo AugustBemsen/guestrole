@@ -1,0 +1,12 @@
+meta {
+  name: Roles
+  seq: 10
+}
+
+docs {
+  Studio role management (GR-19, C13 and CM08). Signed-in creator only; another creator's project or role
+  answers 404. A locked role (paid order) is read only except Add spots. Add spots works on any role while casting
+  is open. Edit and delete answer 409 `role_reserved` while a checkout is in progress.
+
+  Set `projectId` to one of your projects and `roleId` to one of its roles.
+}

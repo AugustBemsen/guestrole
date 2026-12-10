@@ -13,3 +13,5 @@ export const STRIPE_CONNECT_QUERY_KEY = ['stripe', 'connect'] as const;
 export const PARTICIPANT_DRAFT_QUERY_KEY = ['participants', 'me'] as const;
 
 export const ORDER_STATUS_QUERY_KEY = ['orders', 'status'] as const;
+
+export const ROLES_QUERY_KEY = ['roles'] as const;

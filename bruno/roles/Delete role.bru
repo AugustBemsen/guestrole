@@ -1,0 +1,28 @@
+meta {
+  name: Delete role
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/roles/{{roleId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("deletes an unsold role", function () {
+    expect([204, 400, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 409) {
+      expect(["role_locked", "role_reserved", "last_role", "casting_closed"]).to.include(res.body.error);
+    }
+  });
+}
+
+docs {
+  CM08. Soft delete; unused spots are removed. A live project keeps at least one role (409 `last_role`).
+}

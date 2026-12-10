@@ -23,6 +23,7 @@ export interface CancelCheckoutResult {
 
 export type CheckoutErrorCode =
   | 'sold_out'
+  | 'role_unavailable'
   | 'project_closed'
   | 'draft_incomplete'
   | 'checkout_in_progress'

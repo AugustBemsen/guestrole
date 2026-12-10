@@ -16,6 +16,7 @@ import { MaterialsModule } from './modules/materials/materials.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { RolesModule } from './modules/roles/roles.module';
 import { StripeModule } from './modules/stripe/stripe.module';
 
 @Module({
@@ -39,6 +40,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
     HealthModule,
     CreatorsModule,
     ProjectsModule,
+    RolesModule,
     EmailsModule,
     ActionTokensModule,
     AuthModule,

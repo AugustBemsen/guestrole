@@ -1,0 +1,37 @@
+meta {
+  name: Add role
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/roles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "Barista",
+    "typeLabel": "Speaking",
+    "promisedAppearance": "One line in the cafe scene",
+    "priceCents": 2500,
+    "totalSpots": 2
+  }
+}
+
+tests {
+  test("creates the role and its spots", function () {
+    // 409 casting_closed after Finish casting.
+    expect([201, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 201) expect(res.body.spots.available).to.equal(res.body.totalSpots);
+  });
+}
+
+docs {
+  Allowed while the project is a draft or casting is open. Adding a role to a sold-out project reopens it.
+}
