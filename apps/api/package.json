@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1187.0",
+    "@aws-sdk/lib-storage": "^3.1187.0",
     "@aws-sdk/s3-request-presigner": "^3.1187.0",
     "@dataui/crud": "^5.3.6",
     "@dataui/crud-typeorm": "^5.3.6",
@@ -47,7 +48,8 @@
     "sharp": "^0.35.6",
     "stripe": "^23.3.0",
     "typeorm": "^0.3.31",
-    "typeorm-naming-strategies": "^4.1.0"
+    "typeorm-naming-strategies": "^4.1.0",
+    "yazl": "^3.3.1"
   },
   "devDependencies": {
     "@guestrole/config": "workspace:*",
@@ -59,12 +61,15 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "eslint": "^10.16.0",
     "supertest": "^7.3.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "~6.0.3",
     "unplugin-swc": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yauzl": "^3.4.0"
   }
 }

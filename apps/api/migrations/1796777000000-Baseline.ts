@@ -180,7 +180,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'revoked', 'deleted')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "preview_key" text, "verified_at" TIMESTAMP WITH TIME ZONE, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "materials" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "participant_id" uuid NOT NULL, "slot" character varying(40) NOT NULL, "object_key" text NOT NULL, "preview_key" text, "verified_at" TIMESTAMP WITH TIME ZONE, "mime" character varying(100) NOT NULL, "size_bytes" integer NOT NULL, "version" integer NOT NULL DEFAULT '1', "access_state" "public"."material_access_state" NOT NULL DEFAULT 'pending_payment', "replacement_state" character varying(40), "new_for_creator" boolean NOT NULL DEFAULT false, CONSTRAINT "PK_2fd1a93ecb222a28bef28663fa0" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_441126f2e49a2ebf871331779f" ON "materials" ("created_at") `,
@@ -190,6 +190,21 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_materials_participant_slot" ON "materials" ("participant_id", "slot") `,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."export_status" AS ENUM('pending', 'building', 'ready', 'failed', 'expired')`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "exports" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "project_id" uuid NOT NULL, "role_id" uuid, "requested_by" uuid NOT NULL, "status" "public"."export_status" NOT NULL DEFAULT 'pending', "object_key" text, "size_bytes" bigint, "file_count" integer, "attempts" integer NOT NULL DEFAULT '0', "started_at" TIMESTAMP WITH TIME ZONE, "ready_at" TIMESTAMP WITH TIME ZONE, "expires_at" TIMESTAMP WITH TIME ZONE, "last_error" character varying(500), CONSTRAINT "PK_bcf8528d214cbfc68c01f337511" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_1f4409c52647fba8e538d7554d" ON "exports" ("project_id") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_d4d3441c8f65ee3c5626bc594b" ON "exports" ("status") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_exports_due" ON "exports" ("created_at") WHERE "status" IN ('pending', 'building')`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."replacement_request_status" AS ENUM('open', 'fulfilled', 'cancelled')`,
@@ -280,6 +295,15 @@ export class Baseline1796777000000 implements MigrationInterface {
       `ALTER TABLE "materials" ADD CONSTRAINT "FK_e4d636c1acd266c06e4162edb86" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "exports" ADD CONSTRAINT "FK_1f4409c52647fba8e538d7554d4" FOREIGN KEY ("project_id") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exports" ADD CONSTRAINT "FK_fb5822a7e15d9602acfacc8a14c" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exports" ADD CONSTRAINT "FK_82fbfceb735f3dd721154759258" FOREIGN KEY ("requested_by") REFERENCES "creators"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "replacement_requests" ADD CONSTRAINT "FK_d4a2cfd888db0c2ce63495ffa91" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
@@ -323,6 +347,15 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `ALTER TABLE "replacement_requests" DROP CONSTRAINT "FK_d4a2cfd888db0c2ce63495ffa91"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exports" DROP CONSTRAINT "FK_82fbfceb735f3dd721154759258"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exports" DROP CONSTRAINT "FK_fb5822a7e15d9602acfacc8a14c"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exports" DROP CONSTRAINT "FK_1f4409c52647fba8e538d7554d4"`,
     );
     await queryRunner.query(
       `ALTER TABLE "materials" DROP CONSTRAINT "FK_e4d636c1acd266c06e4162edb86"`,
@@ -372,6 +405,11 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_d4a2cfd888db0c2ce63495ffa9"`);
     await queryRunner.query(`DROP TABLE "replacement_requests"`);
     await queryRunner.query(`DROP TYPE "public"."replacement_request_status"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_exports_due"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_d4d3441c8f65ee3c5626bc594b"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_1f4409c52647fba8e538d7554d"`);
+    await queryRunner.query(`DROP TABLE "exports"`);
+    await queryRunner.query(`DROP TYPE "public"."export_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_materials_participant_slot"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_3391cd8c2b84bdd5d9939a73aa"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_441126f2e49a2ebf871331779f"`);

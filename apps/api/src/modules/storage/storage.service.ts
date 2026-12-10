@@ -9,7 +9,9 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { Readable } from 'node:stream';
 import { Inject, Injectable } from '@nestjs/common';
 import { STORAGE_CONFIG, type StorageConfig } from './storage.config';
 
@@ -84,6 +86,40 @@ export class StorageService {
       ResponseContentDisposition: `attachment; filename="${filename.replace(/[^\w.-]/g, '_')}"`,
     });
     return getSignedUrl(this.client, command, { expiresIn: ttlSeconds });
+  }
+
+  /** Presigned GET shown inline (thumbnails in Studio). */
+  signView(bucket: Bucket, key: string, ttlSeconds: number): Promise<string> {
+    const command = new GetObjectCommand({ Bucket: this.bucketName(bucket), Key: key });
+    return getSignedUrl(this.client, command, { expiresIn: ttlSeconds });
+  }
+
+  /** Streams an object; the caller must consume or destroy the stream. */
+  async stream(bucket: Bucket, key: string): Promise<Readable> {
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucketName(bucket), Key: key }),
+    );
+    return res.Body as Readable;
+  }
+
+  /** Uploads a stream of unknown length (multipart, a few parts in memory at a time). Returns its size. */
+  async putStream(
+    bucket: Bucket,
+    key: string,
+    body: Readable,
+    contentType: string,
+  ): Promise<number> {
+    let size = 0;
+    body.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+    });
+    await new Upload({
+      client: this.client,
+      params: { Bucket: this.bucketName(bucket), Key: key, Body: body, ContentType: contentType },
+      partSize: 8 * 1024 * 1024,
+      queueSize: 2,
+    }).done();
+    return size;
   }
 
   publicUrl(key: string): string {

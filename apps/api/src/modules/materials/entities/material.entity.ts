@@ -51,4 +51,12 @@ export class Material extends BaseEntity {
 
   @Column({ type: 'varchar', length: 40, nullable: true })
   replacementState!: string | null;
+
+  /**
+   * Added or replaced by a cast member after they paid (cast link, GR-53):
+   * Studio shows a New badge until the creator opens the card or downloads the
+   * file (GR-20). Files uploaded before payment are not new.
+   */
+  @Column({ default: false })
+  newForCreator!: boolean;
 }

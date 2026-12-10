@@ -1,0 +1,30 @@
+meta {
+  name: Download one file
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/projects/{{projectId}}/materials/{{materialId}}/download
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("answers a short-lived attachment link", function () {
+    expect([200, 400, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.url).to.be.a("string");
+      expect(new Date(res.body.expiresAt).getTime()).to.be.above(Date.now());
+    }
+  });
+}
+
+docs {
+  A 5-minute signed link that downloads as `{role}-{spot}-{slot}-v{version}.{ext}`. Clears the file's New badge.
+  404 for anything the creator can't see (another project, unpaid, unconsented, unclaimed gift, old version).
+}
