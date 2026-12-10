@@ -53,6 +53,8 @@ export interface CastDetails {
     releaseEstimate: string | null;
     /** Only once released. */
     releaseUrl: string | null;
+    /** The creator's release message, once released. */
+    releaseMessage: string | null;
     creator: { displayName: string; slug: string | null };
   };
   role: {
@@ -142,6 +144,7 @@ export class CastService {
         artworkUrl: project.artworkKey ? this.storage.publicUrl(project.artworkKey) : null,
         releaseEstimate: project.releaseEstimateCurrent,
         releaseUrl: project.status === ProjectStatus.Released ? project.releaseUrl : null,
+        releaseMessage: project.status === ProjectStatus.Released ? project.releaseMessage : null,
         creator: { displayName: creator.displayName, slug: creator.slug },
       },
       role: {

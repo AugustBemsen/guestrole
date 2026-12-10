@@ -16,7 +16,8 @@ import { ArtworkConfirmDto, ArtworkUploadDto } from '../storage/public-images.dt
 import { CastingCloseService } from './casting-close.service';
 import { ProjectCancelService } from './project-cancel.service';
 import { ProjectEditorService } from './project-editor.service';
-import { CancelProjectDto, ProjectFieldsDto } from './projects.dto';
+import { CancelProjectDto, ProjectFieldsDto, ReleaseProjectDto } from './projects.dto';
+import { ProjectReleaseService } from './project-release.service';
 
 /**
  * Project draft editor and publish gate (GR-9, C08 and C15). Signed-in
@@ -30,6 +31,7 @@ export class ProjectsController {
     private readonly editor: ProjectEditorService,
     private readonly close: CastingCloseService,
     private readonly cancelling: ProjectCancelService,
+    private readonly releasing: ProjectReleaseService,
   ) {}
 
   @Post()
@@ -105,6 +107,26 @@ export class ProjectsController {
   ) {
     await this.cancelling.cancelByCreator(user.creator.id, projectId, dto.confirmTitle);
     return this.editor.get(user.creator.id, projectId);
+  }
+
+  /** CM04: who gets the release emails and what release closes (GR-25). */
+  @Get(':projectId/release')
+  releasePreview(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    return this.releasing.preview(user.creator.id, projectId);
+  }
+
+  /** Release an in-production project: P09 to the cast, P10 to gift buyers, C-E10. Idempotent. */
+  @Post(':projectId/release')
+  @HttpCode(200)
+  release(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: ReleaseProjectDto,
+  ) {
+    return this.releasing.release(user.creator.id, projectId, dto);
   }
 
   @Delete(':projectId')

@@ -396,3 +396,72 @@ export function PersonalUpdate(data: CastUpdateData) {
     </ActionLayout>
   );
 }
+
+export interface CastReleasedData {
+  project: string;
+  creator: string;
+  /** The creator's release message, if any. */
+  message: string | null;
+  releaseUrl: string;
+  castUrl: string;
+  brand?: EmailBrand;
+}
+/** P09: the video is out. Same copy for gift recipients: no role name or artwork. */
+export function CastReleased({
+  project,
+  creator,
+  message,
+  releaseUrl,
+  castUrl,
+  brand,
+}: CastReleasedData) {
+  return (
+    <ActionLayout
+      preview={`${project} is ready to watch.`}
+      heading="Your moment on screen is here!"
+      brand={brand}
+      action={{ label: 'Watch video', url: releaseUrl }}
+    >
+      <P>{project} is ready to watch.</P>
+      {message && (
+        <P>
+          A message from {creator}: {message}
+        </P>
+      )}
+      <P>Enjoy your moment in the spotlight.</P>
+      <P>
+        Your casting page: <Link href={castUrl}>{castUrl}</Link>
+      </P>
+    </ActionLayout>
+  );
+}
+
+export interface GiftReleasedData {
+  project: string;
+  /** The project's public page, when it has one. */
+  projectUrl: string | null;
+  brand?: EmailBrand;
+}
+/** P10: to the gift buyer. Nothing about the recipient (no name, email, role or link of theirs). */
+export function GiftReleased({ project, projectUrl, brand }: GiftReleasedData) {
+  const body = (
+    <P>{project} has been released. Your gift recipient has received their viewing instructions.</P>
+  );
+  return projectUrl ? (
+    <ActionLayout
+      preview={`${project} has been released.`}
+      heading="Their mystery appearance is ready"
+      brand={brand}
+      action={{ label: 'View public project', url: projectUrl }}
+    >
+      {body}
+    </ActionLayout>
+  ) : (
+    <TransactionalLayout
+      preview={`${project} has been released.`}
+      heading="Their mystery appearance is ready"
+    >
+      {body}
+    </TransactionalLayout>
+  );
+}

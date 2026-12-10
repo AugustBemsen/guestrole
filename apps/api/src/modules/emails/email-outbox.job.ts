@@ -6,6 +6,7 @@ import {
   CAST_LINK_TTL_SECONDS,
   MATERIALS_NOTICE_WINDOW_SECONDS,
   ORDER_VIEW_TTL_SECONDS,
+  REVIEW_WINDOW_DAYS,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, IsNull } from 'typeorm';
 import { Creator } from '../creators/creator.entity';
@@ -45,6 +46,7 @@ export class EmailOutboxJob {
     [OrderEvent.PaymentProcessing]: (event, em) => this.paymentProcessing(event, em),
     [OrderEvent.PaymentNotCompleted]: (event, em) => this.paymentNotCompleted(event, em),
     [ProjectEvent.Cancelled]: (event, em) => this.projectCancelled(event, em),
+    [ProjectEvent.Released]: (event, em) => this.projectReleased(event, em),
     [OrderEvent.RefundInitiated]: (event, em) => this.refundInitiated(event, em),
     [OrderEvent.RefundConfirmed]: (event, em) => this.refundConfirmed(event, em),
     [OrderEvent.RefundFailed]: async (event) => {
@@ -411,6 +413,84 @@ export class EmailOutboxJob {
           data: { project: title, creator: creator.displayName, giftRecipient: true },
         });
       }
+    }
+  }
+
+  /**
+   * Release (GR-25): P09 to every cast member still in the cast (paid, not refunding, gifts once claimed), P10
+   * to the buyer of each claimed gift (nothing about the recipient), C-E10 to the creator. One email per key, so
+   * a retried event never sends twice.
+   */
+  private async projectReleased(event: DomainEvent, em: EntityManager) {
+    const project = await em.getRepository(Project).findOneBy({ id: event.aggregateId });
+    if (!project || project.status !== 'released' || !project.releaseUrl) return;
+    const creator = await em.getRepository(Creator).findOne({
+      where: { id: project.creatorId },
+      select: { id: true, userId: true, displayName: true, slug: true },
+    });
+    if (!creator) return;
+    const title = project.title ?? 'The project';
+
+    const cast: {
+      participantId: string;
+      orderId: string;
+      isGift: boolean;
+      email: string | null;
+      buyerEmail: string;
+    }[] = await em.query(
+      `SELECT p."id" AS "participantId", o."id" AS "orderId", o."is_gift" AS "isGift",
+              COALESCE(p."email", g."recipient_email") AS "email", o."buyer_email" AS "buyerEmail"
+         FROM "participants" p
+         JOIN "orders" o ON o."id" = p."order_id"
+         JOIN "roles" r ON r."id" = o."role_id"
+         LEFT JOIN "gifts" g ON g."order_id" = o."id"
+        WHERE r."project_id" = $1 AND o."payment_status" = 'paid' AND o."needs_refund" = false
+          AND p."consent_id" IS NOT NULL
+          AND (o."is_gift" = false OR g."claim_status" = 'claimed')
+        ORDER BY o."created_at", o."id"`,
+      [project.id],
+    );
+    const projectUrl = creator.slug
+      ? this.emails.webUrl(castingPagePath(creator.slug, project.shortId))
+      : null;
+    let notified = 0;
+    for (const m of cast) {
+      if (m.email) {
+        notified++;
+        await this.sendOnce(em, `release:${project.id}:P09:${m.participantId}`, {
+          template: 'P09',
+          to: m.email,
+          data: {
+            project: title,
+            creator: creator.displayName,
+            message: project.releaseMessage,
+            releaseUrl: project.releaseUrl,
+            castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, m.participantId)),
+            brand: { creatorName: creator.displayName },
+          },
+        });
+      }
+      if (m.isGift) {
+        await this.sendOnce(em, `release:${project.id}:P10:${m.orderId}`, {
+          template: 'P10',
+          to: m.buyerEmail,
+          data: { project: title, projectUrl, brand: { creatorName: creator.displayName } },
+        });
+      }
+    }
+
+    const creatorUser = await em.getRepository(User).findOneBy({ id: creator.userId });
+    if (creatorUser) {
+      await this.sendOnce(em, `release:${project.id}:C-E10`, {
+        template: 'C-E10',
+        to: creatorUser.email,
+        data: {
+          project: title,
+          castNotified: notified,
+          reviewWindowDays: REVIEW_WINDOW_DAYS,
+          projectUrl: this.emails.webUrl(`/studio/projects/${project.id}`),
+        },
+      });
     }
   }
 

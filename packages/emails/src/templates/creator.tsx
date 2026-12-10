@@ -224,3 +224,33 @@ export function ProjectCancelledCreator(data: ProjectCancelledCreatorData) {
     </ActionLayout>
   );
 }
+
+export interface ProjectReleasedCreatorData {
+  project: string;
+  /** Cast members emailed the release (P09). */
+  castNotified: number;
+  /** Days until earnings become eligible for payout. */
+  reviewWindowDays: number;
+  projectUrl: string;
+}
+/** C-E10: release confirmed. */
+export function ProjectReleasedCreator(data: ProjectReleasedCreatorData) {
+  return (
+    <ActionLayout
+      preview={`${data.project} has been released.`}
+      heading="Your project is released"
+      action={{ label: 'View project', url: data.projectUrl }}
+    >
+      <P>
+        {data.project} has been released.{' '}
+        {data.castNotified
+          ? `We emailed the link to ${data.castNotified} cast member${data.castNotified === 1 ? '' : 's'}.`
+          : 'There was no cast to email.'}
+      </P>
+      <P>
+        Your earnings become eligible for payout {data.reviewWindowDays} days after release. You can
+        start a new project at any time.
+      </P>
+    </ActionLayout>
+  );
+}

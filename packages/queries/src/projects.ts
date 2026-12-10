@@ -6,6 +6,9 @@ import type {
   ProjectDetail,
   ProjectFieldsInput,
   PublishCheck,
+  ReleaseProjectInput,
+  ReleaseProjectPreview,
+  ReleaseProjectResult,
 } from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HOME_QUERY_KEY, PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
@@ -121,6 +124,37 @@ export function useCancelProject(projectId: string) {
     mutationFn: (input: CancelProjectInput) =>
       apiClient.post<ProjectDetail>(`/projects/${projectId}/cancel`, input),
     onSuccess: onSaved,
+  });
+}
+
+/** CM04: cast and gift counts for the Release modal (GR-25). */
+export function useReleaseProjectPreview(
+  projectId: string | undefined,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: [...projectKey(projectId ?? ''), 'release'],
+    queryFn: () => apiClient.get<ReleaseProjectPreview>(`/projects/${projectId}/release`),
+    enabled: Boolean(projectId) && (options?.enabled ?? true),
+    staleTime: 0,
+  });
+}
+
+/**
+ * Release an in-production project (CM04 confirm): P09 to the cast, P10 to gift buyers, C-E10. Idempotent; a
+ * second submit answers `changed: false`. Warn before submit when the URL host isn't in `knownHosts`.
+ */
+export function useReleaseProject(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReleaseProjectInput) =>
+      apiClient.post<ReleaseProjectResult>(`/projects/${projectId}/release`, input),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY }),
+      ]),
   });
 }
 
