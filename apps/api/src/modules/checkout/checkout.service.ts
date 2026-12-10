@@ -121,11 +121,16 @@ export class CheckoutService {
   async cancel(participantId: string): Promise<CancelResult> {
     const participant = await this.db.getRepository(Participant).findOneBy({ id: participantId });
     if (!participant?.orderId) return { released: false };
+    return this.cancelOrder(participant.orderId);
+  }
+
+  /** Cancel of one pending order (fan or gift checkout). */
+  async cancelOrder(orderId: string): Promise<CancelResult> {
     const order = await this.db
       .getRepository(Order)
       .createQueryBuilder('o')
       .addSelect('o.stripeCheckoutSessionId')
-      .where('o.id = :id', { id: participant.orderId })
+      .where('o.id = :id', { id: orderId })
       .getOne();
     if (!order || order.paymentStatus !== PaymentStatus.Pending) return { released: false };
 
@@ -270,32 +275,12 @@ export class CheckoutService {
       });
     }
 
-    const spots: { id: string }[] = await em.query(
-      `SELECT "id" FROM "spots"
-        WHERE "role_id" = $1 AND "state" = 'available'
-        ORDER BY "spot_number"
-        LIMIT 1
-        FOR UPDATE SKIP LOCKED`,
-      [role.id],
-    );
-    if (!spots.length) {
-      throw new ConflictException({
-        error: 'sold_out',
-        message: 'Someone just took the last spot for this role.',
-      });
-    }
-
+    const { spotId, stripeExpiresAt, reservedUntil } = await lockFreeSpot(em, role.id, now);
     const creator = await em.findOneByOrFail(Creator, { id: project.creatorId });
-    const stripeExpiresAt = new Date(
-      now.getTime() + RESERVATION_TTL_MINUTES * 60_000 + CHECKOUT_CREATE_GRACE_SECONDS * 1000,
-    );
-    const reservedUntil = new Date(
-      stripeExpiresAt.getTime() + RESERVATION_WEBHOOK_GRACE_SECONDS * 1000,
-    );
 
     const order = await em.save(Order, {
       roleId: role.id,
-      spotId: spots[0].id,
+      spotId,
       participantId: participant.id,
       isGift: false,
       buyerName: participant.name ?? '',
@@ -307,11 +292,7 @@ export class CheckoutService {
       paymentStatus: PaymentStatus.Pending,
       reservationExpiresAt: reservedUntil,
     });
-    await em.update(Spot, spots[0].id, {
-      state: SpotState.Reserved,
-      orderId: order.id,
-      reservedUntil,
-    });
+    await em.update(Spot, spotId, { state: SpotState.Reserved, orderId: order.id, reservedUntil });
     await em.update(Participant, participant.id, {
       orderId: order.id,
       materialsStatus: MaterialsStatus.Submitted,
@@ -326,7 +307,39 @@ export class CheckoutService {
   }
 }
 
-function productName(role: Role, project: Project): string {
+/**
+ * Locks the first free spot of a role (SKIP LOCKED, so concurrent buyers of the last spot get one order and a
+ * sold-out answer) and works out the hold times. The caller reserves it for its order.
+ */
+export async function lockFreeSpot(
+  em: EntityManager,
+  roleId: string,
+  now: Date,
+): Promise<{ spotId: string; stripeExpiresAt: Date; reservedUntil: Date }> {
+  const spots: { id: string }[] = await em.query(
+    `SELECT "id" FROM "spots"
+      WHERE "role_id" = $1 AND "state" = 'available'
+      ORDER BY "spot_number"
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED`,
+    [roleId],
+  );
+  if (!spots.length) {
+    throw new ConflictException({
+      error: 'sold_out',
+      message: 'Someone just took the last spot for this role.',
+    });
+  }
+  const stripeExpiresAt = new Date(
+    now.getTime() + RESERVATION_TTL_MINUTES * 60_000 + CHECKOUT_CREATE_GRACE_SECONDS * 1000,
+  );
+  const reservedUntil = new Date(
+    stripeExpiresAt.getTime() + RESERVATION_WEBHOOK_GRACE_SECONDS * 1000,
+  );
+  return { spotId: spots[0].id, stripeExpiresAt, reservedUntil };
+}
+
+export function productName(role: Role, project: Project): string {
   return project.title ? `${role.name} in ${project.title}` : role.name;
 }
 

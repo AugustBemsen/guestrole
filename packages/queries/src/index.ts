@@ -17,3 +17,4 @@ export * from './materials';
 export * from './updates';
 export * from './earnings';
 export * from './settings';
+export * from './gifts';

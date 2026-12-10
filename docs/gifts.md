@@ -1,0 +1,61 @@
+# Mystery gifts: purchase (GR-29)
+
+A buyer pays for a spot on behalf of someone else. The buyer never uploads materials. The recipient claims the
+gift through a private link, verifies their own email, consents and uploads their own photos (GR-30). Gifting is
+off until `GIFTS_ENABLED=true`.
+
+## Flow
+
+1. F03 shows "Gift this role" when `giftable` is true (GIFTS_ENABLED and the role can be bought).
+2. F05 gift form: buyer name and email, recipient name, optional recipient email, optional message (300
+   characters), and the acknowledgment checkbox. The form generates `checkoutKey` (a UUID) once.
+3. `POST /api/gifts/checkout` reserves a spot exactly like the fan checkout (same lock order, same 30-minute
+   hold) and returns the Stripe Checkout URL. The same key again returns the open session (double submit, back
+   button). A key whose session ended releases that spot and starts again.
+4. Cancel on Stripe returns to `…/roles/{roleId}/gift?cancelled=1&k={checkoutKey}`; the page calls
+   `POST /api/gifts/checkout/cancel` to release the spot.
+5. The webhook (`checkout.session.completed`) sells the spot, starts the 30-day claim window
+   (`GIFT_CLAIM_TTL_DAYS`) and creates the recipient's participant with no email and no materials. The buyer
+   gets G01, not F01.
+6. Success page (F06) `GET /api/orders/:id/status?t=…` returns `gift.claimUrl` to copy and share. The management
+   link only goes out by email (G01).
+7. F07 `GET /api/gifts/manage/:token` shows the buyer what they bought: role, project, creator, recipient name,
+   message, claim state and deadline, whether materials are complete, payment state. It never shows the
+   recipient's email, photos or cast page. "Resend email" (`POST …/resend`) sends G01 again at most once an hour.
+
+A late payment whose spot was gone, and a cancelled project, refund the buyer the same way as a fan order
+(`refunds` table, X05/X07/X09 go to the buyer's email).
+
+## Links
+
+`/claim/{token}` (recipient) and `/gift/manage/{token}` (buyer) are HMAC-SHA256 tokens over the purpose, gift ID
+and `gifts.token_version`, keyed by `GIFT_TOKEN_SECRET` (`gifts/gift-tokens.ts`). The database stores only SHA-256
+hashes, yet the server can show the links again (F06, F07, G01 resend). The two purposes give unrelated tokens, so a
+claim link never opens F07. Bumping `token_version` (admin reissue, GR-32) kills both links. Rotating
+`GIFT_TOKEN_SECRET` kills every gift link.
+
+Neither link works before the payment is confirmed; F07 answers 404 `link_invalid` for an unpaid, expired or
+failed order.
+
+## Claim status
+
+`unclaimed` → `claimed` (GR-30) or `declined` (GR-30) or `revoked` (admin, GR-32). The API reports `expired` once
+an unclaimed gift is past `claim_expires_at`; the expiry job (GR-31) writes it.
+
+## Errors
+
+| Code                     | Status | When                                                    |
+| ------------------------ | ------ | ------------------------------------------------------- |
+| `gifts_disabled`         | 404    | `GIFTS_ENABLED` is off                                  |
+| `role_unavailable`       | 404    | Unknown role                                            |
+| `sold_out`               | 409    | No free spot                                            |
+| `project_closed`         | 409    | Casting is not open                                     |
+| `already_paid`           | 409    | The same checkout key was already paid (with `orderId`) |
+| `payment_processing`     | 409    | Stripe completed the session; the webhook is on its way |
+| `payment_provider_error` | 502    | Stripe failed; the spot is released, retry              |
+| `link_invalid`           | 404    | Unknown or not yet live management token                |
+| `gift_not_active`        | 409    | Resend on a refunded or disputed gift                   |
+
+## Rate limits
+
+Checkout and cancel: 20 per hour per IP. F07: 60 per minute. Resend: 5 per hour per IP, plus once an hour per gift.

@@ -368,6 +368,33 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > G01 renders 1`] = `
+{
+  "subject": "Your mystery gift is ready",
+  "text": "GUESTROLE
+
+
+YOUR MYSTERY GIFT IS READY
+
+You’ve purchased Getaway Driver in The Midnight Heist as a mystery gift for Sam. Send them the gift link yourself, by message or email:
+
+https://guestrole.test/claim/sample
+
+The link works until 8 January 2027. It doesn’t reveal the role: they’ll find out when the video is released.
+
+Keep your private management link safe: it shows whether your gift was claimed and lets you copy the gift link again. Don’t share it with the recipient.
+
+Receipt: order GR-7F3A2C, $25.00. View receipt https://guestrole.test/order/o1/status?t=sample
+
+Manage gift https://guestrole.test/gift/manage/sample
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > G03 renders 1`] = `
 {
   "subject": "Your mystery gift is waiting",

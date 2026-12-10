@@ -687,3 +687,53 @@ export function GiftExpired(data: PolicyNoticeData) {
     />
   );
 }
+
+export interface GiftReadyData {
+  /** The buyer chose the role: they may see it. Never sent to the recipient. */
+  role: string;
+  project: string;
+  recipientName: string;
+  /** The link the buyer shares with the recipient (`/claim/{token}`). */
+  claimUrl: string;
+  /** The buyer's private management page (`/gift/manage/{token}`, F07). */
+  manageUrl: string;
+  /** Formatted date the claim link stops working. */
+  claimBy: string;
+  orderRef: string;
+  amountCents: number;
+  currency: string;
+  /** Order status page with the receipt. */
+  receiptUrl: string;
+  brand?: EmailBrand;
+}
+/** G01: to the gift buyer once the payment is verified (GR-29), and again on request from F07. */
+export function GiftReady(d: GiftReadyData) {
+  return (
+    <ActionLayout
+      preview={`Your mystery gift for ${d.recipientName} in ${d.project} is ready.`}
+      heading="Your mystery gift is ready"
+      brand={d.brand}
+      action={{ label: 'Manage gift', url: d.manageUrl }}
+    >
+      <P>
+        You’ve purchased {d.role} in {d.project} as a mystery gift for {d.recipientName}. Send them
+        the gift link yourself, by message or email:
+      </P>
+      <P>
+        <Link href={d.claimUrl}>{d.claimUrl}</Link>
+      </P>
+      <P>
+        The link works until {d.claimBy}. It doesn’t reveal the role: they’ll find out when the
+        video is released.
+      </P>
+      <P>
+        Keep your private management link safe: it shows whether your gift was claimed and lets you
+        copy the gift link again. Don’t share it with the recipient.
+      </P>
+      <P>
+        Receipt: order {d.orderRef}, {formatMoney(d.amountCents, d.currency)}.{' '}
+        <Link href={d.receiptUrl}>View receipt</Link>
+      </P>
+    </ActionLayout>
+  );
+}

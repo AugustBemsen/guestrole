@@ -14,7 +14,7 @@ export const ProjectEvent = {
 export type ProjectEvent = (typeof ProjectEvent)[keyof typeof ProjectEvent];
 
 export const OrderEvent = {
-  /** Verified payment: F01 to the fan, C-E06 (sold) to the creator. */
+  /** Verified payment: F01 to the fan (G01 to a gift buyer), C-E06 (sold) to the creator. */
   Paid: 'order.paid',
   /** Checkout completed with a delayed payment method: F02. */
   PaymentProcessing: 'order.payment_processing',
@@ -26,6 +26,8 @@ export const OrderEvent = {
   RefundInitiated: 'order.refund_initiated',
   /** Refund confirmed by Stripe (charge.refunded): X08. */
   RefundConfirmed: 'order.refund_confirmed',
+  /** The buyer asked F07 to email the gift links again: G01 (GR-29). */
+  GiftLinksResent: 'order.gift_links_resent',
   /** Refund refused by Stripe or out of retries: X09 to the buyer and an admin alert (GR-27). */
   RefundFailed: 'order.refund_failed',
 } as const;

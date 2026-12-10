@@ -174,10 +174,16 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TYPE "public"."gift_claim_status" AS ENUM('unclaimed', 'claimed', 'expired', 'declined', 'revoked')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "gifts" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "order_id" uuid NOT NULL, "claim_token_hash" character varying(64), "claim_expires_at" TIMESTAMP WITH TIME ZONE, "recipient_email" character varying(320), "recipient_name" character varying(120), "message" text, "claim_status" "public"."gift_claim_status" NOT NULL DEFAULT 'unclaimed', "buyer_token_hash" character varying(64), CONSTRAINT "REL_bb2fe1e0d5e70c1ae1eb1879c0" UNIQUE ("order_id"), CONSTRAINT "PK_54242922934e1f322861d116af7" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "gifts" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "order_id" uuid NOT NULL, "claim_token_hash" character varying(64), "claim_expires_at" TIMESTAMP WITH TIME ZONE, "recipient_email" character varying(320), "recipient_name" character varying(120), "message" text, "claim_status" "public"."gift_claim_status" NOT NULL DEFAULT 'unclaimed', "buyer_token_hash" character varying(64), "token_version" integer NOT NULL DEFAULT '0', "checkout_key" uuid, "acknowledged_at" TIMESTAMP WITH TIME ZONE, "last_resent_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_bb2fe1e0d5e70c1ae1eb1879c0" UNIQUE ("order_id"), CONSTRAINT "PK_54242922934e1f322861d116af7" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_30be6a5da6c8f27317916d2df6" ON "gifts" ("claim_token_hash") WHERE "claim_token_hash" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_92b11c8dba7b8a70735edc36b7" ON "gifts" ("buyer_token_hash") WHERE "buyer_token_hash" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_7f76a6923fa7c09c6e72cd3156" ON "gifts" ("checkout_key") WHERE "checkout_key" IS NOT NULL`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'revoked', 'deleted')`,
@@ -464,6 +470,8 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_441126f2e49a2ebf871331779f"`);
     await queryRunner.query(`DROP TABLE "materials"`);
     await queryRunner.query(`DROP TYPE "public"."material_access_state"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_7f76a6923fa7c09c6e72cd3156"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_92b11c8dba7b8a70735edc36b7"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_30be6a5da6c8f27317916d2df6"`);
     await queryRunner.query(`DROP TABLE "gifts"`);
     await queryRunner.query(`DROP TYPE "public"."gift_claim_status"`);

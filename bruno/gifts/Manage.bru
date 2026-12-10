@@ -1,0 +1,23 @@
+meta {
+  name: Manage gift
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/gifts/manage/{{giftManageToken}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("shows the buyer's gift, never the recipient's details", function () {
+    expect(res.status).to.be.oneOf([200, 404]);
+    if (res.status === 200) {
+      expect(res.body).to.include.keys("orderRef", "role", "claimStatus", "claimUrl", "payment", "resendAvailableAt");
+      expect(res.body).to.not.have.property("recipientEmail");
+    } else {
+      expect(res.body.error).to.equal("link_invalid");
+    }
+  });
+}

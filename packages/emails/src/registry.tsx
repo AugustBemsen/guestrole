@@ -38,6 +38,8 @@ import {
   type CastConfirmedData,
   DelayOptions,
   GiftExpired,
+  GiftReady,
+  type GiftReadyData,
   GiftWaiting,
   IssueReceived,
   IssueResolved,
@@ -117,6 +119,7 @@ export interface EmailTemplateData {
   X02: PolicyNoticeData;
   X03: PolicyNoticeData;
   X04: PolicyNoticeData;
+  G01: GiftReadyData;
   G03: PolicyNoticeData;
   G05: PolicyNoticeData;
 }
@@ -255,6 +258,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: IssueReceived,
   },
   X04: { version: 1, subject: () => 'Resolution of your casting issue', component: IssueResolved },
+  G01: { version: 1, subject: () => 'Your mystery gift is ready', component: GiftReady },
   G03: { version: 1, subject: () => 'Your mystery gift is waiting', component: GiftWaiting },
   G05: { version: 1, subject: () => 'Your gift link has expired', component: GiftExpired },
 };

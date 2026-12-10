@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { ActionTokenPurpose, PaymentStatus, RefundStatus } from '@guestrole/shared';
 import { DataSource, type EntityManager, In } from 'typeorm';
@@ -8,6 +8,14 @@ import { Project } from '../projects/entities/project.entity';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Order } from '../orders/entities/order.entity';
 import { Refund } from './entities/refund.entity';
+import { EMAIL_CONFIG, type EmailConfig } from '../emails/email.config';
+import { Gift } from '../gifts/entities/gift.entity';
+import {
+  claimPath,
+  GIFT_TOKENS_CONFIG,
+  type GiftTokensConfig,
+  giftToken,
+} from '../gifts/gift-tokens';
 
 /** What F06 shows. */
 export type OrderViewStatus = 'pending' | 'paid' | 'failed' | 'refunding' | 'refunded' | 'disputed';
@@ -25,6 +33,15 @@ export interface OrderStatusView {
   amountCents: number;
   currency: string;
   castingPath: string;
+  /**
+   * A mystery gift (GR-29): F06 shows the claim link to copy and share once the payment is confirmed. The
+   * management link only goes out by email (G01, Q17 default).
+   */
+  gift: {
+    recipientName: string | null;
+    claimUrl: string | null;
+    claimExpiresAt: string | null;
+  } | null;
 }
 
 export const orderRef = (orderId: string) => orderId.slice(0, 8).toUpperCase();
@@ -58,6 +75,8 @@ export class OrderStatusService {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly tokens: ActionTokensService,
+    @Inject(GIFT_TOKENS_CONFIG) private readonly giftTokens: GiftTokensConfig,
+    @Inject(EMAIL_CONFIG) private readonly emailConfig: EmailConfig,
   ) {}
 
   async view(orderId: string, token: string | undefined): Promise<OrderStatusView> {
@@ -66,17 +85,18 @@ export class OrderStatusService {
     const order = await this.db.getRepository(Order).findOneBy({ id: orderId });
     if (!order) throw new NotFoundException('Order not found');
     const s = order.roleSnapshot;
+    const status = viewStatus(
+      order,
+      await this.db.getRepository(Refund).existsBy({
+        orderId: order.id,
+        status: In([RefundStatus.Pending, RefundStatus.Requested]),
+      }),
+    );
     return {
       castingPath: await castingPath(this.db.manager, s.projectId, s.roleId),
       orderId: order.id,
       orderRef: orderRef(order.id),
-      status: viewStatus(
-        order,
-        await this.db.getRepository(Refund).existsBy({
-          orderId: order.id,
-          status: In([RefundStatus.Pending, RefundStatus.Requested]),
-        }),
-      ),
+      status,
       role: s.name,
       project: s.projectTitle,
       creator: s.creatorDisplayName,
@@ -84,6 +104,32 @@ export class OrderStatusService {
       releaseEstimate: s.releaseEstimate,
       amountCents: order.grossCents,
       currency: order.currency,
+      gift: order.isGift ? await this.giftView(order.id, status) : null,
+    };
+  }
+
+  private async giftView(
+    orderId: string,
+    status: OrderViewStatus,
+  ): Promise<OrderStatusView['gift']> {
+    const gift = await this.db
+      .getRepository(Gift)
+      .createQueryBuilder('g')
+      .addSelect('g.recipientName')
+      .where('g.orderId = :orderId', { orderId })
+      .getOne();
+    if (!gift) return null;
+    const live =
+      status === 'paid' &&
+      gift.claimStatus === 'unclaimed' &&
+      !!gift.claimExpiresAt &&
+      gift.claimExpiresAt > new Date();
+    return {
+      recipientName: gift.recipientName,
+      claimUrl: live
+        ? `${this.emailConfig.webUrl}${claimPath(giftToken(this.giftTokens, 'claim', gift.id, gift.tokenVersion))}`
+        : null,
+      claimExpiresAt: gift.claimExpiresAt?.toISOString() ?? null,
     };
   }
 }

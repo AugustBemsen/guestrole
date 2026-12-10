@@ -37,6 +37,27 @@ export class Gift extends CoreEntity {
   })
   claimStatus!: GiftClaimStatus;
 
+  @Index({ unique: true, where: '"buyer_token_hash" IS NOT NULL' })
   @Column({ type: 'varchar', length: 64, nullable: true, select: false })
   buyerTokenHash!: string | null;
+
+  /** Bumped when an admin reissues the links (GR-32); part of the token derivation (gift-tokens.ts). */
+  @Column({ type: 'int', default: 0 })
+  tokenVersion!: number;
+
+  /**
+   * Client-generated UUID of the F05 gift form submission: a double submit or a return from Stripe reuses the
+   * same order instead of reserving a second spot. Also the credential for cancelling that pending checkout.
+   */
+  @Index({ unique: true, where: '"checkout_key" IS NOT NULL' })
+  @Column({ type: 'uuid', nullable: true, select: false })
+  checkoutKey!: string | null;
+
+  /** The buyer ticked the acknowledgment on F05 (recipient verifies, consents, uploads; role stays secret). */
+  @Column({ type: 'timestamptz', nullable: true })
+  acknowledgedAt!: Date | null;
+
+  /** Last G01 resend from the management page (one per GIFT_RESEND_WINDOW_SECONDS). */
+  @Column({ type: 'timestamptz', nullable: true })
+  lastResentAt!: Date | null;
 }

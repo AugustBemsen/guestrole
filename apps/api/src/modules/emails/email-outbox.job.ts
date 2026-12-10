@@ -18,6 +18,14 @@ import { Participant } from '../orders/entities/participant.entity';
 import { castingPagePath } from '../creators/slug';
 import { castPath } from '../participant-access/cast-link.service';
 import { EMAIL_CONFIG, type EmailConfig } from './email.config';
+import { Gift } from '../gifts/entities/gift.entity';
+import {
+  claimPath,
+  GIFT_TOKENS_CONFIG,
+  type GiftTokensConfig,
+  giftToken,
+  managePath,
+} from '../gifts/gift-tokens';
 import { EmailEvent } from './entities/email-event.entity';
 import { ReplacementRequest } from '../materials/entities/replacement-request.entity';
 import { slotsForRole } from '../participants/completeness';
@@ -56,6 +64,7 @@ export class EmailOutboxJob {
     [OrderEvent.RefundInitiated]: (event, em) => this.refundInitiated(event, em),
     [OrderEvent.RefundConfirmed]: (event, em) => this.refundConfirmed(event, em),
     [OrderEvent.RefundFailed]: (event, em) => this.refundFailed(event, em),
+    [OrderEvent.GiftLinksResent]: (event, em) => this.giftLinksResent(event, em),
     [ProjectEvent.EstimateChanged]: (event, em) => this.estimateChanged(event, em),
     [ParticipantEvent.MaterialsUpdated]: (event, em) => this.materialsUpdated(event, em),
     [ParticipantEvent.CastLinkRequested]: (event, em) => this.castLinkRequested(event, em),
@@ -75,6 +84,7 @@ export class EmailOutboxJob {
     private readonly emails: EmailService,
     private readonly tokens: ActionTokensService,
     @Inject(EMAIL_CONFIG) private readonly emailConfig: EmailConfig,
+    @Inject(GIFT_TOKENS_CONFIG) private readonly giftTokens: GiftTokensConfig,
   ) {}
 
   @Cron(CronExpression.EVERY_10_SECONDS, { name: 'email-outbox' })
@@ -235,6 +245,57 @@ export class EmailOutboxJob {
     }
   }
 
+  /** G01 to the gift buyer: the claim link to share, the private management link and the receipt. */
+  private async giftReady(em: EntityManager, order: Order, key: string, receiptUrl: string) {
+    const gift = await em
+      .getRepository(Gift)
+      .createQueryBuilder('g')
+      .addSelect('g.recipientName')
+      .where('g.orderId = :orderId', { orderId: order.id })
+      .getOne();
+    if (!gift || !gift.claimExpiresAt) return;
+    const s = order.roleSnapshot;
+    await this.emails.send({
+      template: 'G01',
+      to: order.buyerEmail,
+      idempotencyKey: key,
+      data: {
+        role: s.name,
+        project: s.projectTitle ?? 'the project',
+        recipientName: gift.recipientName ?? 'your recipient',
+        claimUrl: this.emails.webUrl(
+          claimPath(giftToken(this.giftTokens, 'claim', gift.id, gift.tokenVersion)),
+        ),
+        manageUrl: this.emails.webUrl(
+          managePath(giftToken(this.giftTokens, 'manage', gift.id, gift.tokenVersion)),
+        ),
+        claimBy: formatDay(gift.claimExpiresAt),
+        orderRef: orderRef(order.id),
+        amountCents: order.grossCents,
+        currency: order.currency,
+        receiptUrl,
+        brand: { creatorName: s.creatorDisplayName },
+      },
+    });
+  }
+
+  /** F07 "Resend email" (GR-29): G01 again, one per request (the service limits how often). */
+  private async giftLinksResent(event: DomainEvent, em: EntityManager) {
+    const order = await this.order(em, event.aggregateId);
+    if (!order?.isGift) return;
+    const { token } = await this.tokens.issue(
+      ActionTokenPurpose.OrderView,
+      order.id,
+      ORDER_VIEW_TTL_SECONDS,
+    );
+    await this.giftReady(
+      em,
+      order,
+      `order:${order.id}:G01:resend:${event.id}`,
+      this.emails.webUrl(`/order/${order.id}/status?t=${encodeURIComponent(token)}`),
+    );
+  }
+
   private order(em: EntityManager, id: string) {
     return em
       .getRepository(Order)
@@ -249,24 +310,32 @@ export class EmailOutboxJob {
     const order = await this.order(em, event.aggregateId);
     if (!order) return;
     const s = order.roleSnapshot;
+    // Outside the event's transaction, like cast links: the emailed link must survive a rollback.
     const { token } = await this.tokens.issue(
       ActionTokenPurpose.OrderView,
       order.id,
       ORDER_VIEW_TTL_SECONDS,
-      em,
     );
-    await this.emails.send({
-      template: 'F01',
-      to: order.buyerEmail,
-      idempotencyKey: `order:${order.id}:F01`,
-      data: {
-        role: s.name,
-        project: s.projectTitle ?? 'the project',
-        orderRef: orderRef(order.id),
-        passUrl: this.emails.webUrl(`/order/${order.id}/status?t=${encodeURIComponent(token)}`),
-        castUrl: this.emails.webUrl(await this.castLinkFor(em, order)),
-      },
-    });
+    const receiptUrl = this.emails.webUrl(
+      `/order/${order.id}/status?t=${encodeURIComponent(token)}`,
+    );
+    if (order.isGift) {
+      // A gift buyer is not in the cast: G01 with the claim and management links instead of F01.
+      await this.giftReady(em, order, `order:${order.id}:G01`, receiptUrl);
+    } else {
+      await this.emails.send({
+        template: 'F01',
+        to: order.buyerEmail,
+        idempotencyKey: `order:${order.id}:F01`,
+        data: {
+          role: s.name,
+          project: s.projectTitle ?? 'the project',
+          orderRef: orderRef(order.id),
+          passUrl: receiptUrl,
+          castUrl: this.emails.webUrl(await this.castLinkFor(em, order)),
+        },
+      });
+    }
 
     const creatorEmail = await this.creatorEmail(em, s.projectId);
     if (creatorEmail) {
