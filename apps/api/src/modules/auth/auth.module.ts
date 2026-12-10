@@ -41,6 +41,6 @@ const config = authConfigFromEnv();
     AuthService,
     CreatorAuthGuard,
   ],
-  exports: [AuthService, CreatorAuthGuard],
+  exports: [AUTH_CONFIG, AuthService, CreatorAuthGuard],
 })
 export class AuthModule {}

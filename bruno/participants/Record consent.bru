@@ -1,0 +1,33 @@
+meta {
+  name: Record consent
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/participants/me/consent
+  body: json
+  auth: none
+}
+
+headers {
+  X-Participant-Token: {{participantToken}}
+}
+
+body:json {
+  {
+    "age18Plus": true,
+    "likeness": true,
+    "aiDisclosure": true,
+    "refundPolicy": true
+  }
+}
+
+tests {
+  test("records consent, or lists the missing boxes", function () {
+    // 422 lists missing boxes (training or voice when the role asks for them).
+    expect(res.status).to.be.oneOf([200, 401, 422]);
+    if (res.status === 200) expect(res.body.consent.age18Plus).to.equal(true);
+    if (res.status === 422) expect(res.body.missing).to.be.an("array");
+  });
+}

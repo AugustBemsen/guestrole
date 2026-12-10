@@ -9,3 +9,5 @@ export const AUTH_QUERY_KEY = ['auth'] as const;
 export const ME_QUERY_KEY = ['auth', 'me'] as const;
 
 export const STRIPE_CONNECT_QUERY_KEY = ['stripe', 'connect'] as const;
+
+export const PARTICIPANT_DRAFT_QUERY_KEY = ['participants', 'me'] as const;

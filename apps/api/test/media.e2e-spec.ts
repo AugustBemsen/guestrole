@@ -47,7 +47,7 @@ describe('private media storage (e2e)', () => {
     return { participant, token, creator };
   }
 
-  async function upload(token: string, body: Buffer, mime: string, slot = 'photo_front') {
+  async function upload(token: string, body: Buffer, mime: string, slot = 'photo_selfie') {
     const server = app.getHttpServer();
     const res = await request(server)
       .post('/api/materials/uploads')
@@ -156,17 +156,17 @@ describe('private media storage (e2e)', () => {
     await request(server)
       .post('/api/materials/uploads')
       .set('X-Participant-Token', token)
-      .send({ slot: 'photo_front', mime: 'application/pdf', sizeBytes: 100 })
+      .send({ slot: 'photo_selfie', mime: 'application/pdf', sizeBytes: 100 })
       .expect(422);
     await request(server)
       .post('/api/materials/uploads')
       .set('X-Participant-Token', token)
-      .send({ slot: 'photo_front', mime: 'image/jpeg', sizeBytes: 15 * 1024 * 1024 + 1 })
+      .send({ slot: 'photo_selfie', mime: 'image/jpeg', sizeBytes: 15 * 1024 * 1024 + 1 })
       .expect(422);
     await request(server)
       .post('/api/materials/uploads')
       .set('X-Participant-Token', 'not-a-token')
-      .send({ slot: 'photo_front', mime: 'image/jpeg', sizeBytes: 100 })
+      .send({ slot: 'photo_selfie', mime: 'image/jpeg', sizeBytes: 100 })
       .expect(401);
 
     const id = await upload(token, jpeg, 'image/jpeg');

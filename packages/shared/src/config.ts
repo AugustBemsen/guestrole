@@ -55,3 +55,35 @@ export const RESET_PASSWORD_TTL_SECONDS = 3600;
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 3600;
 export const VERIFY_RESEND_MAX_PER_HOUR = 3;
+
+/** Fan participant drafts (GR-13): the draft link and cookie last 2 hours. */
+export const PARTICIPANT_DRAFT_TTL_SECONDS = 2 * 3600;
+
+/** Versions of the fan consent text and of the Refunds policy (W07) the fan accepts. */
+export const CONSENT_VERSION = '2026-12';
+export const REFUND_POLICY_VERSION = '2026-12';
+
+/** A material slot a participant fills. */
+export interface MaterialSlot {
+  slot: string;
+  label: string;
+  kind: MediaKind;
+  required: boolean;
+}
+
+/**
+ * Standard photo slots on F04. Only the selfie is required (team decision, 9 Dec); the
+ * other angles are optional and help the creator. Labels are placeholders until Figma copy.
+ */
+export const STANDARD_PHOTO_SLOTS: readonly MaterialSlot[] = [
+  { slot: 'photo_selfie', label: 'Selfie, face straight on', kind: 'photo', required: true },
+  { slot: 'photo_left', label: 'Face, left profile', kind: 'photo', required: false },
+  { slot: 'photo_right', label: 'Face, right profile', kind: 'photo', required: false },
+  {
+    slot: 'photo_three_quarter',
+    label: 'Face, three-quarter angle',
+    kind: 'photo',
+    required: false,
+  },
+  { slot: 'photo_full_body', label: 'Full body, standing', kind: 'photo', required: false },
+];
