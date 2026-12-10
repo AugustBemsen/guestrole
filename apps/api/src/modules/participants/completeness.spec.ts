@@ -37,7 +37,14 @@ describe('slotsForRole (GR-13)', () => {
       ],
     });
     expect(slots.slice(5)).toEqual([
-      { slot: 'voice_line', label: 'Say your line', kind: 'voice', required: true },
+      {
+        slot: 'voice_line',
+        label: 'Say your line',
+        kind: 'voice',
+        required: true,
+        prompt: null,
+        maxSeconds: 60,
+      },
       { slot: 'costume', label: 'Your costume', kind: 'photo', required: false },
     ]);
   });
@@ -115,5 +122,51 @@ describe('checkCompleteness', () => {
         requirements,
       }),
     ).toEqual({ complete: true, missingSlots: [], missingConsents: [] });
+  });
+});
+
+describe('voice slots (GR-38)', () => {
+  const role = (extra: Record<string, unknown>) => ({
+    extras: [{ slot: 'voice_a', label: 'Line', kind: 'voice', required: false, ...extra }],
+  });
+
+  it('reads stored settings defensively', () => {
+    const voiceOf = (extra: Record<string, unknown>) =>
+      slotsForRole(role(extra)).find((s) => s.slot === 'voice_a')!;
+    expect(voiceOf({})).toMatchObject({ prompt: null, maxSeconds: 60 });
+    expect(voiceOf({ maxSeconds: 30, prompt: 'Hi' })).toMatchObject({
+      prompt: 'Hi',
+      maxSeconds: 30,
+    });
+    for (const bad of [0, -5, 301, 1.5, '30', null, Infinity]) {
+      expect(voiceOf({ maxSeconds: bad }).maxSeconds).toBe(60);
+    }
+    expect(voiceOf({ prompt: 'x'.repeat(1000) }).prompt).toHaveLength(300);
+  });
+
+  it('needs voice consent once an optional recording is given', () => {
+    const slots = slotsForRole(role({}));
+    const requirements = consentRequirements(slots, {});
+    expect(requirements.voice).toBe(false);
+    const consent = {
+      age18Plus: true,
+      likeness: true,
+      aiDisclosure: true,
+      training: false,
+      voice: false,
+      refundPolicy: true,
+    };
+    const base = { slots, consent, requirements };
+    expect(checkCompleteness({ ...base, filledSlots: ['photo_selfie'] }).complete).toBe(true);
+    expect(
+      checkCompleteness({ ...base, filledSlots: ['photo_selfie', 'voice_a'] }).missingConsents,
+    ).toEqual(['voice']);
+    expect(
+      checkCompleteness({
+        ...base,
+        consent: { ...consent, voice: true },
+        filledSlots: ['photo_selfie', 'voice_a'],
+      }).complete,
+    ).toBe(true);
   });
 });

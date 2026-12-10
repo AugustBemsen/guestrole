@@ -88,9 +88,15 @@ export class StorageService {
     return getSignedUrl(this.client, command, { expiresIn: ttlSeconds });
   }
 
-  /** Presigned GET shown inline (thumbnails in Studio). */
-  signView(bucket: Bucket, key: string, ttlSeconds: number): Promise<string> {
-    const command = new GetObjectCommand({ Bucket: this.bucketName(bucket), Key: key });
+  /** Presigned GET shown inline (thumbnails in Studio). `contentType` pins the served type (GR-38 voice playback), whatever the object was stored with. */
+  signView(bucket: Bucket, key: string, ttlSeconds: number, contentType?: string): Promise<string> {
+    const command = new GetObjectCommand({
+      Bucket: this.bucketName(bucket),
+      Key: key,
+      ...(contentType
+        ? { ResponseContentType: contentType, ResponseContentDisposition: 'inline' }
+        : {}),
+    });
     return getSignedUrl(this.client, command, { expiresIn: ttlSeconds });
   }
 

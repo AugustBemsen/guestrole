@@ -87,7 +87,17 @@ export const MEDIA_RULES = {
     maxBytes: 15 * 1024 * 1024,
   },
   voice: {
-    mimes: ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/vnd.wave'],
+    // mp3, m4a and wav uploads, plus what browsers record with MediaRecorder (webm and ogg Opus, Safari mp4).
+    mimes: [
+      'audio/mpeg',
+      'audio/mp4',
+      'audio/x-m4a',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/vnd.wave',
+      'audio/webm',
+      'audio/ogg',
+    ],
     maxBytes: 25 * 1024 * 1024,
   },
 } as const;
@@ -174,7 +184,18 @@ export interface MaterialSlot {
   label: string;
   kind: MediaKind;
   required: boolean;
+  /** Voice slots (GR-38): what to say, shown on F04. Null when the creator gave none. */
+  prompt?: string | null;
+  /** Voice slots (GR-38): longest recording accepted, in seconds. */
+  maxSeconds?: number;
 }
+
+/** Voice recordings (GR-38): the creator picks a limit per slot, 60 seconds unless they say otherwise. */
+export const VOICE_DEFAULT_MAX_SECONDS = 60;
+export const VOICE_MAX_SECONDS_LIMIT = 300;
+/** Shorter than this is treated as an empty or accidental recording. */
+export const VOICE_MIN_SECONDS = 1;
+export const VOICE_PROMPT_MAX_LENGTH = 300;
 
 /**
  * Standard photo slots on F04. Only the selfie is required (team decision, 9 Dec); the

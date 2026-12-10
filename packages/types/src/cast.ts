@@ -52,6 +52,9 @@ export interface CastMaterialSlot {
   label: string;
   kind: string;
   required: boolean;
+  /** Voice slots (GR-38): what to say and the longest recording accepted, in seconds. */
+  prompt?: string | null;
+  maxSeconds?: number;
   material: {
     id: string;
     version: number;

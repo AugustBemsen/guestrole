@@ -38,6 +38,10 @@ export class Material extends BaseEntity {
   @Column({ type: 'int' })
   sizeBytes!: number;
 
+  /** Voice recordings (GR-38): length read from the file at confirm. Null for photos. */
+  @Column({ type: 'int', nullable: true })
+  durationMs!: number | null;
+
   @Column({ type: 'int', default: 1 })
   version!: number;
 
