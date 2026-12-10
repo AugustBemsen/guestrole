@@ -56,13 +56,16 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_domain_events_unprocessed" ON "domain_events" ("created_at") WHERE "processed_at" IS NULL`,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."email_status" AS ENUM('queued', 'sent', 'failed')`,
+      `CREATE TYPE "public"."email_status" AS ENUM('queued', 'sent', 'failed', 'delivered', 'bounced', 'complained')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "email_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "idempotency_key" character varying(200) NOT NULL, "template" character varying(60) NOT NULL, "recipient_hash" character varying(64) NOT NULL, "provider_message_id" character varying(255), "status" "public"."email_status" NOT NULL DEFAULT 'queued', "attempts" integer NOT NULL DEFAULT '0', CONSTRAINT "PK_2ab38c98c3ca9385eff428134c2" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "email_events" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "idempotency_key" character varying(200) NOT NULL, "template" character varying(60) NOT NULL, "template_version" integer NOT NULL DEFAULT '1', "recipient_hash" character varying(64) NOT NULL, "provider_message_id" character varying(255), "status" "public"."email_status" NOT NULL DEFAULT 'queued', "attempts" integer NOT NULL DEFAULT '0', "last_error" text, CONSTRAINT "PK_2ab38c98c3ca9385eff428134c2" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_1260671b391cc9ae9826e124fb" ON "email_events" ("idempotency_key") `,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_5849ab758066faf38326ae5f67" ON "email_events" ("provider_message_id") WHERE "provider_message_id" IS NOT NULL`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_dd2135cb553e454156b26e68ca" ON "email_events" ("status") `,
@@ -327,6 +330,7 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "projects"`);
     await queryRunner.query(`DROP TYPE "public"."project_status"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_dd2135cb553e454156b26e68ca"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_5849ab758066faf38326ae5f67"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_1260671b391cc9ae9826e124fb"`);
     await queryRunner.query(`DROP TABLE "email_events"`);
     await queryRunner.query(`DROP TYPE "public"."email_status"`);
