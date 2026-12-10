@@ -54,6 +54,29 @@ describe('ledger', () => {
     expect(ledgerLine(order({ refundStatus: 'failed' })).state).toBe('earning');
   });
 
+  it('an admin partial refund keeps the order earning, less the refunded part', () => {
+    for (const refundStatus of ['pending', 'requested', 'succeeded']) {
+      const l = ledgerLine(
+        order({
+          refundStatus,
+          refundReason: 'admin',
+          refundAmountCents: 500,
+          refundedCents: refundStatus === 'succeeded' ? 500 : 0,
+        }),
+      );
+      expect(l).toMatchObject({ state: 'earning', refundCents: 500, netCents: 2147 - 500 });
+      expect(identity(l)).toBe(l.netCents);
+    }
+    // A full admin refund, or a failed partial one, follows the usual rules.
+    expect(
+      ledgerLine(order({ refundStatus: 'pending', refundReason: 'admin', refundAmountCents: 2500 }))
+        .state,
+    ).toBe('refunding');
+    expect(
+      ledgerLine(order({ refundStatus: 'failed', refundReason: 'admin', refundAmountCents: 500 })),
+    ).toMatchObject({ state: 'earning', refundCents: 0, netCents: 2147 });
+  });
+
   it('disputes: the disputed amount is held out of net', () => {
     const l = ledgerLine(order({ paymentStatus: 'disputed' }));
     expect(l).toMatchObject({ state: 'disputed', disputeCents: 2500, netCents: 0 });

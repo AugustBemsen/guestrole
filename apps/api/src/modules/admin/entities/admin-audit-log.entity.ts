@@ -3,6 +3,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 
 /** Append-only log of admin actions. No updated_at: rows never change. */
 @Entity('admin_audit_log')
 @Index('IDX_admin_audit_log_target', ['targetType', 'targetId'])
+@Index('IDX_admin_audit_log_admin', ['adminUserId', 'createdAt'])
 export class AdminAuditLog {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -18,6 +19,10 @@ export class AdminAuditLog {
 
   @Column({ type: 'uuid' })
   targetId!: string;
+
+  /** Why the admin did it; required for every action, null for logged views. */
+  @Column({ type: 'text', nullable: true })
+  reason!: string | null;
 
   @Column({ type: 'jsonb', default: () => "'{}'" })
   details!: Record<string, unknown>;

@@ -820,3 +820,44 @@ export function GiftReadyForCast({ project, castUrl, brand }: GiftReadyForCastDa
     </ActionLayout>
   );
 }
+
+export interface GiftLinkReissuedData {
+  project: string;
+  /** The new claim link, or null once the gift is claimed (then only the management link changed). */
+  claimUrl: string | null;
+  manageUrl: string;
+  claimBy: string | null;
+  brand?: EmailBrand;
+}
+/** G10: to the buyer when support reissued the gift links (GR-32). The old links stop working. */
+export function GiftLinkReissued({
+  project,
+  claimUrl,
+  manageUrl,
+  claimBy,
+  brand,
+}: GiftLinkReissuedData) {
+  return (
+    <ActionLayout
+      preview={`New links for your gift in ${project}.`}
+      heading="Your replacement gift link"
+      brand={brand}
+      action={{ label: 'Manage gift', url: manageUrl }}
+    >
+      {claimUrl ? (
+        <>
+          <P>
+            Here is the new claim link for your gift in {project}. Share it with your recipient:
+          </P>
+          <P>
+            <Link href={claimUrl}>{claimUrl}</Link>
+          </P>
+          {claimBy ? <P>It works until {claimBy}.</P> : null}
+        </>
+      ) : (
+        <P>Here is your new private management link for your gift in {project}.</P>
+      )}
+      <P>The previous links are no longer valid. Keep the management link to yourself.</P>
+    </ActionLayout>
+  );
+}

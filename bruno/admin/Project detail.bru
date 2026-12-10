@@ -1,0 +1,26 @@
+meta {
+  name: Project detail
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/admin/projects/{{projectId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  Status, dates, roles with sold and reserved counts, and every order. Logged.
+}

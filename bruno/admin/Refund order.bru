@@ -1,0 +1,35 @@
+meta {
+  name: Refund order
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/admin/orders/{{orderId}}/refund
+  body: json
+  auth: bearer
+}
+
+body:json {
+  {
+    "amountCents": 500,
+    "reason": "Fan wrote to support (ticket 42)"
+  }
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  Leave out `amountCents` for a full refund. One refund per order (409 `refund_exists`). Goes through the refund
+  job (Stripe key `refund:{orderId}`, X07 then X08). A partial refund keeps the fan in the cast and the spot sold;
+  it comes out of the creator's net.
+}

@@ -61,4 +61,8 @@ export class Creator extends BaseEntity {
 
   @OneToMany('Project', 'creator')
   projects?: Project[];
+
+  /** An admin restricted the account (GR-32): no sign-in, no publishing. */
+  @Column({ type: 'timestamptz', nullable: true })
+  restrictedAt!: Date | null;
 }

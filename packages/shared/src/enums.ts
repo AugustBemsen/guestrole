@@ -127,6 +127,8 @@ export const RefundReason = {
   ProjectCancelled: 'project_cancelled',
   /** Paid after the spot was gone or after casting closed (GR-15). */
   LatePayment: 'late_payment',
+  /** An admin refunded the order, in full or in part (GR-32). */
+  Admin: 'admin',
 } as const;
 export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason];
 
@@ -171,3 +173,10 @@ export const PayoutRecordStatus = {
   Failed: 'failed',
 } as const;
 export type PayoutRecordStatus = (typeof PayoutRecordStatus)[keyof typeof PayoutRecordStatus];
+
+/** Who a login belongs to (GR-32). Admins are seeded by `pnpm admin:create`, never self-serve. */
+export const UserRole = {
+  Creator: 'creator',
+  Admin: 'admin',
+} as const;
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];

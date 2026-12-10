@@ -1,0 +1,25 @@
+meta {
+  name: Creator token gets 404
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/admin/search?q=anything
+  body: none
+  auth: bearer
+}
+
+params:query {
+  q: anything
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("the console does not exist for a creator", function () {
+    expect(res.status).to.equal(404);
+  });
+}

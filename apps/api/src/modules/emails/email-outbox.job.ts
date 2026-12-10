@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
   ActionTokenPurpose,
+  GiftClaimStatus,
   CAST_LINK_TTL_SECONDS,
   MATERIALS_NOTICE_WINDOW_SECONDS,
   ORDER_VIEW_TTL_SECONDS,
@@ -65,6 +66,7 @@ export class EmailOutboxJob {
     [OrderEvent.RefundConfirmed]: (event, em) => this.refundConfirmed(event, em),
     [OrderEvent.RefundFailed]: (event, em) => this.refundFailed(event, em),
     [OrderEvent.GiftLinksResent]: (event, em) => this.giftLinksResent(event, em),
+    [OrderEvent.GiftLinksReissued]: (event, em) => this.giftLinksReissued(event, em),
     [OrderEvent.GiftClaimed]: (event, em) => this.giftClaimed(event, em),
     [OrderEvent.GiftMaterialsSubmitted]: (event, em) => this.giftMaterialsSubmitted(event, em),
     [ProjectEvent.EstimateChanged]: (event, em) => this.estimateChanged(event, em),
@@ -296,6 +298,39 @@ export class EmailOutboxJob {
       `order:${order.id}:G01:resend:${event.id}`,
       this.emails.webUrl(`/order/${order.id}/status?t=${encodeURIComponent(token)}`),
     );
+  }
+
+  /**
+   * G10 to the buyer after support reissued the gift links (GR-32). Skipped when a later reissue superseded this
+   * one, since these links are already dead. The claim link goes out only while the gift can still be claimed.
+   */
+  private async giftLinksReissued(event: DomainEvent, em: EntityManager) {
+    const order = await this.order(em, event.aggregateId);
+    if (!order?.isGift) return;
+    const { version } = event.payload as { version: number };
+    const gift = await em.getRepository(Gift).findOneBy({ orderId: order.id });
+    if (!gift || gift.tokenVersion !== version) return;
+    const claimable =
+      gift.claimStatus === GiftClaimStatus.Unclaimed &&
+      !!gift.claimExpiresAt &&
+      gift.claimExpiresAt.getTime() > Date.now();
+    const s = order.roleSnapshot;
+    await this.emails.send({
+      template: 'G10',
+      to: order.buyerEmail,
+      idempotencyKey: `order:${order.id}:G10:${version}`,
+      data: {
+        project: s.projectTitle ?? 'the project',
+        claimUrl: claimable
+          ? this.emails.webUrl(claimPath(giftToken(this.giftTokens, 'claim', gift.id, version)))
+          : null,
+        manageUrl: this.emails.webUrl(
+          managePath(giftToken(this.giftTokens, 'manage', gift.id, version)),
+        ),
+        claimBy: claimable && gift.claimExpiresAt ? formatDay(gift.claimExpiresAt) : null,
+        brand: { creatorName: s.creatorDisplayName },
+      },
+    });
   }
 
   /** G02 to the buyer: the recipient verified their email and took the gift (GR-30). */

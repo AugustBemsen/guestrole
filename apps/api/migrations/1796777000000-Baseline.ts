@@ -17,7 +17,10 @@ export class Baseline1796777000000 implements MigrationInterface {
               FROM generate_series(1, 8)
         $$`);
     await queryRunner.query(
-      `CREATE TABLE "admin_audit_log" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "admin_user_id" uuid NOT NULL, "action" character varying(60) NOT NULL, "target_type" character varying(40) NOT NULL, "target_id" uuid NOT NULL, "details" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_9425be48a9c753f5753017c61b2" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "admin_audit_log" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "admin_user_id" uuid NOT NULL, "action" character varying(60) NOT NULL, "target_type" character varying(40) NOT NULL, "target_id" uuid NOT NULL, "reason" text, "details" jsonb NOT NULL DEFAULT '{}', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_9425be48a9c753f5753017c61b2" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_admin_audit_log_admin" ON "admin_audit_log" ("admin_user_id", "created_at") `,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_admin_audit_log_target" ON "admin_audit_log" ("target_type", "target_id") `,
@@ -34,14 +37,15 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(
       `CREATE INDEX "IDX_action_tokens_subject" ON "action_tokens" ("purpose", "subject_id") `,
     );
+    await queryRunner.query(`CREATE TYPE "public"."user_role" AS ENUM('creator', 'admin')`);
     await queryRunner.query(
-      `CREATE TABLE "users" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "email" character varying(320) NOT NULL, "password_hash" text NOT NULL, "email_verified_at" TIMESTAMP WITH TIME ZONE, "terms_version_accepted" character varying(20), "guidelines_version_accepted" character varying(20), "session_version" integer NOT NULL DEFAULT '0', "pending_email" character varying(320), "deletion_requested_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "CHK_users_email_lowercase" CHECK ("email" = lower("email")), CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "users" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "email" character varying(320) NOT NULL, "password_hash" text NOT NULL, "email_verified_at" TIMESTAMP WITH TIME ZONE, "terms_version_accepted" character varying(20), "guidelines_version_accepted" character varying(20), "session_version" integer NOT NULL DEFAULT '0', "role" "public"."user_role" NOT NULL DEFAULT 'creator', "pending_email" character varying(320), "deletion_requested_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "CHK_users_email_lowercase" CHECK ("email" = lower("email")), CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_97672ac88f789774dd47f7c8be" ON "users" ("email") `,
     );
     await queryRunner.query(
-      `CREATE TABLE "creators" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "user_id" uuid NOT NULL, "slug" character varying(40), "display_name" character varying(120) NOT NULL, "avatar_key" text, "bio" text, "links" jsonb NOT NULL DEFAULT '[]', "profile_completed_at" TIMESTAMP WITH TIME ZONE, "stripe_account_id" character varying(64), "stripe_ready" boolean NOT NULL DEFAULT false, "stripe_requirements_due" jsonb NOT NULL DEFAULT '[]', "stripe_requirements_emailed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_864c435572b9eccb3e6d9e3fb0" UNIQUE ("user_id"), CONSTRAINT "CHK_creators_slug_format" CHECK ("slug" ~ '^[a-z][a-z0-9-]{1,28}[a-z0-9]$'), CONSTRAINT "PK_b27dd693f7df17bbfc21f00166a" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "creators" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "user_id" uuid NOT NULL, "slug" character varying(40), "display_name" character varying(120) NOT NULL, "avatar_key" text, "bio" text, "links" jsonb NOT NULL DEFAULT '[]', "profile_completed_at" TIMESTAMP WITH TIME ZONE, "stripe_account_id" character varying(64), "stripe_ready" boolean NOT NULL DEFAULT false, "stripe_requirements_due" jsonb NOT NULL DEFAULT '[]', "stripe_requirements_emailed_at" TIMESTAMP WITH TIME ZONE, "restricted_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_864c435572b9eccb3e6d9e3fb0" UNIQUE ("user_id"), CONSTRAINT "CHK_creators_slug_format" CHECK ("slug" ~ '^[a-z][a-z0-9-]{1,28}[a-z0-9]$'), CONSTRAINT "PK_b27dd693f7df17bbfc21f00166a" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_5d0c29cb6412776aa03b3c4846" ON "creators" ("created_at") `,
@@ -255,7 +259,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE INDEX "IDX_9ea2ae42111f8eec6541292e66" ON "consents" ("participant_id") `,
     );
     await queryRunner.query(
-      `CREATE TYPE "public"."refund_reason" AS ENUM('project_cancelled', 'late_payment')`,
+      `CREATE TYPE "public"."refund_reason" AS ENUM('project_cancelled', 'late_payment', 'admin')`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."refund_status" AS ENUM('pending', 'requested', 'succeeded', 'failed')`,
@@ -539,11 +543,13 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "creators"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_97672ac88f789774dd47f7c8be"`);
     await queryRunner.query(`DROP TABLE "users"`);
+    await queryRunner.query(`DROP TYPE "public"."user_role"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_action_tokens_subject"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_63c57b92920a1b20a070137d9f"`);
     await queryRunner.query(`DROP TABLE "action_tokens"`);
     await queryRunner.query(`DROP TYPE "public"."action_token_purpose"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_admin_audit_log_target"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_admin_audit_log_admin"`);
     await queryRunner.query(`DROP TABLE "admin_audit_log"`);
     await queryRunner.query(`DROP FUNCTION gen_short_id()`);
   }

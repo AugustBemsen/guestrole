@@ -51,6 +51,7 @@ pnpm db:seed                 # demo creator, draft project and two roles (safe t
 pnpm db:migration:generate migrations/<Name>   # diff entities against the DB into apps/api/migrations
 pnpm api:test                # run the Bruno collection against the running API (pnpm dev)
 pnpm ledger:reconcile --project <id>  # compare a project's ledger with Stripe (read only; exit 1 on differences)
+ADMIN_PASSWORD=… pnpm admin:create --email <email>  # create an admin (or set a new password); see docs/admin.md
 pnpm format | format:check
 ```
 

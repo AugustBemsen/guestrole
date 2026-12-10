@@ -1,3 +1,4 @@
+import { UserRole } from '@guestrole/shared';
 import { Check, Column, Entity, Index } from 'typeorm';
 import { CoreEntity } from '../../../common/core.entity';
 
@@ -29,6 +30,15 @@ export class User extends CoreEntity {
   /** Bumped to revoke every session (password reset, logout everywhere). */
   @Column({ type: 'int', default: 0 })
   sessionVersion!: number;
+
+  /** `admin` logins have no creator profile and use the admin console only (GR-32). */
+  @Column({
+    type: 'enum',
+    enum: Object.values(UserRole),
+    enumName: 'user_role',
+    default: UserRole.Creator,
+  })
+  role!: UserRole;
 
   /** A new login email waiting for its confirmation link (C11). Lowercased. */
   @Column({ type: 'varchar', length: 320, nullable: true, select: false })

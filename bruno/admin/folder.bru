@@ -1,0 +1,14 @@
+meta {
+  name: Admin
+  seq: 22
+}
+
+docs {
+  Admin console API (GR-32). Admins are separate accounts made with `pnpm admin:create --email …` (password from
+  ADMIN_PASSWORD or stdin). Sign in with **Admin sign in**; it stores `adminToken` (the console itself uses the
+  httpOnly `gr_admin` cookie, Path /api/admin, SameSite Strict, 12 hours, no refresh).
+
+  Every route except sign-in answers **404** to anyone who is not a signed-in admin, creators included. Views of
+  personal data are logged (`view.*`). Every action takes a `reason` (5 to 1000 characters) and writes one row to
+  the audit log. Set `adminEmail` and `adminPassword` in the environment to run these against a local admin.
+}

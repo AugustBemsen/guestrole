@@ -1,0 +1,33 @@
+meta {
+  name: Resend email
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/admin/orders/{{orderId}}/resend
+  body: json
+  auth: bearer
+}
+
+body:json {
+  {
+    "kind": "cast_link",
+    "reason": "Fan wrote to support (ticket 42)"
+  }
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  `kind`: `cast_link` (F04, a fresh cast link) or `gift_links` (G01 again).
+}

@@ -34,6 +34,8 @@ export const OrderEvent = {
   GiftClaimed: 'order.gift_claimed',
   /** The recipient's consent and required photos are in (GR-30): G07 to them, C-E07 to the creator. */
   GiftMaterialsSubmitted: 'order.gift_materials_submitted',
+  /** Support reissued the gift links (GR-32): G10 to the buyer with the new links. */
+  GiftLinksReissued: 'order.gift_links_reissued',
 } as const;
 export type OrderEvent = (typeof OrderEvent)[keyof typeof OrderEvent];
 

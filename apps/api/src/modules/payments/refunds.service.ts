@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { PaymentStatus, REFUND_MAX_ATTEMPTS, RefundStatus } from '@guestrole/shared';
+import { PaymentStatus, REFUND_MAX_ATTEMPTS, RefundReason, RefundStatus } from '@guestrole/shared';
 import { DataSource, type EntityManager, In } from 'typeorm';
 import { OrderEvent, recordEvent } from '../events/domain-events';
 import { HeartbeatService } from '../ops/heartbeat.service';
@@ -202,8 +202,14 @@ export class RefundsService {
         currency: refund.currency,
       });
     }
+    // An admin's partial refund (GR-32) is goodwill: the fan stays in the cast and keeps the spot.
+    const partialAdmin =
+      !!refund &&
+      refund.reason === RefundReason.Admin &&
+      refund.targetRefundedCents < order.grossCents;
     const refunded =
-      refundedCents >= order.grossCents || refund?.status === RefundStatus.Succeeded || confirmed;
+      refundedCents >= order.grossCents ||
+      (!partialAdmin && (refund?.status === RefundStatus.Succeeded || confirmed));
     await em.update(Order, order.id, {
       refundedCents,
       ...(refunded ? { paymentStatus: PaymentStatus.Refunded } : {}),

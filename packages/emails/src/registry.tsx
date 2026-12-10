@@ -46,6 +46,8 @@ import {
   type GiftVerifyEmailData,
   GiftReadyForCast,
   type GiftReadyForCastData,
+  GiftLinkReissued,
+  type GiftLinkReissuedData,
   GiftWaiting,
   IssueReceived,
   IssueResolved,
@@ -131,6 +133,7 @@ export interface EmailTemplateData {
   G05: PolicyNoticeData;
   G06: GiftVerifyEmailData;
   G07: GiftReadyForCastData;
+  G10: GiftLinkReissuedData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
 
@@ -273,6 +276,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
   G05: { version: 1, subject: () => 'Your gift link has expired', component: GiftExpired },
   G06: { version: 1, subject: () => 'Verify your email', component: GiftVerifyEmail },
   G07: { version: 1, subject: () => 'Your moment on screen awaits', component: GiftReadyForCast },
+  G10: { version: 1, subject: () => 'Your replacement gift link', component: GiftLinkReissued },
 };
 
 export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];

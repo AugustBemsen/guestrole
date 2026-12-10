@@ -26,9 +26,12 @@ export async function requestRefund(
   em: EntityManager,
   orderId: string,
   reason: RefundReason,
+  /** Admin partial refund (GR-32): at most what is left; the default is everything the policy gives back. */
+  partialCents?: number,
 ): Promise<Refund | null> {
   const order = await em.getRepository(Order).findOneByOrFail({ id: orderId });
-  const amountCents = refundAmount(order, reason);
+  const full = refundAmount(order, reason);
+  const amountCents = partialCents === undefined ? full : Math.min(partialCents, full);
   if (amountCents <= 0) return null;
   const inserted = await em
     .createQueryBuilder()

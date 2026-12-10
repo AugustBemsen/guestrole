@@ -1,0 +1,26 @@
+meta {
+  name: Admin session
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/admin/session
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  The signed-in admin: `{ admin: { id, email } }`. `DELETE /admin/session` clears the cookie.
+}

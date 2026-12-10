@@ -24,6 +24,9 @@ export interface LedgerOrderInput {
   needsRefund: boolean;
   /** Status of the order's refund row (GR-24), if any. */
   refundStatus: string | null;
+  /** The refund row's reason and amount. An admin's partial refund (GR-32) keeps the order earning. */
+  refundReason?: string | null;
+  refundAmountCents?: number | null;
 }
 
 export interface LedgerLine {
@@ -81,8 +84,25 @@ export function ledgerLine(o: LedgerOrderInput): LedgerLine {
     };
   }
   const refunding = !!o.refundStatus && OPEN_REFUND.has(o.refundStatus);
+  if (isPartialAdminRefund(o)) {
+    // Goodwill from support (GR-32): the fan keeps the spot, the creator keeps the sale and the refunded part
+    // comes out of their net. Counted from the request, so a payout never includes money on its way back.
+    const feeCents = o.stripeFeeCents ?? 0;
+    const refundCents = o.refundAmountCents!;
+    return {
+      ...base,
+      state: 'earning',
+      bucket: bucketOf(o.payoutStatus),
+      commissionCents: o.commissionCents,
+      feeCents,
+      refundCents,
+      disputeCents: 0,
+      netCents: o.grossCents - o.commissionCents - feeCents - refundCents,
+      feePending: o.stripeFeeCents === null,
+    };
+  }
   if (o.paymentStatus === 'refunded' || o.refundedCents > 0 || refunding) {
-    // Refunds are always of the whole order (GR-24); the platform absorbs the Stripe fee and waives commission.
+    // Other refunds are of the whole order (GR-24); the platform absorbs the Stripe fee and waives commission.
     const done = o.paymentStatus === 'refunded' || o.refundedCents >= o.grossCents;
     return {
       ...base,
@@ -107,6 +127,18 @@ export function ledgerLine(o: LedgerOrderInput): LedgerLine {
     netCents: o.grossCents - o.commissionCents - feeCents,
     feePending: o.stripeFeeCents === null,
   };
+}
+
+/** An admin refund of part of a still-paid order (a failed one is no refund at all). */
+export function isPartialAdminRefund(o: LedgerOrderInput): boolean {
+  return (
+    o.paymentStatus === 'paid' &&
+    o.refundReason === 'admin' &&
+    !!o.refundStatus &&
+    OPEN_REFUND.has(o.refundStatus) &&
+    typeof o.refundAmountCents === 'number' &&
+    o.refundAmountCents < o.grossCents
+  );
 }
 
 function bucketOf(payoutStatus: string): PayoutBucket {

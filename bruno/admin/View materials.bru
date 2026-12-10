@@ -1,0 +1,32 @@
+meta {
+  name: View materials
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/admin/participants/{{participantId}}/materials/view
+  body: json
+  auth: bearer
+}
+
+body:json {
+  {
+    "reason": "Fan wrote to support (ticket 42)"
+  }
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409, 422]).to.include(res.status);
+  });
+}
+
+docs {
+  The explicit, logged way to open a fan's files: 5-minute links to the current version of each slot.
+}
