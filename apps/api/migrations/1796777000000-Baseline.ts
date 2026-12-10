@@ -141,10 +141,13 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE UNIQUE INDEX "IDX_f67a51f9bba36f3121dadbcd5c" ON "orders" ("stripe_checkout_session_id") WHERE "stripe_checkout_session_id" IS NOT NULL`,
     );
     await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_orders_payment_intent" ON "orders" ("stripe_payment_intent_id") WHERE "stripe_payment_intent_id" IS NOT NULL`,
+    );
+    await queryRunner.query(
       `CREATE INDEX "IDX_892cef7cd3962597f0a1c00679" ON "orders" ("payment_status") `,
     );
     await queryRunner.query(
-      `CREATE UNIQUE INDEX "UQ_orders_one_live_per_spot" ON "orders" ("spot_id") WHERE "payment_status" IN ('pending', 'paid')`,
+      `CREATE UNIQUE INDEX "UQ_orders_one_live_per_spot" ON "orders" ("spot_id") WHERE "payment_status" IN ('pending', 'paid') AND "needs_refund" = false`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."gift_claim_status" AS ENUM('unclaimed', 'claimed', 'expired', 'declined', 'revoked')`,
@@ -319,6 +322,7 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TYPE "public"."gift_claim_status"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_orders_one_live_per_spot"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_892cef7cd3962597f0a1c00679"`);
+    await queryRunner.query(`DROP INDEX "public"."UQ_orders_payment_intent"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_f67a51f9bba36f3121dadbcd5c"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_803ceb0ba7e6c88d1d97becf13"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_44bddc737da3eb04a238d58b7c"`);
