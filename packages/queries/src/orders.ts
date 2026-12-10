@@ -27,3 +27,15 @@ export function useOrderStatus(orderId: string | undefined, token: string | unde
         : false,
   });
 }
+
+/**
+ * GR-37: the casting pass PNG for `<img src>` (inline) or a download link (`download: true`). Uses the same
+ * order token; the API answers 404 for a wrong token and 409 `pass_not_available` for gifts and unpaid orders.
+ */
+export function castingPassUrl(
+  pass: NonNullable<OrderStatusView['pass']>,
+  token: string,
+  options: { download?: boolean } = {},
+): string {
+  return apiClient.url(pass.imagePath, { t: token, download: options.download ? '1' : undefined });
+}

@@ -16,6 +16,11 @@ export interface OrderStatusView {
   /** Role page to link back to on failure: `/{slug}/{projectShortId}/roles/{roleId}`. */
   castingPath: string;
   /**
+   * GR-37: the casting pass of a paid personal order; null while pending, once refunded and for gifts. Build
+   * the image URL with `castingPassUrl` from `@guestrole/queries`.
+   */
+  pass: { imagePath: string; spotNumber: number | null } | null;
+  /**
    * A mystery gift (GR-29): F06 shows the claim link to copy and share once the payment is confirmed.
    * Null for a normal order.
    */
