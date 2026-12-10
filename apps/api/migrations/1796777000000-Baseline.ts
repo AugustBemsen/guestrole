@@ -210,6 +210,9 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TABLE "stripe_events" ("id" character varying(255) NOT NULL, "type" character varying(100) NOT NULL, "processed_at" TIMESTAMP WITH TIME ZONE, "payload" jsonb NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_d3247bd5fc3f66b6982bbcdd897" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
+      `CREATE TABLE "job_heartbeats" ("job" character varying(60) NOT NULL, "last_run_at" TIMESTAMP WITH TIME ZONE NOT NULL, "last_ok_at" TIMESTAMP WITH TIME ZONE, "last_error" text, CONSTRAINT "PK_03a9f7feb2af7b1419c22138854" PRIMARY KEY ("job"))`,
+    );
+    await queryRunner.query(
       `CREATE TABLE "updates" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "project_id" uuid NOT NULL, "body" text NOT NULL, "media_key" text, "audience" jsonb NOT NULL DEFAULT '{}', CONSTRAINT "PK_6029912acac4189b62b8b57c880" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
@@ -330,6 +333,7 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "update_deliveries"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_3b3f8709fd79cb8065572e9658"`);
     await queryRunner.query(`DROP TABLE "updates"`);
+    await queryRunner.query(`DROP TABLE "job_heartbeats"`);
     await queryRunner.query(`DROP TABLE "stripe_events"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_9ea2ae42111f8eec6541292e66"`);
     await queryRunner.query(`DROP TABLE "consents"`);
