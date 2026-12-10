@@ -1,0 +1,28 @@
+meta {
+  name: Invalid filter value
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/creators?filter=createdAt||$gte||yesterday&limit=-1
+  body: none
+  auth: none
+}
+
+params:query {
+  filter: createdAt||$gte||yesterday
+  limit: -1
+}
+
+docs {
+  Filter values are checked against the column type before they reach the database (GR-52): a value that
+  isn't a UUID, ISO date, boolean, number or known enum value, a text operator ($cont, $starts…) on a
+  non-text field, or a negative limit/offset/page answers 400. `include_deleted` is refused.
+}
+
+tests {
+  test("a value the column can't hold is a 400, not a 500", function () {
+    expect(res.status).to.equal(400);
+  });
+}
