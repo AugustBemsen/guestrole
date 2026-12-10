@@ -113,7 +113,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE UNIQUE INDEX "UQ_projects_one_active_per_creator" ON "projects" ("creator_id") WHERE "status" IN ('draft', 'casting_open', 'in_production') AND "deleted_at" IS NULL`,
     );
     await queryRunner.query(
-      `CREATE TABLE "roles" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "project_id" uuid NOT NULL, "name" character varying(120) NOT NULL, "type_label" character varying(60), "artwork_key" text, "description" text, "promised_appearance" text, "price_cents" integer NOT NULL, "currency" character(3) NOT NULL DEFAULT 'usd', "total_spots" integer NOT NULL, "photo_requirements" jsonb NOT NULL DEFAULT '{}', "voice_requirements" jsonb NOT NULL DEFAULT '{}', "extras" jsonb NOT NULL DEFAULT '[]', "consent_version" character varying(20), "locked" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_roles_total_spots_max" CHECK ("total_spots" <= 500), CONSTRAINT "CHK_roles_price_max" CHECK ("price_cents" <= 1000000), CONSTRAINT "CHK_roles_total_spots_min" CHECK ("total_spots" >= 1), CONSTRAINT "CHK_roles_price_min" CHECK ("price_cents" >= 500), CONSTRAINT "PK_c1433d71a4838793a49dcad46ab" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "roles" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "project_id" uuid NOT NULL, "name" character varying(120) NOT NULL, "type_label" character varying(60), "artwork_key" text, "description" text, "promised_appearance" text, "recipient_disclosure" text, "price_cents" integer NOT NULL, "currency" character(3) NOT NULL DEFAULT 'usd', "total_spots" integer NOT NULL, "photo_requirements" jsonb NOT NULL DEFAULT '{}', "voice_requirements" jsonb NOT NULL DEFAULT '{}', "extras" jsonb NOT NULL DEFAULT '[]', "consent_version" character varying(20), "locked" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_roles_total_spots_max" CHECK ("total_spots" <= 500), CONSTRAINT "CHK_roles_price_max" CHECK ("price_cents" <= 1000000), CONSTRAINT "CHK_roles_total_spots_min" CHECK ("total_spots" >= 1), CONSTRAINT "CHK_roles_price_min" CHECK ("price_cents" >= 500), CONSTRAINT "PK_c1433d71a4838793a49dcad46ab" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_e5a52fc6f7a8dae64f645b0914" ON "roles" ("created_at") `,
@@ -174,7 +174,7 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE TYPE "public"."gift_claim_status" AS ENUM('unclaimed', 'claimed', 'expired', 'declined', 'revoked')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "gifts" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "order_id" uuid NOT NULL, "claim_token_hash" character varying(64), "claim_expires_at" TIMESTAMP WITH TIME ZONE, "recipient_email" character varying(320), "recipient_name" character varying(120), "message" text, "claim_status" "public"."gift_claim_status" NOT NULL DEFAULT 'unclaimed', "buyer_token_hash" character varying(64), "token_version" integer NOT NULL DEFAULT '0', "checkout_key" uuid, "acknowledged_at" TIMESTAMP WITH TIME ZONE, "last_resent_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_bb2fe1e0d5e70c1ae1eb1879c0" UNIQUE ("order_id"), CONSTRAINT "PK_54242922934e1f322861d116af7" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "gifts" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "order_id" uuid NOT NULL, "claim_token_hash" character varying(64), "claim_expires_at" TIMESTAMP WITH TIME ZONE, "recipient_email" character varying(320), "recipient_name" character varying(120), "message" text, "claim_status" "public"."gift_claim_status" NOT NULL DEFAULT 'unclaimed', "buyer_token_hash" character varying(64), "token_version" integer NOT NULL DEFAULT '0', "checkout_key" uuid, "acknowledged_at" TIMESTAMP WITH TIME ZONE, "claimed_at" TIMESTAMP WITH TIME ZONE, "last_resent_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "REL_bb2fe1e0d5e70c1ae1eb1879c0" UNIQUE ("order_id"), CONSTRAINT "PK_54242922934e1f322861d116af7" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_30be6a5da6c8f27317916d2df6" ON "gifts" ("claim_token_hash") WHERE "claim_token_hash" IS NOT NULL`,
@@ -184,6 +184,15 @@ export class Baseline1796777000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_7f76a6923fa7c09c6e72cd3156" ON "gifts" ("checkout_key") WHERE "checkout_key" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "gift_claim_verifications" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "gift_id" uuid NOT NULL, "name" character varying(120) NOT NULL, "email" character varying(320) NOT NULL, "code_hash" character varying(64) NOT NULL, "link_token_hash" character varying(64) NOT NULL, "attempts" integer NOT NULL DEFAULT '0', "expires_at" TIMESTAMP WITH TIME ZONE NOT NULL, "consumed_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_18c2dbd3db3632924f6c1ec5158" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_66c6b217fffaf70c40ea9d005a" ON "gift_claim_verifications" ("link_token_hash") `,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_4e396129b7b9c14ab2d4139ee1" ON "gift_claim_verifications" ("gift_id", "created_at") `,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."material_access_state" AS ENUM('pending_payment', 'available', 'superseded', 'revoked', 'deleted')`,
@@ -331,6 +340,9 @@ export class Baseline1796777000000 implements MigrationInterface {
       `ALTER TABLE "gifts" ADD CONSTRAINT "FK_bb2fe1e0d5e70c1ae1eb1879c01" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
+      `ALTER TABLE "gift_claim_verifications" ADD CONSTRAINT "FK_3e1cb71eb6d4e343604304e525c" FOREIGN KEY ("gift_id") REFERENCES "gifts"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "materials" ADD CONSTRAINT "FK_e4d636c1acd266c06e4162edb86" FOREIGN KEY ("participant_id") REFERENCES "participants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
@@ -405,6 +417,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "materials" DROP CONSTRAINT "FK_e4d636c1acd266c06e4162edb86"`,
     );
+    await queryRunner.query(
+      `ALTER TABLE "gift_claim_verifications" DROP CONSTRAINT "FK_3e1cb71eb6d4e343604304e525c"`,
+    );
     await queryRunner.query(`ALTER TABLE "gifts" DROP CONSTRAINT "FK_bb2fe1e0d5e70c1ae1eb1879c01"`);
     await queryRunner.query(
       `ALTER TABLE "orders" DROP CONSTRAINT "FK_803ceb0ba7e6c88d1d97becf134"`,
@@ -470,6 +485,9 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_441126f2e49a2ebf871331779f"`);
     await queryRunner.query(`DROP TABLE "materials"`);
     await queryRunner.query(`DROP TYPE "public"."material_access_state"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_4e396129b7b9c14ab2d4139ee1"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_66c6b217fffaf70c40ea9d005a"`);
+    await queryRunner.query(`DROP TABLE "gift_claim_verifications"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_7f76a6923fa7c09c6e72cd3156"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_92b11c8dba7b8a70735edc36b7"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_30be6a5da6c8f27317916d2df6"`);
