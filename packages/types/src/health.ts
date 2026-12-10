@@ -5,3 +5,15 @@ export interface HealthStatus {
   error?: Record<string, { status: 'up' | 'down'; message?: string }>;
   details: Record<string, { status: 'up' | 'down' }>;
 }
+
+/** `GET /api/health/jobs` (GR-23). 503 when any monitored job is stale. */
+export interface JobsHealth {
+  /** False on instances that do not run scheduled jobs; `jobs` is then empty. */
+  enabled: boolean;
+  jobs: {
+    job: string;
+    lastRunAt: string | null;
+    lastOkAt: string | null;
+    stale: boolean;
+  }[];
+}

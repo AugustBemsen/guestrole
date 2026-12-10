@@ -1,0 +1,28 @@
+meta {
+  name: Jobs health
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/health/jobs
+  body: none
+  auth: none
+}
+
+tests {
+  test("lists scheduled jobs, 503 when one is stale", function () {
+    expect([200, 503]).to.include(res.status);
+    expect(res.body.enabled).to.be.a("boolean");
+    expect(res.body.jobs).to.be.an("array");
+    if (!res.body.enabled) expect(res.body.jobs).to.have.length(0);
+    if (res.status === 503) expect(res.body.jobs.some((j) => j.stale)).to.equal(true);
+  });
+}
+
+docs {
+  Scheduled job heartbeats (GR-23). Point an uptime monitor at this URL: it answers 503 when a monitored job has
+  not run successfully within its threshold (`project-deadlines`: 20 minutes). Instances started with
+  `JOBS_ENABLED=false` answer 200 with `enabled: false` and no jobs. The API also logs an `ALERT` line every 5
+  minutes while a job is stale.
+}

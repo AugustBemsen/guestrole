@@ -1,0 +1,21 @@
+/** Jobs with a heartbeat and how long each may go without a successful run before it is stale. */
+export const MONITORED_JOBS = {
+  /** Runs every minute; the ticket's bar is an alert after 20 minutes without a run. */
+  'project-deadlines': 20 * 60_000,
+} as const;
+export type MonitoredJob = keyof typeof MONITORED_JOBS;
+
+/**
+ * A job is stale when its last successful run is older than the threshold.
+ * A job that has never run counts from when this process started, so a fresh
+ * deploy is not stale before the job had a chance to run.
+ */
+export function isStale(
+  lastOkAt: Date | null,
+  now: Date,
+  thresholdMs: number,
+  processStartedAt: Date,
+): boolean {
+  const since = lastOkAt ?? processStartedAt;
+  return now.getTime() - since.getTime() > thresholdMs;
+}

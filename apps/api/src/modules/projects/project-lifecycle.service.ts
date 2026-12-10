@@ -5,11 +5,13 @@ import {
   CONSENT_VERSION,
   MIN_ROLE_PRICE_CENTS,
   PROJECT_TYPES,
+  PaymentStatus,
   ProjectStatus,
   PUBLISH_REQUIRED_PROJECT_FIELDS,
   SpotState,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, In, Not } from 'typeorm';
+import { releaseOrder } from '../checkout/checkout.service';
 import { Creator } from '../creators/creator.entity';
 import { ProjectEvent, recordEvent } from '../events/domain-events';
 import { Role } from '../roles/entities/role.entity';
@@ -29,6 +31,12 @@ export interface TransitionResult {
   project: Project;
   /** False when the project was already in the target state (idempotent no-op). */
   changed: boolean;
+  /**
+   * Stripe sessions of pending checkouts this transition released (finish
+   * casting, cancel). Expire them after commit; a payment that still lands is
+   * refunded by the webhook because casting is no longer open (GR-15).
+   */
+  releasedSessionIds?: string[];
 }
 
 /**
@@ -68,17 +76,47 @@ export class ProjectLifecycleService {
     });
   }
 
-  /** Manual Finish Casting and the closes_at deadline job both call this. */
-  finishCasting(projectId: string, trigger: TransitionTrigger = 'creator') {
-    return this.transition(projectId, 'finishCasting', async (em, project) => {
+  /**
+   * Manual Finish Casting and the closes_at deadline job both call this
+   * (through CastingCloseService, which expires the released Stripe sessions).
+   * Pending checkouts are released in the same transaction (default for Q6):
+   * checkout holds the project FOR SHARE while it reserves, so no reservation
+   * can slip in between.
+   */
+  async finishCasting(
+    projectId: string,
+    trigger: TransitionTrigger = 'creator',
+  ): Promise<TransitionResult> {
+    let releasedSessionIds: string[] = [];
+    const result = await this.transition(projectId, 'finishCasting', async (em, project) => {
       if (project.status === ProjectStatus.InProduction) return false;
       this.assertFrom('finishCasting', project, [ProjectStatus.CastingOpen]);
       project.status = ProjectStatus.InProduction;
       project.closedAt = new Date();
       await em.save(project);
-      await this.event(em, ProjectEvent.CastingFinished, project, trigger);
+      releasedSessionIds = await this.releasePendingOrders(em, project.id);
+      await this.event(em, ProjectEvent.CastingFinished, project, trigger, {
+        releasedCheckouts: releasedSessionIds.length,
+      });
       return true;
     });
+    return { ...result, releasedSessionIds };
+  }
+
+  /** Expires every pending order of the project's roles (deleted roles too); returns their Stripe sessions. */
+  private async releasePendingOrders(em: EntityManager, projectId: string): Promise<string[]> {
+    const pending: { id: string }[] = await em.query(
+      `SELECT o."id" FROM "orders" o JOIN "roles" r ON r."id" = o."role_id"
+        WHERE r."project_id" = $1 AND o."payment_status" = 'pending'
+        ORDER BY o."id"`,
+      [projectId],
+    );
+    const sessions: string[] = [];
+    for (const { id } of pending) {
+      const released = await releaseOrder(em, id, PaymentStatus.Expired, { notifyFan: false });
+      if (released.sessionId) sessions.push(released.sessionId);
+    }
+    return sessions;
   }
 
   release(projectId: string, releaseUrl: string, trigger: TransitionTrigger = 'creator') {

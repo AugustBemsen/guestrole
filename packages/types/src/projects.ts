@@ -99,3 +99,18 @@ export type ProjectErrorCode =
 
 /** Signed upload for a public image: PUT the file, then confirm with `key`. */
 export type ImageUploadTicket = AvatarUploadTicket;
+
+/** CM03 (GR-23): `GET /projects/:projectId/finish-casting`, what closing casting now means. */
+export interface FinishCastingPreview {
+  status: ProjectStatus;
+  closesAt: string | null;
+  /** Paid orders (no refund pending). */
+  spotsSold: number;
+  totalSpots: number;
+  /** Fans on Stripe right now; their checkouts are cancelled and their spots freed at close. */
+  pendingCheckouts: number;
+  /** Paid gifts not claimed yet; they stay outstanding into production. */
+  unclaimedGifts: number;
+  /** Paid cast members whose materials are incomplete or need a replacement; kept into production. */
+  incompleteMaterials: number;
+}

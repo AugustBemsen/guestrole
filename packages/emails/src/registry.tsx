@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 import {
   AccountChanged,
   type AccountChangedData,
+  CastingClosed,
+  type CastingClosedData,
   CastingUpdate,
   type CastingUpdateData,
   MaterialsUpdated,
@@ -23,6 +25,8 @@ import {
   type CastLinkData,
   ConfirmingPayment,
   type ConfirmingPaymentData,
+  InProduction,
+  type InProductionData,
   PaymentNotCompleted,
   type PaymentNotCompletedData,
   RefundInitiated,
@@ -38,11 +42,13 @@ export interface EmailTemplateData {
   'C-E05': StripeActionRequiredData;
   'C-E06': CastingUpdateData;
   'C-E07': MaterialsUpdatedData;
+  'C-E08': CastingClosedData;
   F01: CastConfirmedData;
   F02: ConfirmingPaymentData;
   F03: PaymentNotCompletedData;
   X07: RefundInitiatedData;
   'F-LINK': CastLinkData;
+  P04: InProductionData;
 }
 export type EmailTemplateId = keyof EmailTemplateData;
 
@@ -73,6 +79,11 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     subject: (d) => `New materials for ${d.role}`,
     component: MaterialsUpdated,
   },
+  'C-E08': {
+    version: 1,
+    subject: (d) => `Casting for ${d.project} has finished`,
+    component: CastingClosed,
+  },
   F01: { version: 2, subject: () => 'You’re officially in the cast!', component: CastConfirmed },
   F02: { version: 1, subject: () => 'We’re confirming your payment', component: ConfirmingPayment },
   F03: {
@@ -82,6 +93,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
   },
   X07: { version: 1, subject: () => 'Your refund has been initiated', component: RefundInitiated },
   'F-LINK': { version: 1, subject: (d) => `Your casting page: ${d.role}`, component: CastLink },
+  P04: { version: 1, subject: () => 'We’re in production!', component: InProduction },
 };
 
 export const EMAIL_TEMPLATE_IDS = Object.keys(templates) as EmailTemplateId[];

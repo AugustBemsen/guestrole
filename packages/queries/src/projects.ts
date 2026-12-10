@@ -1,5 +1,10 @@
 import { apiClient } from '@guestrole/api-client';
-import type { ProjectDetail, ProjectFieldsInput, PublishCheck } from '@guestrole/types';
+import type {
+  FinishCastingPreview,
+  ProjectDetail,
+  ProjectFieldsInput,
+  PublishCheck,
+} from '@guestrole/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HOME_QUERY_KEY, PROJECTS_QUERY_KEY, ROLES_QUERY_KEY } from './keys';
 import { uploadPublicImage } from './public-image';
@@ -62,6 +67,31 @@ export function usePublishProject(projectId: string) {
   const onSaved = useProjectSaved();
   return useMutation({
     mutationFn: () => apiClient.post<ProjectDetail>(`/projects/${projectId}/publish`),
+    onSuccess: onSaved,
+  });
+}
+
+/** CM03: counts for the Finish casting confirmation. Fetch when the modal opens; it is not cached for long. */
+export function useFinishCastingPreview(
+  projectId: string | undefined,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: [...projectKey(projectId ?? ''), 'finish-casting'],
+    queryFn: () => apiClient.get<FinishCastingPreview>(`/projects/${projectId}/finish-casting`),
+    enabled: Boolean(projectId) && (options?.enabled ?? true),
+    staleTime: 0,
+  });
+}
+
+/**
+ * Finish casting now (CM03 confirm). Idempotent: a second call, or the deadline job getting there first, answers
+ * the project in production. 409 `project_not_live` for a draft.
+ */
+export function useFinishCasting(projectId: string) {
+  const onSaved = useProjectSaved();
+  return useMutation({
+    mutationFn: () => apiClient.post<ProjectDetail>(`/projects/${projectId}/finish-casting`),
     onSuccess: onSaved,
   });
 }

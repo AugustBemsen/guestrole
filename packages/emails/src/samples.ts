@@ -21,6 +21,14 @@ export const SAMPLE_DATA: EmailTemplateData = {
     slots: ['photo_selfie', 'photo_left'],
     projectUrl: 'https://guestrole.test/studio/projects/p1',
   },
+  'C-E08': {
+    project: 'The Midnight Heist',
+    spotsSold: 7,
+    totalSpots: 10,
+    incompleteMaterials: 2,
+    unclaimedGifts: 1,
+    projectUrl: 'https://guestrole.test/studio/projects/p1',
+  },
   F01: {
     role: 'Getaway Driver',
     project: 'The Midnight Heist',
@@ -40,5 +48,11 @@ export const SAMPLE_DATA: EmailTemplateData = {
     role: 'Getaway Driver',
     project: 'The Midnight Heist',
     castUrl: 'https://guestrole.test/cast/sample',
+  },
+  P04: {
+    project: 'The Midnight Heist',
+    creator: 'Demo Creator',
+    castUrl: 'https://guestrole.test/cast/sample',
+    brand: { creatorName: 'Demo Creator' },
   },
 };

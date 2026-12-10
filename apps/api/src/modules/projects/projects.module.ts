@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EmailsModule } from '../emails/emails.module';
+import { StripeModule } from '../stripe/stripe.module';
 import { RolesModule } from '../roles/roles.module';
 import { StorageModule } from '../storage/storage.module';
 import { Project } from './entities/project.entity';
+import { CastingCloseService } from './casting-close.service';
 import { CreatorHomeController } from './creator-home.controller';
 import { CreatorHomeService } from './creator-home.service';
 import { ProjectDeadlineJob } from './project-deadline.job';
@@ -12,14 +14,21 @@ import { ProjectLifecycleService } from './project-lifecycle.service';
 import { ProjectsController } from './projects.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Project]), RolesModule, StorageModule, EmailsModule],
+  imports: [
+    TypeOrmModule.forFeature([Project]),
+    RolesModule,
+    StorageModule,
+    EmailsModule,
+    StripeModule,
+  ],
   controllers: [ProjectsController, CreatorHomeController],
   providers: [
     ProjectLifecycleService,
     ProjectDeadlineJob,
     ProjectEditorService,
     CreatorHomeService,
+    CastingCloseService,
   ],
-  exports: [ProjectLifecycleService],
+  exports: [ProjectLifecycleService, CastingCloseService],
 })
 export class ProjectsModule {}

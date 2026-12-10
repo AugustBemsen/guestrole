@@ -1,0 +1,35 @@
+meta {
+  name: Finish casting
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/projects/{{projectId}}/finish-casting
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("moves a live project to production, or explains why not", function () {
+    expect([200, 401, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.status).to.equal("in_production");
+      expect(res.body.closedAt).to.be.a("string");
+    }
+    if (res.status === 409) expect(["project_not_live", "InvalidTransition"]).to.include(res.body.error);
+  });
+}
+
+docs {
+  Finish casting now (GR-23). Idempotent: calling it again, or the deadline job finishing first, answers the project
+  in production with no second email. 409 `project_not_live` for a draft, `InvalidTransition` once released or
+  cancelled. Answers the project detail (as Get project).
+
+  Pending checkouts are released and their Stripe sessions expired; a payment that still lands is refunded. The
+  creator gets C-E08 and every paid cast member (a gift only once claimed) gets P04.
+}

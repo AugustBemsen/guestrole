@@ -1,16 +1,32 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Res } from '@nestjs/common';
 import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
+import type { Response } from 'express';
+import { HeartbeatService } from '../ops/heartbeat.service';
 
 @Controller('health')
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly db: TypeOrmHealthIndicator,
+    private readonly heartbeats: HeartbeatService,
   ) {}
 
   @Get()
   @HealthCheck()
   check() {
     return this.health.check([() => this.db.pingCheck('database')]);
+  }
+
+  /**
+   * Scheduled jobs (GR-23). 503 when a monitored job has not run successfully
+   * within its threshold, so an uptime monitor on this URL alerts. With jobs
+   * disabled on this instance it always answers 200.
+   */
+  @Get('jobs')
+  async jobs(@Res({ passthrough: true }) res: Response) {
+    if (process.env.JOBS_ENABLED === 'false') return { enabled: false, jobs: [] };
+    const jobs = await this.heartbeats.status();
+    if (jobs.some((j) => j.stale)) res.status(503);
+    return { enabled: true, jobs };
   }
 }
