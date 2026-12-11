@@ -51,4 +51,12 @@ describe('email templates', () => {
     expect(formatMoney(2500, 'usd')).toBe('$25.00');
     expect(formatMoney(999)).toBe('$9.99');
   });
+
+  it.each(EMAIL_TEMPLATE_IDS)('%s tells the reader where to write (GR-33)', async (id) => {
+    const email = await renderEmail(id, SAMPLE_DATA[id] as never, {
+      supportEmail: 'help@guestrole.example',
+    });
+    expect(email.text).toContain('Questions? Write to help@guestrole.example');
+    expect(email.html).toContain('href="mailto:help@guestrole.example"');
+  });
 });

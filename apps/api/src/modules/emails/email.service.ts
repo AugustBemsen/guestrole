@@ -66,7 +66,9 @@ export class EmailService {
   ) {}
 
   async send<K extends EmailTemplateId>(input: SendEmailInput<K>): Promise<EmailEvent> {
-    const rendered = await renderEmail(input.template, input.data);
+    const rendered = await renderEmail(input.template, input.data, {
+      supportEmail: this.config.supportEmail,
+    });
     const leak = input.mysteryCheck ? await this.mysteryLeak(input.mysteryCheck) : false;
     const suppressed = leak || (GATED.has(input.template) && !this.config.policyGatedEnabled);
 
@@ -124,6 +126,7 @@ export class EmailService {
       try {
         const { id: providerMessageId } = await this.provider.send({
           from: this.config.from,
+          replyTo: this.config.supportEmail,
           to: input.to,
           subject: rendered.subject,
           html: rendered.html,

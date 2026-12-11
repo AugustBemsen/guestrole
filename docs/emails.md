@@ -6,6 +6,10 @@ which writes one `email_events` row per key (template, `template_version`, recip
 error) before sending, so a retried trigger never sends twice. Most triggers are domain events consumed by
 `EmailOutboxJob` after their transaction commits; jobs send directly with deterministic keys.
 
+**Support address (GR-33).** Every email is sent from `EMAIL_FROM` with `Reply-To: SUPPORT_EMAIL`, and the shared
+layout's footer prints "Questions? Write to {SUPPORT_EMAIL} or reply to this email." (`renderEmail(id, data,
+{ supportEmail })`; a test renders every template with it).
+
 **Fans have no accounts** (team rule, 9 Dec). Every email to a cast member or gift recipient about an order carries
 their secure casting link (`/cast/{token}`, GR-53). No fan email mentions logging in, an account, a password or a
 dashboard (checked by a test over every F/G/P/X template). Mystery gift recipients never see the role name or role

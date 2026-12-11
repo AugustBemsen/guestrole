@@ -152,6 +152,8 @@ export const MEDIA_PREVIEW_MAX_PX = 800;
 /** Versions of the Terms (W05) and Creator Guidelines (W08) a creator accepts at sign-up. */
 export const TERMS_VERSION = '2026-12';
 export const GUIDELINES_VERSION = '2026-12';
+/** Version of the Privacy policy (W06). Shown, not accepted. */
+export const PRIVACY_VERSION = '2026-12';
 
 /** Creator auth (GR-6). */
 export const PASSWORD_MIN_LENGTH = 10;
@@ -167,6 +169,45 @@ export const PARTICIPANT_DRAFT_TTL_SECONDS = 2 * 3600;
 /** Versions of the fan consent text and of the Refunds policy (W07) the fan accepts. */
 export const CONSENT_VERSION = '2026-12';
 export const REFUND_POLICY_VERSION = '2026-12';
+
+/**
+ * GR-33: false until specialist legal review signs off the final wording (before live money). While false,
+ * every legal page shows a "Draft, under legal review" banner.
+ */
+export const LEGAL_FINAL = false;
+
+/** The four policy pages (W05 to W08). Text lives in `content/legal/<slug>.mdx`; its front matter must match. */
+export const LEGAL_DOCUMENTS = [
+  {
+    slug: 'terms',
+    screen: 'W05',
+    title: 'Terms of Service',
+    version: TERMS_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+  {
+    slug: 'privacy',
+    screen: 'W06',
+    title: 'Privacy Policy',
+    version: PRIVACY_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+  {
+    slug: 'refunds',
+    screen: 'W07',
+    title: 'Refunds and Cancellation',
+    version: REFUND_POLICY_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+  {
+    slug: 'guidelines',
+    screen: 'W08',
+    title: 'Creator and Content Guidelines',
+    version: GUIDELINES_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+] as const;
+export type LegalDocumentSlug = (typeof LEGAL_DOCUMENTS)[number]['slug'];
 
 /** A material slot a participant fills. */
 export interface MaterialSlot {

@@ -7,11 +7,19 @@ import {
   Hr,
   Html,
   Img,
+  Link,
   Preview,
   Section,
   Text,
 } from '@react-email/components';
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
+
+/** Send-time settings every template's footer reads (renderEmail provides them). */
+export interface EmailEnvironment {
+  /** SUPPORT_EMAIL (GR-33): every email tells the reader where to write. */
+  supportEmail?: string;
+}
+export const EmailEnvironmentContext = createContext<EmailEnvironment>({});
 
 /** Creator identity shown in the header of project-related emails. */
 export interface EmailBrand {
@@ -94,9 +102,21 @@ export function BaseLayout({ preview, heading, brand, children }: BaseLayoutProp
             You are receiving this email because of activity on GuestRole. Links in this email
             expire and only work for you.
           </Text>
+          <SupportLine />
         </Container>
       </Body>
     </Html>
+  );
+}
+
+function SupportLine() {
+  const { supportEmail } = useContext(EmailEnvironmentContext);
+  if (!supportEmail) return null;
+  return (
+    <Text style={styles.footer}>
+      Questions? Write to <Link href={`mailto:${supportEmail}`}>{supportEmail}</Link> or reply to
+      this email.
+    </Text>
   );
 }
 
