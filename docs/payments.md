@@ -11,7 +11,8 @@ returns 500 so Stripe retries.
 | `checkout.session.completed` (unpaid)                                           | Delayed payment method: F02.                                                                                                                  |
 | `checkout.session.expired`, `checkout.session.async_payment_failed`             | Pending order expired or failed, spot freed if this order still held it, F03.                                                                 |
 | `charge.refunded`                                                               | `refunded_cents`; status `refunded` when fully refunded.                                                                                      |
-| `charge.dispute.created`                                                        | Status `disputed`, ALERT log.                                                                                                                 |
+| `charge.dispute.created`                                                        | Status `disputed`, ALERT log; also `dispute_after_payout` when the order is in a creator payout (GR-40).                                      |
+| `transfer.reversed`                                                             | A creator payout transfer was reversed: `transfer_reversed` alert (GR-40, [payouts.md](payouts.md)).                                          |
 | `account.updated`                                                               | Stripe Connect readiness (GR-8).                                                                                                              |
 
 ## Late payments

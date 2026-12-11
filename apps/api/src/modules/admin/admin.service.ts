@@ -11,6 +11,7 @@ import {
   ActionTokenPurpose,
   GiftClaimStatus,
   PaymentStatus,
+  PayoutStatus,
   ProjectStatus,
   RefundReason,
   UserRole,
@@ -18,7 +19,9 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Creator } from '../creators/creator.entity';
+import { CreatorPayoutJob } from '../earnings/creator-payout.job';
 import { PayoutsService } from '../earnings/payouts.service';
+import { EmailService } from '../emails/email.service';
 import { OrderEvent, ParticipantEvent, recordEvent } from '../events/domain-events';
 import { Gift } from '../gifts/entities/gift.entity';
 import { giftTokenHash, GIFT_TOKENS_CONFIG, type GiftTokensConfig } from '../gifts/gift-tokens';
@@ -85,6 +88,8 @@ export class AdminService {
     private readonly refunds: RefundsService,
     private readonly cancels: ProjectCancelService,
     private readonly payouts: PayoutsService,
+    private readonly payoutJob: CreatorPayoutJob,
+    private readonly emails: EmailService,
     private readonly media: MediaService,
     @Inject(GIFT_TOKENS_CONFIG) private readonly giftTokens: GiftTokensConfig,
     @Inject(STRIPE_CONFIG) private readonly stripe: StripeConfig,
@@ -150,7 +155,7 @@ export class AdminService {
     const creator = await this.db
       .getRepository(Creator)
       .createQueryBuilder('c')
-      .addSelect(['c.userId', 'c.stripeAccountId'])
+      .addSelect(['c.userId', 'c.stripeAccountId', 'c.payoutsPausedAt'])
       .where('c.id = :creatorId', { creatorId })
       .getOne();
     if (!creator) throw new NotFoundException('Creator not found');
@@ -163,7 +168,8 @@ export class AdminService {
     );
     const payouts: unknown[] = await this.db.query(
       `SELECT "id", "amount_cents" AS "amountCents", "currency", "status", "stripe_transfer_id" AS "stripeTransferId",
-              "order_ids" AS "orderIds", "created_at" AS "createdAt"
+              "order_ids" AS "orderIds", "created_at" AS "createdAt", "created_by" IS NULL AS "automatic",
+              "attempts", "last_error" AS "lastError"
          FROM "payouts" WHERE "creator_id" = $1 ORDER BY "created_at" DESC`,
       [creatorId],
     );
@@ -181,6 +187,7 @@ export class AdminService {
       emailVerified: !!user.emailVerifiedAt,
       createdAt: creator.createdAt,
       restrictedAt: creator.restrictedAt,
+      payoutsPausedAt: creator.payoutsPausedAt,
       deletionRequestedAt: user.deletionRequestedAt,
       stripe: {
         accountId: creator.stripeAccountId,
@@ -535,6 +542,13 @@ export class AdminService {
       ) {
         throw conflict('not_refundable', 'Only a paid order can be refunded.');
       }
+      if (await inPendingPayout(em, orderId)) {
+        // The transfer to the creator may be on its way (GR-40): refund once it settles or fails.
+        throw conflict(
+          'payout_in_progress',
+          'A payout covering this order is being sent. Try again in a few minutes.',
+        );
+      }
       if (await em.getRepository(Refund).existsBy({ orderId })) {
         throw conflict(
           'refund_exists',
@@ -565,11 +579,19 @@ export class AdminService {
         },
         em,
       );
-      return created;
+      return { created, paidOut: order.payoutStatus === PayoutStatus.Paid };
     });
+    if (refund.paidOut) {
+      // The creator was already paid for this order: recovering it is a separate admin step.
+      await this.emails.alert(
+        'refund_after_payout',
+        `order ${orderId}`,
+        `refund ${refund.created.id} of ${refund.created.amountCents} ${refund.created.currency}`,
+      );
+    }
     // Start it now; the refund job retries failures.
     await this.refunds.processDue({ orderIds: [orderId], limit: 1 }).catch(() => undefined);
-    const latest = await this.db.getRepository(Refund).findOneByOrFail({ id: refund.id });
+    const latest = await this.db.getRepository(Refund).findOneByOrFail({ id: refund.created.id });
     return { refundId: latest.id, status: latest.status, amountCents: latest.amountCents };
   }
 
@@ -669,6 +691,117 @@ export class AdminService {
     return payout;
   }
 
+  /** Pauses or resumes automatic payouts for a creator (GR-40). Earnings keep becoming eligible meanwhile. */
+  async setPayoutsPaused(admin: AdminUser, creatorId: string, paused: boolean, reason: string) {
+    return this.db.transaction(async (em) => {
+      const [row]: { pausedAt: Date | null }[] = await em.query(
+        `SELECT "payouts_paused_at" AS "pausedAt" FROM "creators" WHERE "id" = $1 FOR UPDATE`,
+        [creatorId],
+      );
+      if (!row) throw new NotFoundException('Creator not found');
+      if (paused !== !!row.pausedAt) {
+        await em.query(
+          `UPDATE "creators" SET "payouts_paused_at" = ${paused ? 'now()' : 'NULL'} WHERE "id" = $1`,
+          [creatorId],
+        );
+        await this.audit.record(
+          {
+            adminUserId: admin.id,
+            action: paused ? 'creator.payouts_pause' : 'creator.payouts_resume',
+            targetType: 'creator',
+            targetId: creatorId,
+            reason,
+            details: {},
+          },
+          em,
+        );
+      }
+      return { payoutsPaused: paused };
+    });
+  }
+
+  /**
+   * Holds one order's earnings out of payouts (a complaint, a suspected problem) or releases the hold (GR-40).
+   * Released orders go back to `eligible` when their review window has passed, else to `pending`.
+   */
+  async setPayoutHold(admin: AdminUser, orderId: string, held: boolean, reason: string) {
+    return this.db.transaction(async (em) => {
+      const order = await this.lockOrder(em, orderId);
+      if (order.payoutStatus === PayoutStatus.Paid) {
+        throw conflict('payout_paid', 'This order was already paid out.');
+      }
+      if (await inPendingPayout(em, orderId)) {
+        throw conflict(
+          'payout_in_progress',
+          'A payout covering this order is being sent. Try again in a few minutes.',
+        );
+      }
+      const from = order.payoutStatus;
+      let to: PayoutStatus = from;
+      if (held) to = PayoutStatus.Held;
+      else if (from === PayoutStatus.Held) {
+        to =
+          order.eligibleAt && order.eligibleAt.getTime() <= Date.now()
+            ? PayoutStatus.Eligible
+            : PayoutStatus.Pending;
+      }
+      if (to !== from) {
+        await em.update(Order, order.id, { payoutStatus: to });
+        await this.audit.record(
+          {
+            adminUserId: admin.id,
+            action: held ? 'order.payout_hold' : 'order.payout_release',
+            targetType: 'order',
+            targetId: orderId,
+            reason,
+            details: { from, to },
+          },
+          em,
+        );
+      }
+      return { payoutStatus: to };
+    });
+  }
+
+  /** Retries a failed automatic payout now: its held orders become eligible again and the job pays the creator. */
+  async retryPayout(admin: AdminUser, payoutId: string, reason: string) {
+    const creatorId = await this.db.transaction(async (em) => {
+      const [payout]: { creatorId: string; status: string; orderIds: string[] }[] = await em.query(
+        `SELECT "creator_id" AS "creatorId", "status", "order_ids" AS "orderIds"
+           FROM "payouts" WHERE "id" = $1 FOR UPDATE`,
+        [payoutId],
+      );
+      if (!payout) throw new NotFoundException('Payout not found');
+      if (payout.status !== 'failed') {
+        throw conflict('payout_not_failed', 'Only a failed payout can be retried.');
+      }
+      const [released]: [{ id: string }[], number] = await em.query(
+        `UPDATE "orders" SET "payout_status" = 'eligible', "updated_at" = now()
+          WHERE "id" = ANY($1::uuid[]) AND "payout_status" = 'held'
+            AND "eligible_at" IS NOT NULL AND "eligible_at" <= now()
+          RETURNING "id"`,
+        [payout.orderIds],
+      );
+      if (!released.length) {
+        throw conflict('nothing_to_retry', 'No order of this payout is still held.');
+      }
+      await this.audit.record(
+        {
+          adminUserId: admin.id,
+          action: 'payout.retry',
+          targetType: 'creator',
+          targetId: payout.creatorId,
+          reason,
+          details: { payoutId, released: released.length },
+        },
+        em,
+      );
+      return payout.creatorId;
+    });
+    const result = await this.payoutJob.run({ creatorId });
+    return { retried: true, ...result };
+  }
+
   /** The explicit, logged View materials action: 5-minute links to each current file. */
   async viewMaterials(admin: AdminUser, participantId: string, reason: string) {
     const participant = await this.db.getRepository(Participant).findOneBy({ id: participantId });
@@ -740,6 +873,15 @@ export class AdminService {
 
 function conflict(error: string, message: string) {
   return new ConflictException({ error, message });
+}
+
+/** The order is in an automatic payout whose transfer is not settled yet (GR-40). */
+async function inPendingPayout(em: EntityManager, orderId: string): Promise<boolean> {
+  const rows: unknown[] = await em.query(
+    `SELECT 1 FROM "payouts" WHERE "order_ids" @> ARRAY[$1::uuid] AND "status" = 'pending'`,
+    [orderId],
+  );
+  return rows.length > 0;
 }
 
 function assertPaid(order: Order) {

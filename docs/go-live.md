@@ -18,7 +18,9 @@ API enforces the last step: a live key (`sk_live_…`) makes it refuse to start 
 
 - [ ] Stripe account activated for live payments (business details, bank account, identity)
 - [ ] Connect live settings match test mode: Express, United States, branding, platform profile reviewed by Stripe
-- [ ] Payout schedule and platform fees confirmed against the P0 decisions
+- [ ] Payout schedule and platform fees confirmed against the P0 decisions (decided 11 Dec: after release + 7-day
+      review, 10% plus Stripe fees). Set `PAYOUTS_AUTOMATIC=true` once a test-mode payout ran end to end
+      ([payouts.md](payouts.md))
 - [ ] Radar rules reviewed (block high risk, 3D Secure when requested)
 - [ ] Dispute notifications go to Daniel
 

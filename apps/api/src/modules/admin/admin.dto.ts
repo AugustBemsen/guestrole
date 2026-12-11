@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -16,6 +17,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { StrictBoolean } from '../../common/strict-boolean';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const lower = ({ value }: { value: unknown }) =>
@@ -107,6 +109,13 @@ export class AdminRecordPayoutDto extends AdminReasonDto {
   @IsOptional()
   @Matches(STRIPE_TRANSFER)
   stripeTransferId?: string;
+}
+
+export class AdminPayoutHoldDto extends AdminReasonDto {
+  /** true holds the order's earnings out of payouts; false releases the hold. */
+  @StrictBoolean()
+  @IsBoolean()
+  held!: boolean;
 }
 
 export class AdminMarkPaidDto extends AdminReasonDto {

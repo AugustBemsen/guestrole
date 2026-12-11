@@ -31,14 +31,14 @@ balance transaction (GR-15); until it is read it counts as 0 and the line has `f
 Earning orders sit in a payout bucket from `orders.payout_status`: `pending` (until release + review window,
 GR-25), `eligible`, `paid` or `held`. pending + eligible + paid + held = net.
 
-- `GET /creators/me/earnings`: totals per currency, per project, and recorded payouts. `payoutMode: 'manual'`:
-  show no withdraw button.
+- `GET /creators/me/earnings`: totals per currency, per project, and recorded payouts. `payoutMode` is
+  `automatic` when `PAYOUTS_AUTOMATIC=true` (GR-40, [payouts.md](payouts.md)), else `manual`. No withdraw button.
 - `GET /creators/me/earnings/orders?projectId=&limit=&offset=`: the per-order table (date, role and spot, gross,
   fee, net, state). No fan names or emails.
 
 ### Manual payouts
 
-Until the P0 payout decision an admin transfers on Stripe by hand and records it with
+With `PAYOUTS_AUTOMATIC=false` (and as a fallback) an admin transfers on Stripe by hand and records it with
 `PayoutsService.record({ adminUserId, creatorId, orderIds, stripeTransferId?, status? })` (admin screens: GR-32).
 Only eligible earning orders of that creator, in one currency, with a known fee, and not in another payout; the
 amount is their net, so the payout always matches the ledger. `markPaid` sets the payout and its orders to `paid`.

@@ -46,8 +46,8 @@ export interface CreatorEarnings {
     status: string;
     totals: LedgerTotals[];
   }[];
-  /** Payouts are made by hand until the P0 decision: no withdraw button. */
-  payoutMode: 'manual';
+  /** automatic: the daily job pays after the review window (GR-40); manual: an admin does. No withdraw button. */
+  payoutMode: 'manual' | 'automatic';
   payouts: {
     id: string;
     amountCents: number;
@@ -115,7 +115,7 @@ export class EarningsService {
     return {
       totals: ledgerTotals(lines),
       projects: [...projects.values()],
-      payoutMode: 'manual',
+      payoutMode: process.env.PAYOUTS_AUTOMATIC === 'true' ? 'automatic' : 'manual',
       payouts: payouts.map((p) => ({ ...p, createdAt: new Date(p.createdAt).toISOString() })),
     };
   }

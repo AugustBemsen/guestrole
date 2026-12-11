@@ -34,8 +34,11 @@ export interface CreatorEarnings {
     status: string;
     totals: LedgerTotals[];
   }[];
-  /** Payouts are made by hand until the P0 decision: show no withdraw button. */
-  payoutMode: 'manual';
+  /**
+   * automatic: GuestRole pays eligible earnings to the creator's Stripe account daily after the review window
+   * (GR-40); manual: an admin does. Either way, show no withdraw button.
+   */
+  payoutMode: 'manual' | 'automatic';
   payouts: {
     id: string;
     amountCents: number;

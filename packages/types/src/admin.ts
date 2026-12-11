@@ -58,6 +58,11 @@ export interface AdminPayoutRecord {
   stripeTransferId: string | null;
   orderIds: string[];
   createdAt: string;
+  /** Made by the daily payout job (GR-40) rather than recorded by an admin. Only on creator detail. */
+  automatic?: boolean;
+  /** Transfer attempts that hit an error, and the last Stripe error (GR-40). */
+  attempts?: number;
+  lastError?: string | null;
 }
 
 export interface AdminCreatorDetail {
@@ -68,6 +73,8 @@ export interface AdminCreatorDetail {
   emailVerified: boolean;
   createdAt: string;
   restrictedAt: string | null;
+  /** Automatic payouts paused by an admin (GR-40). */
+  payoutsPausedAt: string | null;
   deletionRequestedAt: string | null;
   stripe: { accountId: string | null; ready: boolean; dashboardUrl: string | null };
   projects: {
@@ -235,4 +242,13 @@ export interface AdminMaterialsView {
     /** Valid 5 minutes. */
     url: string;
   }[];
+}
+
+/** Result of retrying a failed payout (GR-40): the payout job's run for that creator. */
+export interface AdminPayoutRetryResult {
+  retried: true;
+  created: number;
+  paid: number;
+  failed: number;
+  retrying: number;
 }

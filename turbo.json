@@ -33,6 +33,7 @@
         "API_PROXY_TARGET",
         "STRIPE_*",
         "JOBS_ENABLED",
+        "PAYOUTS_AUTOMATIC",
         "GIFTS_ENABLED",
         "GIFT_TOKEN_SECRET",
         "EMAIL_*",
