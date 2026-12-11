@@ -12,7 +12,21 @@
 - Each MDX file's front matter (`slug`, `screen`, `title`, `version`, `effectiveDate`, `draft`) must match
   `LEGAL_DOCUMENTS` in `packages/shared/src/config.ts`. A unit test (`modules/legal/legal-content.spec.ts`) fails
   on any drift, a missing file or an extra one.
-- The copy is a placeholder. Specialist legal review replaces it before live money; Nai owns the wording.
+- The copy comes from the GuestRole Master Legal & Compliance Pack v1.0 (11 Dec 2026), which is itself a draft
+  for independent legal review. Bracketed fields (`[NUMBER]`, `[LEGAL EMAIL]`, `[SUPPORT EMAIL]`, ...) are still
+  unfilled. Counsel signs off the final wording before live money; Nai owns it. Each page holds these pack
+  documents, in this order:
+
+  | Page       | Pack documents                                                                                               |
+  | ---------- | ------------------------------------------------------------------------------------------------------------ |
+  | terms      | 01 Website Terms of Use, 02 Fan Purchase Terms, 07 Gift a Role Terms, 03 Creator Agreement                   |
+  | privacy    | 04 Privacy Policy, 05 Cookie Policy                                                                          |
+  | refunds    | 06 Refund and Cancellation Policy, 20 Consumer Cancellation Notice and Form, 11 Complaints                   |
+  | guidelines | 12 Community and Content Standards, 08 Acceptable Use, 09 AI Content and Likeness, 10 Copyright and Takedown |
+
+  The consent and release documents (13 to 19) belong next to the F04 / gift-claim consent screens and the creator
+  onboarding, and the internal documents (21 to 30) are not published.
+
 - `LEGAL_FINAL` (shared config) stays `false` until that review signs off. While it is false every page shows the
   "Draft, under legal review" banner (`draft: true` in the API).
 - Changing a policy: edit the MDX, bump its version constant and the front matter together, update
