@@ -116,7 +116,7 @@ export function useAdminCancelProject(projectId: string) {
 
 export function useAdminRestrictCreator(creatorId: string) {
   return useAdminMutation(({ restricted, ...body }: AdminReason & { restricted: boolean }) =>
-    apiClient.post<{ restricted: boolean }>(
+    apiClient.post<{ restricted: boolean; releasedCheckouts?: number }>(
       `/admin/creators/${creatorId}/${restricted ? 'restrict' : 'unrestrict'}`,
       body,
     ),

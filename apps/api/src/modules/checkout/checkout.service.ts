@@ -19,6 +19,7 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Creator } from '../creators/creator.entity';
+import { assertCreatorSelling } from '../creators/creator-availability';
 import { rolePagePath } from '../creators/slug';
 import { EmailService } from '../emails/email.service';
 import { Order, type RoleSnapshot } from '../orders/entities/order.entity';
@@ -266,6 +267,7 @@ export class CheckoutService {
     await em.query(`SELECT "id" FROM "projects" WHERE "id" = $1 FOR SHARE`, [role.projectId]);
     const project = await em.findOneByOrFail(Project, { id: role.projectId });
     assertCastingOpen(project, now);
+    await assertCreatorSelling(em, project.creatorId);
 
     const draft = await this.participants.getDraft(participantId, em);
     if (!draft.completeness.complete) {
