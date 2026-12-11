@@ -62,13 +62,14 @@ the Bruno collection. "Web" items depend on the web and studio apps, which are n
 
 ## Release and cancellation
 
-| Check                                     | Status | Proof                                                                        |
-| ----------------------------------------- | ------ | ---------------------------------------------------------------------------- |
-| Close sales without losing commitments    | Pass   | `finish-casting.e2e-spec.ts`                                                 |
-| Release only when conditions are met      | Pass   | `release-project.e2e-spec.ts` refuses a project not in production            |
-| Eligible cast receives a working link     | Pass   | `release-project.e2e-spec.ts` P09 to eligible cast                           |
-| Cancellation triggers refunds and support | Pass   | `cancel-project.e2e-spec.ts`                                                 |
-| Ledger agrees with Stripe                 | Pass   | `earnings-settings.e2e-spec.ts` reconcile; `pnpm ledger:reconcile --project` |
+| Check                                                 | Status             | Proof                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Close sales without losing commitments                | Pass               | `finish-casting.e2e-spec.ts`                                                                                                                                                                                                                                                                              |
+| Release only when conditions are met                  | Pass               | `release-project.e2e-spec.ts` refuses a project not in production                                                                                                                                                                                                                                         |
+| Eligible cast receives a working link                 | Pass               | `release-project.e2e-spec.ts` P09 to eligible cast                                                                                                                                                                                                                                                        |
+| Cancellation triggers refunds and support             | Pass               | `cancel-project.e2e-spec.ts`                                                                                                                                                                                                                                                                              |
+| Ledger agrees with Stripe                             | Pass               | `earnings-settings.e2e-spec.ts` reconcile; `pnpm ledger:reconcile --project`                                                                                                                                                                                                                              |
+| Creators paid automatically after review, never twice | Pass, setup needed | `creator-payouts.e2e-spec.ts`: one transfer per creator and currency at the ledger net, reruns and racing runners pay once, a lost response is found by transfer group, refused transfers hold orders and alert, admin pause/hold/retry. Turn on with `PAYOUTS_AUTOMATIC=true` ([payouts.md](payouts.md)) |
 
 ## Security and usability
 

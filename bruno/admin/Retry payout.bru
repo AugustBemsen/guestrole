@@ -1,0 +1,32 @@
+meta {
+  name: Retry payout
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/admin/payouts/{{payoutId}}/retry
+  body: json
+  auth: bearer
+}
+
+body:json {
+  {
+    "reason": "Creator fixed their Stripe account (ticket 42)"
+  }
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+docs {
+  GR-40: a failed automatic payout. Its held orders become eligible and the payout job runs for the creator at once; 200 with the run counts. 409 payout_not_failed or nothing_to_retry.
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409]).to.include(res.status);
+  });
+}

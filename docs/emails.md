@@ -126,17 +126,21 @@ payment.
 Admin alerts (`EmailService.alert`) send one email per incident and log an `ALERT` line. They carry IDs and
 technical messages only, never personal data:
 
-| Kind              | When                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------- |
-| `webhook_failed`  | A Stripe webhook handler threw (Stripe retries; one alert per event ID)                        |
-| `email_failed`    | An email failed after every attempt (an alert email that fails is only logged)                 |
-| `outbox_failed`   | An outbox event failed 5 times. After 20 failures it is left with its `last_error`             |
-| `refund_failed`   | A refund failed (with X09 to the buyer)                                                        |
-| `dispute_opened`  | `charge.dispute.created`                                                                       |
-| `mystery_leak`    | Creator text in an email to a gift recipient named their role; that email was not sent (GR-31) |
-| `server_error`    | The API answered a 5xx; one per route and error type per hour, route pattern only (GR-34)      |
-| `fee_read_failed` | Stripe fees for a paid order could not be read; the ledger shows the fee as pending (GR-34)    |
-| `late_payment`    | A payment arrived after the spot was gone; the refund job returns it automatically             |
+| Kind                   | When                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webhook_failed`       | A Stripe webhook handler threw (Stripe retries; one alert per event ID)                                                                               |
+| `email_failed`         | An email failed after every attempt (an alert email that fails is only logged)                                                                        |
+| `outbox_failed`        | An outbox event failed 5 times. After 20 failures it is left with its `last_error`                                                                    |
+| `refund_failed`        | A refund failed (with X09 to the buyer)                                                                                                               |
+| `dispute_opened`       | `charge.dispute.created`                                                                                                                              |
+| `mystery_leak`         | Creator text in an email to a gift recipient named their role; that email was not sent (GR-31)                                                        |
+| `server_error`         | The API answered a 5xx; one per route and error type per hour, route pattern only (GR-34)                                                             |
+| `fee_read_failed`      | Stripe fees for a paid order could not be read; the ledger shows the fee as pending (GR-34)                                                           |
+| `late_payment`         | A payment arrived after the spot was gone; the refund job returns it automatically                                                                    |
+| `payout_failed`        | A creator payout transfer was refused or failed 5 times; its orders are `held` (GR-40). Also when partial refunds leave a creator's net at or below 0 |
+| `transfer_reversed`    | `transfer.reversed` on a payout transfer (GR-40)                                                                                                      |
+| `refund_after_payout`  | An admin refunded an order whose earnings were already paid out; recover from the creator by hand (GR-40)                                             |
+| `dispute_after_payout` | A dispute opened on an order in a creator payout (GR-40)                                                                                              |
 
 Overdue fulfilment and unsafe content alerts belong to the admin console (GR-32 onwards); stale jobs are already
 reported by `GET /api/health/jobs`.

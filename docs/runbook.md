@@ -99,3 +99,13 @@ Needs Stripe test keys and the web app.
 4. Pay a second time with `4000 0000 0000 0002` (declined): no spot, no cast record.
 5. Resend the `checkout.session.completed` event from the dashboard: still one order, one F01.
 6. Record the result in `docs/acceptance.md`.
+
+## A creator payout failed (`payout_failed`) or was reversed (GR-40)
+
+1. Open the creator in the admin console: the payout shows `failed` with `lastError` and its orders are `held`.
+2. Fix the cause in Stripe (account restricted, insufficient platform balance, wrong currency).
+3. `POST /admin/payouts/:id/retry` with a reason. It pays at once; nothing is sent twice because the job looks the
+   transfer up by `transfer_group = payout:{id}` before creating one.
+4. `transfer_reversed`, `refund_after_payout`, `dispute_after_payout`: the creator has money they should not keep.
+   Recover it in the Stripe dashboard (reverse the transfer) and note it in the audit reason. See
+   [payouts.md](payouts.md).

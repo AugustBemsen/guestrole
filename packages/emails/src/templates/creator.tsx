@@ -373,7 +373,11 @@ export type AdminAlertKind =
   | 'late_payment'
   | 'mystery_leak'
   | 'server_error'
-  | 'fee_read_failed';
+  | 'fee_read_failed'
+  | 'payout_failed'
+  | 'transfer_reversed'
+  | 'refund_after_payout'
+  | 'dispute_after_payout';
 
 export interface AdminAlertData {
   kind: AdminAlertKind;
@@ -394,6 +398,10 @@ const ALERT_TITLES: Record<AdminAlertKind, string> = {
   mystery_leak: 'A mystery gift email was blocked',
   server_error: 'The API answered a server error',
   fee_read_failed: 'Stripe fees could not be read for an order',
+  payout_failed: 'A creator payout failed',
+  transfer_reversed: 'A creator transfer was reversed',
+  refund_after_payout: 'An order was refunded after its creator was paid',
+  dispute_after_payout: 'A dispute was opened after the creator was paid',
 };
 
 export const adminAlertTitle = (kind: AdminAlertKind) => ALERT_TITLES[kind];

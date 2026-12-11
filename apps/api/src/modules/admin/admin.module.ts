@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { authConfigFromEnv } from '../auth/auth.config';
 import { ActionTokensModule } from '../auth/action-tokens.module';
 import { EarningsModule } from '../earnings/earnings.module';
+import { EmailsModule } from '../emails/emails.module';
 import { GiftTokensModule } from '../gifts/gift-tokens.module';
 import { MaterialsModule } from '../materials/materials.module';
 import { ParticipantAccessModule } from '../participant-access/participant-access.module';
@@ -23,6 +24,7 @@ import { AdminService } from './admin.service';
     }),
     ActionTokensModule,
     EarningsModule,
+    EmailsModule,
     GiftTokensModule,
     MaterialsModule,
     ParticipantAccessModule,

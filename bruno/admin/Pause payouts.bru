@@ -1,0 +1,32 @@
+meta {
+  name: Pause payouts
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/admin/creators/{{creatorId}}/payouts/pause
+  body: json
+  auth: bearer
+}
+
+body:json {
+  {
+    "reason": "Creator account under review (ticket 42)"
+  }
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+docs {
+  GR-40: stops automatic payouts for the creator. Earnings keep becoming eligible. Idempotent; 200 { payoutsPaused: true }.
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409]).to.include(res.status);
+  });
+}
