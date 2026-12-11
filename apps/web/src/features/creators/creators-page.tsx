@@ -1,3 +1,4 @@
+import { CrudOperator } from '@guestrole/api-client';
 import { useCreators } from '@guestrole/queries';
 import { useUiStore } from '../../lib/ui-store';
 
@@ -8,7 +9,7 @@ export function CreatorsPage() {
   // Ask the API for only the columns this list renders.
   const creators = useCreators({
     fields: ['displayName', 'slug', 'stripeReady'],
-    filter: onlyReady ? [{ field: 'stripeReady', operator: '$eq', value: true }] : [],
+    filter: onlyReady ? [{ field: 'stripeReady', operator: CrudOperator.Eq, value: true }] : [],
     sort: [{ field: 'createdAt', order: 'DESC' }],
     limit: 25,
   });

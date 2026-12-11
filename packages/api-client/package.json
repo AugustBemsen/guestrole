@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@dataui/crud-request": "^5.3.6",
+    "@guestrole/shared": "workspace:*",
     "axios": "^1.22.0"
   },
   "devDependencies": {

@@ -1,30 +1,9 @@
 import { RequestQueryBuilder } from '@dataui/crud-request';
 
-/** @dataui/crud filter operators. `…L` variants are case-insensitive. */
-export type CrudOperator =
-  | '$eq'
-  | '$ne'
-  | '$gt'
-  | '$lt'
-  | '$gte'
-  | '$lte'
-  | '$starts'
-  | '$ends'
-  | '$cont'
-  | '$excl'
-  | '$in'
-  | '$notin'
-  | '$isnull'
-  | '$notnull'
-  | '$between'
-  | '$eqL'
-  | '$neL'
-  | '$startsL'
-  | '$endsL'
-  | '$contL'
-  | '$exclL'
-  | '$inL'
-  | '$notinL';
+import { CrudOperator } from '@guestrole/shared';
+
+/** The operators are the shared `CrudOperator` enum (also used by the API's filter guard), re-exported for apps. */
+export { CrudOperator };
 
 export interface CrudFilter<T> {
   field: keyof T & string;
