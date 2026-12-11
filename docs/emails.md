@@ -97,21 +97,22 @@ payment.
 
 ## Creator and account
 
-| ID    | Trigger                                                                                 | Template                  | Key                                                                  | Status   |
-| ----- | --------------------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------- | -------- |
-| C-E01 | Register; resend; change of email (to the new address)                                  | `VerifyEmail`             | `user:{id}:C-E01:{tokenHash}` (`:change:` for a change)              | built    |
-| C-E02 | Forgot password                                                                         | `ResetPassword`           | `user:{id}:C-E02:{tokenHash}`                                        | built    |
-| C-E03 | Password reset or changed; email changed (to the old address)                           | `AccountChanged`          | `user:{id}:C-E03:{password:{sessionVersion} or email:{tokenHash}}`   | built    |
-| C-E04 | Email verified (welcome)                                                                | `Welcome`                 | `creator:{id}:C-E04`                                                 | built    |
-| C-E05 | Stripe needs action (`account.updated`), at most once a day                             | `StripeActionRequired`    | `creator:{id}:C-E05:{time}`                                          | built    |
-| C-E06 | `project.published` (live); `order.paid` (sold)                                         | `CastingUpdate`           | `project:{id}:C-E06:live`, `order:{id}:C-E06:sold`                   | built    |
-| C-E07 | `participant.materials_updated` (one per cast member per window); replacements received | `MaterialsUpdated`        | `participant:{id}:C-E07:{window}`, `replacement:{id}:C-E07`          | built    |
-| C-E08 | `project-reminders` job, 24 h before `closes_at`; `project.casting_finished`            | `CastingClosedOrClosing`  | `project:{id}:C-E08:closing:{closesAt}`, `project:{id}:C-E08:closed` | built    |
-| C-E09 | `project-reminders` job: every 30 days in production without a Cast Update              | `ProductionReminder`      | `project:{id}:C-E09:{since}:{n}`                                     | built    |
-| C-E10 | `project.released`                                                                      | `ProjectReleasedCreator`  | `release:{projectId}:C-E10`                                          | built    |
-| C-E11 | Issue needs the creator's response                                                      | —                         | —                                                                    | deferred |
-| C-E12 | `project.cancelled`                                                                     | `ProjectCancelledCreator` | `project:{id}:C-E12:cancelled`                                       | built    |
-| C-E13 | `earnings-notices` job, daily: orders that became eligible or paid                      | `EarningsUpdate`          | `earnings:{creatorId}:{hash}`                                        | built    |
+| ID    | Trigger                                                                                 | Template                   | Key                                                                  | Status   |
+| ----- | --------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------- | -------- |
+| C-E01 | Register; resend; change of email (to the new address)                                  | `VerifyEmail`              | `user:{id}:C-E01:{tokenHash}` (`:change:` for a change)              | built    |
+| C-E02 | Forgot password                                                                         | `ResetPassword`            | `user:{id}:C-E02:{tokenHash}`                                        | built    |
+| C-E03 | Password reset or changed; email changed (to the old address)                           | `AccountChanged`           | `user:{id}:C-E03:{password:{sessionVersion} or email:{tokenHash}}`   | built    |
+| C-E04 | Email verified (welcome)                                                                | `Welcome`                  | `creator:{id}:C-E04`                                                 | built    |
+| C-E05 | Stripe needs action (`account.updated`), at most once a day                             | `StripeActionRequired`     | `creator:{id}:C-E05:{time}`                                          | built    |
+| C-E06 | `project.published` (live); `order.paid` (sold)                                         | `CastingUpdate`            | `project:{id}:C-E06:live`, `order:{id}:C-E06:sold`                   | built    |
+| C-E07 | `participant.materials_updated` (one per cast member per window); replacements received | `MaterialsUpdated`         | `participant:{id}:C-E07:{window}`, `replacement:{id}:C-E07`          | built    |
+| C-E08 | `project-reminders` job, 24 h before `closes_at`; `project.casting_finished`            | `CastingClosedOrClosing`   | `project:{id}:C-E08:closing:{closesAt}`, `project:{id}:C-E08:closed` | built    |
+| C-E09 | `project-reminders` job: every 30 days in production without a Cast Update              | `ProductionReminder`       | `project:{id}:C-E09:{since}:{n}`                                     | built    |
+| C-E10 | `project.released`                                                                      | `ProjectReleasedCreator`   | `release:{projectId}:C-E10`                                          | built    |
+| C-E11 | Issue needs the creator's response                                                      | —                          | —                                                                    | deferred |
+| C-E12 | `project.cancelled`                                                                     | `ProjectCancelledCreator`  | `project:{id}:C-E12:cancelled`                                       | built    |
+| C-E13 | `earnings-notices` job, daily: orders that became eligible or paid                      | `EarningsUpdate`           | `earnings:{creatorId}:{hash}`                                        | built    |
+| C-E14 | `project.estimate_changed`: confirmation to the creator, every change (Nai, 11 Dec)     | `ReleaseEstimateConfirmed` | `estimate:{changeId}:C-E14`                                          | built    |
 
 - C-E09: `since` is the later of casting close and the last sent Cast Update, so an update restarts the count.
 - C-E10 covers the release only. The creator changes the estimate themselves, so no email confirms it to them.

@@ -184,6 +184,42 @@ describe('release estimate changes (e2e)', () => {
     expect(mails[0].text).toContain('third');
   });
 
+  it('confirms every change to the creator (C-E14), once each, even ones a later change superseded', async () => {
+    const s = await live();
+    await castMember(s.role, 1);
+    const [{ email: creatorEmail }]: { email: string }[] = await db.query(
+      `SELECT u."email" FROM "users" u JOIN "creators" c ON c."user_id" = u."id" WHERE c."id" = $1`,
+      [s.creator.id],
+    );
+    for (const [n, note] of [
+      [4, 'Adding a rooftop scene.'],
+      [6, 'Reshoots.'],
+    ] as const) {
+      await change(s.auth, s.project.id, { releaseEstimate: monthFromNow(n), note }).expect(200);
+    }
+    await runOutbox();
+    await runOutbox();
+    const mails = outbox.filter((m) => m.to === creatorEmail && m.template === 'C-E14');
+    expect(mails).toHaveLength(2);
+    expect(mails.map((m) => m.subject)).toEqual([
+      `Release estimate updated for ${s.project.title}`,
+      `Release estimate updated for ${s.project.title}`,
+    ]);
+    expect(mails[0].text).toContain('Adding a rooftop scene.');
+    expect(mails[1].text).toContain('Reshoots.');
+    expect(mails[1].text).toContain('/studio/projects/');
+    // The cast only hears the latest one.
+    expect(
+      outbox.filter((m) => m.template === 'P07' && m.text.includes('Adding a rooftop')),
+    ).toHaveLength(0);
+    const keys: { key: string }[] = await db.query(
+      `SELECT "idempotency_key" AS "key" FROM "email_events" WHERE "idempotency_key" LIKE 'estimate:%:C-E14'
+          AND "idempotency_key" = ANY(SELECT 'estimate:' || id || ':C-E14' FROM release_estimate_changes WHERE project_id = $1)`,
+      [s.project.id],
+    );
+    expect(keys).toHaveLength(2);
+  });
+
   it('skips fans owed a refund and unpaid orders', async () => {
     const s = await live();
     const paid = await castMember(s.role, 1);

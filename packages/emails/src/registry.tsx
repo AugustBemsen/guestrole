@@ -17,6 +17,8 @@ import {
   type MaterialsUpdatedData,
   ProjectCancelledCreator,
   ProjectReleasedCreator,
+  ReleaseEstimateConfirmed,
+  type ReleaseEstimateConfirmedData,
   type ProjectReleasedCreatorData,
   EarningsUpdate,
   type EarningsUpdateData,
@@ -102,6 +104,7 @@ export interface EmailTemplateData {
   'C-E10': ProjectReleasedCreatorData;
   'C-E12': ProjectCancelledCreatorData;
   'C-E13': EarningsUpdateData;
+  'C-E14': ReleaseEstimateConfirmedData;
   'A-DEL': AccountDeletionRequestData;
   'A-ALERT': AdminAlertData;
   F01: CastConfirmedData;
@@ -190,6 +193,11 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: ProjectReleasedCreator,
   },
   'C-E13': { version: 1, subject: () => 'Your earnings were updated', component: EarningsUpdate },
+  'C-E14': {
+    version: 1,
+    subject: (d) => `Release estimate updated for ${d.project}`,
+    component: ReleaseEstimateConfirmed,
+  },
   'A-ALERT': {
     version: 1,
     subject: (d) => `[GuestRole alert] ${adminAlertTitle(d.kind)}: ${d.ref}`,

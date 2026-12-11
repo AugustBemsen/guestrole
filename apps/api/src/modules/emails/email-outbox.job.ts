@@ -570,7 +570,26 @@ export class EmailOutboxJob {
       reason?: string | null;
     };
     if (!project || !p.to) return;
-    // Superseded by a later change: only the latest estimate is worth an email.
+    // C-E14 (Nai, 11 Dec): every change is confirmed to the creator, even one a later change supersedes.
+    const creatorTo = await this.creatorEmail(em, project.id);
+    if (creatorTo && p.reason) {
+      await this.sendOnce(
+        em,
+        p.changeId ? `estimate:${p.changeId}:C-E14` : `project:${project.id}:C-E14:${p.to}`,
+        {
+          template: 'C-E14',
+          to: creatorTo,
+          data: {
+            project: project.title ?? 'Your project',
+            oldEstimate: p.from ? formatMonth(p.from) : null,
+            newEstimate: formatMonth(p.to),
+            note: p.reason,
+            projectUrl: this.emails.webUrl(`/studio/projects/${project.id}`),
+          },
+        },
+      );
+    }
+    // Superseded by a later change: only the latest estimate is worth an email to the cast.
     if (monthOf(project.releaseEstimateCurrent) !== p.to) return;
     if (p.changeId) {
       const [latest] = await em.query<{ id: string }[]>(
