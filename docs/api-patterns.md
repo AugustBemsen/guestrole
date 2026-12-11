@@ -51,6 +51,11 @@ The global config (`common/crud.config.ts`) adds, for every `@Crud()` controller
 - `AppExceptionFilter` maps any Postgres data exception (SQLSTATE class 22) that slips past validation to a
   400 `Invalid input` (logged as a warning, no admin alert) and unique violations to 409.
 
+Operators are one shared enum, `CrudOperator` in `@guestrole/shared` (re-exported by `@guestrole/api-client`),
+with the groups the API checks (`CRUD_LIKE_OPERATORS`, `CRUD_TEXT_OPERATORS`, `CRUD_LIST_OPERATORS`...). Web,
+studio and admin code write `CrudOperator.ContL`, never a `'$contL'` string. The array operators of the library
+(`$contArr`, `$intersectsArr`) are not in it and answer 400.
+
 Note `s` replaces `filter` and `or` entirely (library behaviour). Web code should send one or the other.
 
 A CRUD controller never scopes by a value from the query. If a list must show only the caller's rows, it is

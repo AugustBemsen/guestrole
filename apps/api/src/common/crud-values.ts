@@ -1,5 +1,11 @@
 import type { EntityMetadata } from 'typeorm';
 import type { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import {
+  CRUD_LIST_OPERATORS,
+  CRUD_NULL_OPERATORS,
+  CRUD_OPERATORS,
+  CRUD_TEXT_OPERATORS,
+} from '@guestrole/shared';
 
 /**
  * Type checks for @dataui/crud filter values (GR-52), so a value Postgres can't cast is a 400, not a 500.
@@ -31,35 +37,11 @@ const INT_RANGES: Record<string, [number, number]> = {
   int8: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
 };
 
-/** Operators that compile to LIKE or LOWER(): text columns only. */
-const TEXT_OPERATORS = new Set([
-  '$starts',
-  '$ends',
-  '$cont',
-  '$excl',
-  '$eqL',
-  '$neL',
-  '$startsL',
-  '$endsL',
-  '$contL',
-  '$exclL',
-  '$inL',
-  '$notinL',
-]);
-const LIST_OPERATORS = new Set(['$in', '$notin', '$inL', '$notinL']);
-const NULL_OPERATORS = new Set(['$isnull', '$notnull']);
-const KNOWN_OPERATORS = new Set([
-  ...TEXT_OPERATORS,
-  ...LIST_OPERATORS,
-  ...NULL_OPERATORS,
-  '$eq',
-  '$ne',
-  '$gt',
-  '$lt',
-  '$gte',
-  '$lte',
-  '$between',
-]);
+// Operator groups live in @guestrole/shared (CrudOperator), so every app agrees on them.
+const TEXT_OPERATORS = new Set<string>(CRUD_TEXT_OPERATORS);
+const LIST_OPERATORS = new Set<string>(CRUD_LIST_OPERATORS);
+const NULL_OPERATORS = new Set<string>(CRUD_NULL_OPERATORS);
+const KNOWN_OPERATORS = new Set<string>(CRUD_OPERATORS);
 
 /** The kind of the column behind a filter field (`slug`, or `relation.field` for joins). */
 export function columnKind(metadata: EntityMetadata, field: string): ColumnKind | null {

@@ -6,6 +6,7 @@ import {
   type NestInterceptor,
 } from '@nestjs/common';
 import type { CrudRequest, MergedCrudOptions, QueryOptions } from '@dataui/crud';
+import { CRUD_LIKE_OPERATORS, CRUD_LOWER_OPERATORS } from '@guestrole/shared';
 import type { Observable } from 'rxjs';
 import { DataSource, type EntityMetadata, type EntityTarget, type ObjectLiteral } from 'typeorm';
 import { checkCondition, columnKind, type ColumnKind, type QueryFilter } from './crud-values';
@@ -82,26 +83,8 @@ export class CrudFieldGuardInterceptor implements NestInterceptor {
   }
 }
 
-const LIKE_OPERATORS = new Set([
-  '$starts',
-  '$ends',
-  '$cont',
-  '$excl',
-  '$startsL',
-  '$endsL',
-  '$contL',
-  '$exclL',
-]);
-const LOWER_OPERATORS = new Set([
-  '$eqL',
-  '$neL',
-  '$inL',
-  '$notinL',
-  '$startsL',
-  '$endsL',
-  '$contL',
-  '$exclL',
-]);
+const LIKE_OPERATORS = new Set<string>(CRUD_LIKE_OPERATORS);
+const LOWER_OPERATORS = new Set<string>(CRUD_LOWER_OPERATORS);
 
 /** Escapes LIKE wildcards; backslash is Postgres' default LIKE escape character. */
 export function escapeLike(value: string): string {
