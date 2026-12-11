@@ -28,6 +28,8 @@ tests {
 }
 
 docs {
-  Ends every session, blocks sign-in (403 `account_restricted`) and publishing (`creator_restricted`). Live
-  projects keep running; cancel them separately. `/unrestrict` lifts it.
+  Ends every session, blocks sign-in (403 `account_restricted`) and publishing (`creator_restricted`). Hides the
+  public profile and casting pages (404) and stops new purchases: drafts, checkouts and gift checkouts answer 409
+  `creator_unavailable`, and open checkouts are released (`releasedCheckouts`). Existing fans keep their casting
+  links, materials and support. Live projects keep running; cancel them separately. `/unrestrict` lifts it.
 }

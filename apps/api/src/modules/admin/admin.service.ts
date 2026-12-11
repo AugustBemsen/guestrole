@@ -23,6 +23,7 @@ import { OrderEvent, ParticipantEvent, recordEvent } from '../events/domain-even
 import { Gift } from '../gifts/entities/gift.entity';
 import { giftTokenHash, GIFT_TOKENS_CONFIG, type GiftTokensConfig } from '../gifts/gift-tokens';
 import { Material } from '../materials/entities/material.entity';
+import { CheckoutService } from '../checkout/checkout.service';
 import { MediaService } from '../materials/media.service';
 import { Order } from '../orders/entities/order.entity';
 import { Participant } from '../orders/entities/participant.entity';
@@ -86,6 +87,7 @@ export class AdminService {
     private readonly cancels: ProjectCancelService,
     private readonly payouts: PayoutsService,
     private readonly media: MediaService,
+    private readonly checkout: CheckoutService,
     @Inject(GIFT_TOKENS_CONFIG) private readonly giftTokens: GiftTokensConfig,
     @Inject(STRIPE_CONFIG) private readonly stripe: StripeConfig,
   ) {}
@@ -592,9 +594,13 @@ export class AdminService {
     return { cancelled: true, refunds: result.refundOrderIds?.length ?? 0 };
   }
 
-  /** Restricts (no sign-in, sessions ended, no publishing) or lifts the restriction. */
+  /**
+   * Restricts or lifts the restriction. Restricted (GR-32, Nai 11 Dec): no sign-in, sessions ended, no
+   * publishing, public profile and casting pages hidden, no new purchases. Checkouts already open are released
+   * (spot freed, Stripe session expired). Existing fans keep their casting links, materials and support.
+   */
   async setRestricted(admin: AdminUser, creatorId: string, restricted: boolean, reason: string) {
-    await this.db.transaction(async (em) => {
+    const pending = await this.db.transaction(async (em) => {
       const creator = await em
         .getRepository(Creator)
         .createQueryBuilder('c')
@@ -620,8 +626,24 @@ export class AdminService {
         },
         em,
       );
+      if (!restricted) return [];
+      // Checkouts that started before the restriction (they held the creator row FOR SHARE, so all are
+      // committed by now); none can start after it.
+      const open: { id: string }[] = await em.query(
+        `SELECT o."id" FROM "orders" o JOIN "roles" r ON r."id" = o."role_id"
+           JOIN "projects" p ON p."id" = r."project_id"
+          WHERE p."creator_id" = $1 AND o."payment_status" = 'pending'`,
+        [creator.id],
+      );
+      return open.map((o) => o.id);
     });
-    return { restricted };
+    let released = 0;
+    for (const orderId of pending) {
+      if (await this.checkout.release(orderId, PaymentStatus.Expired, { notifyFan: false })) {
+        released++;
+      }
+    }
+    return { restricted, releasedCheckouts: released };
   }
 
   /** Records a manual payout (GR-26 ledger), optionally already paid with its Stripe transfer. */

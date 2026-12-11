@@ -185,11 +185,14 @@ export class CastingService {
     const repo = this.db.getRepository(Creator);
     const query = () => repo.createQueryBuilder('c').addSelect('c.avatarKey');
     const current = await query().where('c.slug = :slug', { slug }).getOne();
-    if (current) return current;
-    const old = await this.db.getRepository(CreatorSlugHistory).findOneBy({ oldSlug: slug });
-    const moved = old && (await query().where('c.id = :id', { id: old.creatorId }).getOne());
-    if (!moved?.slug) throw notFound();
-    return moved;
+    const old = current
+      ? null
+      : await this.db.getRepository(CreatorSlugHistory).findOneBy({ oldSlug: slug });
+    const found =
+      current ?? (old && (await query().where('c.id = :id', { id: old.creatorId }).getOne()));
+    // A restricted creator's profile and casting pages are hidden (Nai, 11 Dec): the same 404 as no creator.
+    if (!found?.slug || found.restrictedAt) throw notFound();
+    return found;
   }
 
   private async project(creatorId: string, shortId: string): Promise<Project> {

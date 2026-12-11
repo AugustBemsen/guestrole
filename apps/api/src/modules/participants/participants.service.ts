@@ -19,6 +19,7 @@ import {
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, In, IsNull, Not } from 'typeorm';
 import { ActionTokensService } from '../auth/action-tokens.service';
+import { assertCreatorSelling } from '../creators/creator-availability';
 import { Material } from '../materials/entities/material.entity';
 import { Consent } from '../orders/entities/consent.entity';
 import { Order } from '../orders/entities/order.entity';
@@ -91,6 +92,7 @@ export class ParticipantsService {
       if (!role) throw new NotFoundException('Role not found');
       const project = await em.findOneByOrFail(Project, { id: role.projectId });
       assertCastingOpen(project);
+      await assertCreatorSelling(em, project.creatorId);
       // Every spot sold: say so now, before the fan uploads anything. A
       // reserved spot can still come back, so that is not sold out.
       const [open] = await em.query(
