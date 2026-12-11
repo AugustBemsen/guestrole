@@ -18,6 +18,7 @@ import { Refund } from '../modules/payments/entities/refund.entity';
 import { StripeEvent } from '../modules/payments/entities/stripe-event.entity';
 import { JobHeartbeat } from '../modules/ops/job-heartbeat.entity';
 import { Project } from '../modules/projects/entities/project.entity';
+import { ReleaseEstimateChange } from '../modules/projects/entities/release-estimate-change.entity';
 import { Role } from '../modules/roles/entities/role.entity';
 import { Spot } from '../modules/roles/entities/spot.entity';
 import { UpdateDelivery } from '../modules/updates/entities/update-delivery.entity';
@@ -34,6 +35,7 @@ export const ENTITIES = [
   Creator,
   CreatorSlugHistory,
   Project,
+  ReleaseEstimateChange,
   Role,
   Spot,
   Order,

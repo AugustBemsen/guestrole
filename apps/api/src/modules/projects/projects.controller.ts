@@ -17,7 +17,12 @@ import { ArtworkConfirmDto, ArtworkUploadDto } from '../storage/public-images.dt
 import { CastingCloseService } from './casting-close.service';
 import { ProjectCancelService } from './project-cancel.service';
 import { ProjectEditorService } from './project-editor.service';
-import { CancelProjectDto, ProjectFieldsDto, ReleaseProjectDto } from './projects.dto';
+import {
+  CancelProjectDto,
+  ProjectFieldsDto,
+  ReleaseEstimateChangeDto,
+  ReleaseProjectDto,
+} from './projects.dto';
 import { ProjectReleaseService } from './project-release.service';
 import { ProjectsHistoryService } from './projects-history.service';
 
@@ -60,6 +65,26 @@ export class ProjectsController {
     @Body() dto: ProjectFieldsDto,
   ) {
     return this.editor.update(user.creator.id, projectId, dto);
+  }
+
+  /** CM06 (GR-36): move the release estimate of a live project, with a note to the cast (P07). */
+  @Post(':projectId/release-estimate')
+  @HttpCode(200)
+  changeReleaseEstimate(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: ReleaseEstimateChangeDto,
+  ) {
+    return this.editor.changeReleaseEstimate(user.creator.id, projectId, dto);
+  }
+
+  /** CM06 history: every move of the estimate, newest first. */
+  @Get(':projectId/release-estimate/changes')
+  releaseEstimateChanges(
+    @CurrentUser() user: SessionUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    return this.editor.releaseEstimateChanges(user.creator.id, projectId);
   }
 
   /** The review section: every reason publish would fail, without trying. */
