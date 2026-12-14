@@ -68,6 +68,10 @@ export const MaterialAccessState = {
   /** The project was cancelled (GR-24): the creator can no longer see it; the fan still can. */
   Revoked: 'revoked',
   Deleted: 'deleted',
+  /** Verified by type, waiting for the malware scan (GR-39). Nobody can open it, not even the fan or an admin. */
+  PendingScan: 'pending_scan',
+  /** The scan found malware (GR-39): the file is gone from storage and the row is soft-deleted. */
+  Infected: 'infected',
 } as const;
 export type MaterialAccessState = (typeof MaterialAccessState)[keyof typeof MaterialAccessState];
 

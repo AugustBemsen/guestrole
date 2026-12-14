@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
+  MaterialAccessState,
   MaterialsStatus,
   PaymentStatus,
   ProjectStatus,
@@ -205,6 +206,7 @@ export class CastService {
         label: slot.label,
         kind: slot.kind,
         required: slot.required,
+        rejected: slot.rejected,
         ...(slot.kind === 'voice'
           ? { prompt: slot.prompt ?? null, maxSeconds: slot.maxSeconds }
           : {}),
@@ -251,18 +253,31 @@ export class CastService {
     return this.media.createUploadUrl({ participantId, ...upload });
   }
 
-  /** Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). */
+  /**
+   * Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). With malware
+   * scanning on (GR-39) the creator is told when the scan finds the file clean, never before.
+   */
   async confirmUpload(participantId: string, materialId: string): Promise<Material> {
     const ctx = await this.context(participantId);
     assertCanChange(ctx);
-    // verifiedNow is true for exactly one of several concurrent confirms (GR-54): one C-E07 event.
-    const { material, verifiedNow } = await this.media.confirm(materialId, participantId);
+    // The slot decides whether this is a replacement; it never changes after the upload URL.
+    const target = await this.db.getRepository(Material).findOne({
+      where: { id: materialId, participantId },
+      select: { id: true, slot: true },
+    });
     // A replacement upload is reported once, when the fan submits the request (GR-21).
-    const replacing = (await this.replacements.open(participantId))?.slots.includes(material.slot);
+    const replacing =
+      target && (await this.replacements.open(participantId))?.slots.includes(target.slot);
     // A gift recipient still onboarding is reported once, on submit (GR-30).
     const onboarding =
       ctx.order.isGift && ctx.participant.materialsStatus === MaterialsStatus.Incomplete;
-    if (verifiedNow && !replacing && !onboarding) {
+    const notify = Boolean(target && !replacing && !onboarding);
+    // verifiedNow is true for exactly one of several concurrent confirms (GR-54): one C-E07 event. With malware
+    // scanning on (GR-39) the scan job sends it once the file is clean.
+    const { material, verifiedNow } = await this.media.confirm(materialId, participantId, {
+      notifyCreator: notify,
+    });
+    if (verifiedNow && notify && material.accessState !== MaterialAccessState.PendingScan) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
           projectId: ctx.project.id,

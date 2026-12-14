@@ -58,6 +58,7 @@ the Bruno collection. "Web" items depend on the web and studio apps, which are n
 | Replacements scoped correctly            | Pass   | `replacements.e2e-spec.ts` another fan cannot read or answer                                           |
 | Recipients by stable role and spot       | Pass   | `cast-updates.e2e-spec.ts` audience picker, selected spots                                             |
 | No public updates                        | Pass   | `cast-updates.e2e-spec.ts` updates reach only the chosen paid cast                                     |
+| Uploads scanned for malware (GR-39)      | Pass   | `malware-scan.e2e-spec.ts` EICAR caught, hidden until clean, fails closed, out-of-order scans          |
 | Email retry and delivery state tracked   | Pass   | `emails.e2e-spec.ts` retries, delivery status webhook; `cast-updates.e2e-spec.ts` retry with backoff   |
 
 ## Release and cancellation

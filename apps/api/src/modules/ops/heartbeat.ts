@@ -22,6 +22,8 @@ export const MONITORED_JOBS = {
   'project-reminders': 3 * 3600_000,
   /** Hourly: abandoned uploads (Q13, 7 days) and old rate-limit counters (GR-34). */
   cleanup: 3 * 3600_000,
+  /** Every 30 seconds: malware scan of confirmed uploads (GR-39); a no-op run when MALWARE_SCAN=off. */
+  'malware-scan': 20 * 60_000,
 } as const;
 export type MonitoredJob = keyof typeof MONITORED_JOBS;
 
