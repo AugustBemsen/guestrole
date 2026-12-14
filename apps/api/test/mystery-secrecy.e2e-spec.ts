@@ -12,6 +12,7 @@ import { createApp } from '../src/app';
 import { EmailProvider } from '../src/modules/emails/email.provider';
 import { EmailOutboxJob } from '../src/modules/emails/email-outbox.job';
 import type { PreviewEmailProvider } from '../src/modules/emails/preview.provider';
+import { ParticipantEvent, recordEvent } from '../src/modules/events/domain-events';
 import { Project } from '../src/modules/projects/entities/project.entity';
 import { StripeGateway } from '../src/modules/stripe/stripe.gateway';
 import { UpdateDeliveryJob } from '../src/modules/updates/update-delivery.job';
@@ -284,10 +285,19 @@ describe('mystery secrecy (e2e)', () => {
       (await request(server()).get(`/api/cast/${castToken}/materials`).expect(200)).body,
     );
 
+    // The malware scan rejects one of the recipient's files (GR-39): F08, as the scan job records it.
+    await db.transaction((em) =>
+      recordEvent(em, ParticipantEvent.MaterialRejected, 'participant', recipientId, {
+        materialId: randomUUID(),
+        slot: 'photo_selfie',
+      }),
+    );
+    await runOutbox();
+
     // Every email the recipient got before release, in full.
     const toRecipient = outbox.filter((m) => m.to === recipient);
     expect(new Set(toRecipient.map((m) => m.template))).toEqual(
-      new Set(['G06', 'G07', 'P01', 'P07', 'P05', 'P04', 'F04']),
+      new Set(['G06', 'G07', 'P01', 'P07', 'P05', 'P04', 'F04', 'F08']),
     );
     for (const m of toRecipient) {
       expect(RECIPIENT_TEMPLATE_IDS as readonly string[]).toContain(m.template);

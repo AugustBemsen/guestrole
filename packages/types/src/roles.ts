@@ -47,6 +47,10 @@ export interface RoleExtraSlotInput {
   label: string;
   kind: 'photo' | 'voice';
   required: boolean;
+  /** Voice only (GR-38): what the fan should say, up to 300 characters. */
+  prompt?: string | null;
+  /** Voice only (GR-38): longest recording in seconds, 5 to 300 (default 60). */
+  maxSeconds?: number;
 }
 
 export type CreateRoleInput = RoleInput & { name: string; priceCents: number; totalSpots: number };
@@ -68,4 +72,8 @@ export type RoleErrorCode =
   /** 400: a voice slot while voice is off. */
   | 'feature_disabled'
   /** 400: two extras share a slot key, or one reuses a standard slot. */
-  | 'duplicate_slot';
+  | 'duplicate_slot'
+  /** 400: a prompt or maxSeconds on a photo slot (GR-38). */
+  | 'invalid_extra'
+  /** 400: an existing slot key sent with the other kind (GR-38). */
+  | 'slot_kind_changed';

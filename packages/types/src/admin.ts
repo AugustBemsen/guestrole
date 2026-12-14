@@ -232,7 +232,7 @@ export interface AdminMaterialsView {
     version: number;
     mime: string;
     accessState: string;
-    /** Valid 5 minutes. */
-    url: string;
+    /** Valid 5 minutes. Null while the file waits for its malware scan (GR-39). */
+    url: string | null;
   }[];
 }

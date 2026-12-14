@@ -1,0 +1,29 @@
+meta {
+  name: Casting pass
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/orders/{{orderId}}/pass.png
+  body: none
+  auth: none
+}
+
+headers {
+  X-Order-Token: {{orderToken}}
+}
+
+tests {
+  test("returns the pass PNG only with the order token", function () {
+    // 404 for an unknown order or a wrong token; 409 pass_not_available for gifts and unpaid orders.
+    expect(res.status).to.be.oneOf([200, 404, 409]);
+    if (res.status === 200) expect(res.headers["content-type"]).to.equal("image/png");
+    if (res.status === 409) expect(res.body.error).to.equal("pass_not_available");
+  });
+}
+
+docs {
+  GR-37 casting pass, 1080×1350 PNG. Token in `X-Order-Token` or `?t=` (an <img> can't send headers);
+  `&download=1` for `Content-Disposition: attachment`. Paid personal orders only. See docs/payments.md.
+}

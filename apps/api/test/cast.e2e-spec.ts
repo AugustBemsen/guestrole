@@ -247,6 +247,26 @@ describe('fan casting page (e2e)', () => {
     void creator;
   });
 
+  it('records one materials update when the same confirm is sent several times at once (GR-54)', async () => {
+    const { participant } = await castMember();
+    const token = await linkFor(participant.id);
+    const id = await putFile(token, 'photo_right');
+    const answers = await Promise.all(
+      [1, 2, 3, 4].map(() =>
+        request(server()).post(`/api/cast/${token}/materials/confirm`).send({ materialId: id }),
+      ),
+    );
+    expect(answers.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(new Set(answers.map((r) => r.body.version)).size).toBe(1);
+    const [{ count }] = await db.query<{ count: string }[]>(
+      `SELECT COUNT(*) AS count FROM domain_events
+        WHERE type = 'participant.materials_updated' AND aggregate_id = $1
+          AND payload->>'slot' = 'photo_right'`,
+      [participant.id],
+    );
+    expect(Number(count)).toBe(1);
+  });
+
   it('never touches another cast member’s files, and unknown slots are refused', async () => {
     const a = await castMember();
     const b = await castMember();

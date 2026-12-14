@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
+  MaterialAccessState,
   MaterialsStatus,
   PaymentStatus,
   ProjectStatus,
@@ -96,6 +97,9 @@ export interface CastMaterialSlot {
   label: string;
   kind: string;
   required: boolean;
+  /** Voice slots (GR-38): what to say and the longest recording accepted, in seconds. */
+  prompt?: string | null;
+  maxSeconds?: number;
   material: {
     id: string;
     version: number;
@@ -202,6 +206,10 @@ export class CastService {
         label: slot.label,
         kind: slot.kind,
         required: slot.required,
+        rejected: slot.rejected,
+        ...(slot.kind === 'voice'
+          ? { prompt: slot.prompt ?? null, maxSeconds: slot.maxSeconds }
+          : {}),
         material: material
           ? {
               ...material,
@@ -231,25 +239,45 @@ export class CastService {
     if (kind && kind !== slot.kind) {
       throw new UnprocessableEntityException({ error: 'wrong_kind_for_slot', expected: slot.kind });
     }
+    // A recording the creator could never hear: their voice consent comes first (GR-38).
+    if (
+      slot.kind === 'voice' &&
+      !(await this.participants.getDraft(participantId)).consent?.voice
+    ) {
+      throw new ConflictException({
+        error: 'voice_consent_required',
+        message: 'Agree to the use of your voice before adding a recording.',
+      });
+    }
     const { requestId: _requestId, ...upload } = dto;
     return this.media.createUploadUrl({ participantId, ...upload });
   }
 
-  /** Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). */
+  /**
+   * Checks the file (GR-12), supersedes the old version, and tells the creator (C-E07, batched). With malware
+   * scanning on (GR-39) the creator is told when the scan finds the file clean, never before.
+   */
   async confirmUpload(participantId: string, materialId: string): Promise<Material> {
     const ctx = await this.context(participantId);
     assertCanChange(ctx);
-    const before = await this.db.getRepository(Material).findOne({
+    // The slot decides whether this is a replacement; it never changes after the upload URL.
+    const target = await this.db.getRepository(Material).findOne({
       where: { id: materialId, participantId },
-      select: { id: true, verifiedAt: true },
+      select: { id: true, slot: true },
     });
-    const material = await this.media.confirmUpload(materialId, participantId);
     // A replacement upload is reported once, when the fan submits the request (GR-21).
-    const replacing = (await this.replacements.open(participantId))?.slots.includes(material.slot);
+    const replacing =
+      target && (await this.replacements.open(participantId))?.slots.includes(target.slot);
     // A gift recipient still onboarding is reported once, on submit (GR-30).
     const onboarding =
       ctx.order.isGift && ctx.participant.materialsStatus === MaterialsStatus.Incomplete;
-    if (before && !before.verifiedAt && !replacing && !onboarding) {
+    const notify = Boolean(target && !replacing && !onboarding);
+    // verifiedNow is true for exactly one of several concurrent confirms (GR-54): one C-E07 event. With malware
+    // scanning on (GR-39) the scan job sends it once the file is clean.
+    const { material, verifiedNow } = await this.media.confirm(materialId, participantId, {
+      notifyCreator: notify,
+    });
+    if (verifiedNow && notify && material.accessState !== MaterialAccessState.PendingScan) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
           projectId: ctx.project.id,

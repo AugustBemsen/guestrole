@@ -38,7 +38,9 @@ import {
 import type { ConsentDto, CreateParticipantDto } from './participants.dto';
 
 export interface DraftSlot extends MaterialSlot {
-  material: { id: string; mime: string; version: number } | null;
+  material: { id: string; mime: string; version: number; scanning: boolean } | null;
+  /** The last file uploaded here failed the malware scan and was deleted (GR-39): upload it again. */
+  rejected: boolean;
 }
 
 export interface ParticipantDraft {
@@ -127,9 +129,10 @@ export class ParticipantsService {
     em: EntityManager = this.db.manager,
   ): Promise<ParticipantDraft> {
     const ctx = await this.context(em, participantId);
-    const [materials, consent] = await Promise.all([
+    const [materials, consent, rejected] = await Promise.all([
       this.currentMaterials(em, participantId),
       this.currentConsent(em, ctx.participant),
+      this.rejectedSlots(em, participantId),
     ]);
     const bySlot = new Map(materials.map((m) => [m.slot, m]));
     const answers = consent ? answersOf(consent) : null;
@@ -143,7 +146,18 @@ export class ParticipantsService {
       orderId: ctx.participant.orderId,
       slots: ctx.slots.map((s) => {
         const m = bySlot.get(s.slot);
-        return { ...s, material: m ? { id: m.id, mime: m.mime, version: m.version } : null };
+        return {
+          ...s,
+          material: m
+            ? {
+                id: m.id,
+                mime: m.mime,
+                version: m.version,
+                scanning: m.accessState === MaterialAccessState.PendingScan,
+              }
+            : null,
+          rejected: rejected.has(s.slot),
+        };
       }),
       consentVersion: ctx.role.consentVersion ?? CONSENT_VERSION,
       refundPolicyVersion: REFUND_POLICY_VERSION,
@@ -236,6 +250,14 @@ export class ParticipantsService {
     return this.getDraft(participantId, em);
   }
 
+  /**
+   * The draft can still change (GR-54): confirming an upload made before checkout must not swap a file
+   * once the order is live. After payment, changes go through the cast link (GR-53) and its rules.
+   */
+  async assertDraftEditable(participantId: string): Promise<void> {
+    assertEditable(await this.context(this.db.manager, participantId));
+  }
+
   /** Slot rules for an upload: the slot must exist on the role and the file must be its kind. */
   async slotFor(participantId: string, slot: string): Promise<MaterialSlot> {
     const ctx = await this.context(this.db.manager, participantId);
@@ -290,15 +312,37 @@ export class ParticipantsService {
     };
   }
 
+  /**
+   * The fan's current file per slot (highest version wins). A file waiting for the malware scan (GR-39) counts:
+   * the fan sees it as "checking" and it fills the slot for completeness; if the scan rejects it, the slot falls
+   * back to the previous file or becomes empty again, and the fan is told.
+   */
   private currentMaterials(em: EntityManager, participantId: string) {
     return em.getRepository(Material).find({
       where: {
         participantId,
         verifiedAt: Not(IsNull()),
-        accessState: In([MaterialAccessState.PendingPayment, MaterialAccessState.Available]),
+        accessState: In([
+          MaterialAccessState.PendingPayment,
+          MaterialAccessState.Available,
+          MaterialAccessState.PendingScan,
+        ]),
       },
       order: { version: 'ASC' },
     });
+  }
+
+  /** Slots whose latest verified upload was infected (GR-39), until the fan uploads a newer file. */
+  private async rejectedSlots(em: EntityManager, participantId: string): Promise<Set<string>> {
+    const rows: { slot: string; accessState: string }[] = await em.query(
+      `SELECT DISTINCT ON ("slot") "slot", "access_state" AS "accessState" FROM "materials"
+        WHERE "participant_id" = $1 AND "verified_at" IS NOT NULL
+        ORDER BY "slot", "version" DESC, "created_at" DESC`,
+      [participantId],
+    );
+    return new Set(
+      rows.filter((r) => r.accessState === MaterialAccessState.Infected).map((r) => r.slot),
+    );
   }
 
   private async currentConsent(em: EntityManager, participant: Participant) {

@@ -65,10 +65,12 @@ listing every problem in the deploy log (`apps/api/src/config/production-env.ts`
 | `S3_PUBLIC_BUCKET`, `S3_PRIVATE_BUCKET`    | `public-assets`, `private-media`                                                                             |
 | `PUBLIC_ASSETS_URL`                        | The public bucket's custom domain, for example `https://assets.<domain>`                                     |
 | `STORAGE_CREATE_BUCKETS`                   | `false`                                                                                                      |
+| `MALWARE_SCAN`, `CLAMD_HOST`, `CLAMD_PORT` | `clamd` and a reachable ClamAV daemon (private network, `StreamMaxLength 30M`), or `off` (GR-39)             |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_STORE`   | `true`, `postgres` (the defaults)                                                                            |
 | `COOKIE_SECURE`                            | Leave unset: production always sets Secure cookies                                                           |
 
-The boot check also warns (without refusing) when `DATABASE_SSL` is off, `JOBS_ENABLED=false` or SQL logging is on.
+The boot check also warns (without refusing) when `DATABASE_SSL` is off, `JOBS_ENABLED=false`, SQL logging is on or
+`MALWARE_SCAN` is off. With `MALWARE_SCAN=clamd` it requires `CLAMD_HOST`.
 
 ## 3. Web app on Vercel
 
