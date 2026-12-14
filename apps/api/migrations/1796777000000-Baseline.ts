@@ -123,6 +123,12 @@ export class Baseline1796777000000 implements MigrationInterface {
       `CREATE UNIQUE INDEX "UQ_projects_one_active_per_creator" ON "projects" ("creator_id") WHERE "status" IN ('draft', 'casting_open', 'in_production') AND "deleted_at" IS NULL`,
     );
     await queryRunner.query(
+      `CREATE TABLE "release_estimate_changes" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "project_id" uuid NOT NULL, "from_month" date, "to_month" date NOT NULL, "note" text NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(), CONSTRAINT "CHK_release_estimate_changes_moved" CHECK ("from_month" IS DISTINCT FROM "to_month"), CONSTRAINT "CHK_release_estimate_changes_note" CHECK (char_length("note") BETWEEN 1 AND 500), CONSTRAINT "PK_931e21fe95539db4bf9bf0bd655" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_release_estimate_changes_project" ON "release_estimate_changes" ("project_id", "created_at") `,
+    );
+    await queryRunner.query(
       `CREATE TABLE "roles" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "project_id" uuid NOT NULL, "name" character varying(120) NOT NULL, "type_label" character varying(60), "artwork_key" text, "description" text, "promised_appearance" text, "recipient_disclosure" text, "price_cents" integer NOT NULL, "currency" character(3) NOT NULL DEFAULT 'usd', "total_spots" integer NOT NULL, "photo_requirements" jsonb NOT NULL DEFAULT '{}', "voice_requirements" jsonb NOT NULL DEFAULT '{}', "extras" jsonb NOT NULL DEFAULT '[]', "consent_version" character varying(20), "locked" boolean NOT NULL DEFAULT false, CONSTRAINT "CHK_roles_total_spots_max" CHECK ("total_spots" <= 500), CONSTRAINT "CHK_roles_price_max" CHECK ("price_cents" <= 1000000), CONSTRAINT "CHK_roles_total_spots_min" CHECK ("total_spots" >= 1), CONSTRAINT "CHK_roles_price_min" CHECK ("price_cents" >= 500), CONSTRAINT "PK_c1433d71a4838793a49dcad46ab" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
@@ -388,9 +394,15 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "update_deliveries" ADD CONSTRAINT "FK_a6b8804e962366c8c2ff159feeb" FOREIGN KEY ("email_event_id") REFERENCES "email_events"("id") ON DELETE SET NULL ON UPDATE NO ACTION`,
     );
+    await queryRunner.query(
+      `ALTER TABLE "release_estimate_changes" ADD CONSTRAINT "FK_14c41b7e690f252b84cfdb6e146" FOREIGN KEY ("project_id") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE NO ACTION`,
+    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `ALTER TABLE "release_estimate_changes" DROP CONSTRAINT "FK_14c41b7e690f252b84cfdb6e146"`,
+    );
     await queryRunner.query(
       `ALTER TABLE "update_deliveries" DROP CONSTRAINT "FK_a6b8804e962366c8c2ff159feeb"`,
     );
@@ -523,6 +535,8 @@ export class Baseline1796777000000 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."IDX_7fd0c79dc4e6083ddea850ac38"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_e5a52fc6f7a8dae64f645b0914"`);
     await queryRunner.query(`DROP TABLE "roles"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_release_estimate_changes_project"`);
+    await queryRunner.query(`DROP TABLE "release_estimate_changes"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_projects_one_active_per_creator"`);
     await queryRunner.query(`DROP INDEX "public"."IDX_a27865a7be17886e3088f4a650"`);
     await queryRunner.query(`DROP INDEX "public"."UQ_projects_short_id"`);

@@ -1,5 +1,6 @@
 import { render } from '@react-email/components';
 import type { ReactElement } from 'react';
+import { type EmailEnvironment, EmailEnvironmentContext } from './layouts/base.js';
 import {
   AccountChanged,
   type AccountChangedData,
@@ -17,6 +18,8 @@ import {
   type MaterialsUpdatedData,
   ProjectCancelledCreator,
   ProjectReleasedCreator,
+  ReleaseEstimateConfirmed,
+  type ReleaseEstimateConfirmedData,
   type ProjectReleasedCreatorData,
   EarningsUpdate,
   type EarningsUpdateData,
@@ -102,6 +105,7 @@ export interface EmailTemplateData {
   'C-E10': ProjectReleasedCreatorData;
   'C-E12': ProjectCancelledCreatorData;
   'C-E13': EarningsUpdateData;
+  'C-E14': ReleaseEstimateConfirmedData;
   'A-DEL': AccountDeletionRequestData;
   'A-ALERT': AdminAlertData;
   F01: CastConfirmedData;
@@ -190,6 +194,11 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: ProjectReleasedCreator,
   },
   'C-E13': { version: 1, subject: () => 'Your earnings were updated', component: EarningsUpdate },
+  'C-E14': {
+    version: 1,
+    subject: (d) => `Release estimate updated for ${d.project}`,
+    component: ReleaseEstimateConfirmed,
+  },
   'A-ALERT': {
     version: 1,
     subject: (d) => `[GuestRole alert] ${adminAlertTitle(d.kind)}: ${d.ref}`,
@@ -327,9 +336,14 @@ export interface RenderedEmail {
 export async function renderEmail<K extends EmailTemplateId>(
   id: K,
   data: EmailTemplateData[K],
+  environment: EmailEnvironment = {},
 ): Promise<RenderedEmail> {
   const def = templates[id] as TemplateDef<EmailTemplateData[K]>;
-  const element = def.component(data);
+  const element = (
+    <EmailEnvironmentContext.Provider value={environment}>
+      {def.component(data)}
+    </EmailEnvironmentContext.Provider>
+  );
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
   return { subject: def.subject(data), html, text, version: def.version };
 }

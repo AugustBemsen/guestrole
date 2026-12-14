@@ -284,6 +284,29 @@ You are receiving this email because of activity on GuestRole. Links in this ema
 }
 `;
 
+exports[`email templates > C-E14 renders 1`] = `
+{
+  "subject": "Release estimate updated for The Midnight Heist",
+  "text": "GUESTROLE
+
+
+RELEASE ESTIMATE UPDATED
+
+You changed the release estimate of The Midnight Heist from March 2027 to May 2027. We are emailing your cast with the reason you gave:
+
+We are reshooting the final scene.
+
+A new estimate does not change the release month your cast bought with, or any refund rights tied to it.
+
+View project https://guestrole.test/studio/projects/p1
+
+----------------------------------------
+
+You are receiving this email because of activity on GuestRole. Links in this email expire and only work for you.",
+  "version": 1,
+}
+`;
+
 exports[`email templates > F01 renders 1`] = `
 {
   "subject": "You’re officially in the cast!",

@@ -239,17 +239,14 @@ export class CastService {
   async confirmUpload(participantId: string, materialId: string): Promise<Material> {
     const ctx = await this.context(participantId);
     assertCanChange(ctx);
-    const before = await this.db.getRepository(Material).findOne({
-      where: { id: materialId, participantId },
-      select: { id: true, verifiedAt: true },
-    });
-    const material = await this.media.confirmUpload(materialId, participantId);
+    // verifiedNow is true for exactly one of several concurrent confirms (GR-54): one C-E07 event.
+    const { material, verifiedNow } = await this.media.confirm(materialId, participantId);
     // A replacement upload is reported once, when the fan submits the request (GR-21).
     const replacing = (await this.replacements.open(participantId))?.slots.includes(material.slot);
     // A gift recipient still onboarding is reported once, on submit (GR-30).
     const onboarding =
       ctx.order.isGift && ctx.participant.materialsStatus === MaterialsStatus.Incomplete;
-    if (before && !before.verifiedAt && !replacing && !onboarding) {
+    if (verifiedNow && !replacing && !onboarding) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
           projectId: ctx.project.id,
