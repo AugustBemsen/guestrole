@@ -102,9 +102,11 @@ export class RolesService {
       const project = await this.projectOfRole(em, creatorId, roleId);
       this.assertManageable(project);
       const { extras, ...fields } = dto;
+      const previous =
+        extras !== undefined ? slotsForRole(await em.findOneByOrFail(Role, { id: roleId })) : [];
       const role = await editRole(em, roleId, {
         ...fields,
-        ...(extras !== undefined ? { extras: normalizeExtras(extras) } : {}),
+        ...(extras !== undefined ? { extras: normalizeExtras(extras, previous) } : {}),
       });
       return this.summary(em, role);
     });

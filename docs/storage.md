@@ -21,7 +21,7 @@ Production setup (R2 or S3), done once in the provider console:
 ## Personal media flow
 
 1. `POST /api/materials/uploads` (participant token) with `{ slot, mime, sizeBytes }`. Allowed: photos jpg, png,
-   webp, heic up to 15 MB; voice mp3, m4a, wav up to 25 MB (`MEDIA_RULES` in `packages/shared`). Returns a
+   webp, heic up to 15 MB; voice mp3, m4a, wav and browser recordings (webm, ogg, mp4 audio) up to 25 MB, with a length check (GR-38) (`MEDIA_RULES` in `packages/shared`). Returns a
    presigned `PUT` valid 10 minutes with content type and exact length signed in. Keys are `pm/{uuid}/{uuid}`.
 2. The browser `PUT`s the file straight to storage with the returned headers.
 3. `POST /api/materials/:id/confirm` sniffs the magic bytes (`file-type`). A mismatch deletes the object and

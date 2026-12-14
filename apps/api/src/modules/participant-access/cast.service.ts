@@ -96,6 +96,9 @@ export interface CastMaterialSlot {
   label: string;
   kind: string;
   required: boolean;
+  /** Voice slots (GR-38): what to say and the longest recording accepted, in seconds. */
+  prompt?: string | null;
+  maxSeconds?: number;
   material: {
     id: string;
     version: number;
@@ -202,6 +205,9 @@ export class CastService {
         label: slot.label,
         kind: slot.kind,
         required: slot.required,
+        ...(slot.kind === 'voice'
+          ? { prompt: slot.prompt ?? null, maxSeconds: slot.maxSeconds }
+          : {}),
         material: material
           ? {
               ...material,
@@ -230,6 +236,16 @@ export class CastService {
     const kind = mediaKindOf(dto.mime);
     if (kind && kind !== slot.kind) {
       throw new UnprocessableEntityException({ error: 'wrong_kind_for_slot', expected: slot.kind });
+    }
+    // A recording the creator could never hear: their voice consent comes first (GR-38).
+    if (
+      slot.kind === 'voice' &&
+      !(await this.participants.getDraft(participantId)).consent?.voice
+    ) {
+      throw new ConflictException({
+        error: 'voice_consent_required',
+        message: 'Agree to the use of your voice before adding a recording.',
+      });
     }
     const { requestId: _requestId, ...upload } = dto;
     return this.media.createUploadUrl({ participantId, ...upload });

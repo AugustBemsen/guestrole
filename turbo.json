@@ -35,6 +35,7 @@
         "JOBS_ENABLED",
         "GIFTS_ENABLED",
         "GIFT_TOKEN_SECRET",
+        "FEATURE_*",
         "EMAIL_*",
         "RESEND_API_KEY",
         "SUPPORT_EMAIL",
