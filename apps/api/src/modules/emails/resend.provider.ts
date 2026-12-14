@@ -24,6 +24,7 @@ export class ResendEmailProvider extends EmailProvider {
         body: JSON.stringify({
           from: email.from,
           to: [email.to],
+          ...(email.replyTo ? { reply_to: email.replyTo } : {}),
           subject: email.subject,
           html: email.html,
           text: email.text,

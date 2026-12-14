@@ -28,19 +28,20 @@ export type AccessDecision = { allowed: true } | { allowed: false; reason: strin
  *   consent is recorded and the material is available.
  */
 export function canDownload(actor: MediaActor, m: MaterialAccessFacts): AccessDecision {
+  // Ownership first (GR-54): someone else's file must not reveal whether it is
+  // deleted, unverified or unpaid. The service maps these two reasons to 404.
+  if (actor.kind === 'participant' && actor.participantId !== m.participantId)
+    return { allowed: false, reason: 'not_your_material' };
+  if (actor.kind === 'creator' && actor.creatorId !== m.projectCreatorId)
+    return { allowed: false, reason: 'not_your_project' };
   if (!m.verified || m.deleted || m.accessState === MaterialAccessState.Deleted) {
     return { allowed: false, reason: 'not_available' };
   }
   switch (actor.kind) {
     case 'admin':
-      return { allowed: true };
     case 'participant':
-      return actor.participantId === m.participantId
-        ? { allowed: true }
-        : { allowed: false, reason: 'not_your_material' };
+      return { allowed: true };
     case 'creator':
-      if (actor.creatorId !== m.projectCreatorId)
-        return { allowed: false, reason: 'not_your_project' };
       if (m.orderPaymentStatus !== PaymentStatus.Paid)
         return { allowed: false, reason: 'order_not_paid' };
       if (!m.hasConsent) return { allowed: false, reason: 'no_consent' };
@@ -49,3 +50,9 @@ export function canDownload(actor: MediaActor, m: MaterialAccessFacts): AccessDe
       return { allowed: true };
   }
 }
+
+/** Reasons that mean "not yours": answered as 404 so the file's existence is not leaked. */
+export const FOREIGN_MATERIAL_REASONS: ReadonlySet<string> = new Set([
+  'not_your_material',
+  'not_your_project',
+]);

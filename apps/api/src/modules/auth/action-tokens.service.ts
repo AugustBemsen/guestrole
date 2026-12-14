@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { ActionTokenPurpose } from '@guestrole/shared';
-import { type EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
+import { type EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { ActionToken } from './entities/action-token.entity';
 
 export function hashToken(raw: string): string {
@@ -94,16 +94,38 @@ export class ActionTokensService {
       : null;
   }
 
-  /** Revokes every live token of a purpose for a subject (for example on password reset). */
+  /**
+   * Revokes every token of a purpose for a subject (for example on password reset), used ones included, so a
+   * recently rotated refresh token can't use the reuse grace window (AuthService.refresh) afterwards.
+   */
   async revokeAll(
     purpose: ActionTokenPurpose,
     subjectId: string,
     em?: EntityManager,
   ): Promise<void> {
     const repo = em ? em.getRepository(ActionToken) : this.tokens;
-    await repo.update(
-      { purpose, subjectId, usedAt: IsNull(), revokedAt: IsNull() },
+    await repo.update({ purpose, subjectId, revokedAt: IsNull() }, { revokedAt: new Date() });
+  }
+
+  /** Revokes a subject's already-used tokens of a purpose: they only matter for the refresh grace window. */
+  async revokeUsed(purpose: ActionTokenPurpose, subjectId: string): Promise<void> {
+    await this.tokens.update(
+      { purpose, subjectId, usedAt: Not(IsNull()), revokedAt: IsNull() },
       { revokedAt: new Date() },
     );
+  }
+
+  /** Revokes one token (logout). A revoked token never works again, not even in a grace window. */
+  async revoke(purpose: ActionTokenPurpose, raw: string | undefined): Promise<void> {
+    if (!raw) return;
+    await this.tokens
+      .createQueryBuilder()
+      .update(ActionToken)
+      .set({ revokedAt: () => 'now()' })
+      .where('purpose = :purpose AND token_hash = :hash AND revoked_at IS NULL', {
+        purpose,
+        hash: hashToken(raw),
+      })
+      .execute();
   }
 }

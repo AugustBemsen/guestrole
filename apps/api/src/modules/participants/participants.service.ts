@@ -234,6 +234,14 @@ export class ParticipantsService {
     return this.getDraft(participantId, em);
   }
 
+  /**
+   * The draft can still change (GR-54): confirming an upload made before checkout must not swap a file
+   * once the order is live. After payment, changes go through the cast link (GR-53) and its rules.
+   */
+  async assertDraftEditable(participantId: string): Promise<void> {
+    assertEditable(await this.context(this.db.manager, participantId));
+  }
+
   /** Slot rules for an upload: the slot must exist on the role and the file must be its kind. */
   async slotFor(participantId: string, slot: string): Promise<MaterialSlot> {
     const ctx = await this.context(this.db.manager, participantId);

@@ -109,3 +109,16 @@ export class ReleaseProjectDto {
   @Equals(true, { message: 'Confirm that every paid cast member appears as promised.' })
   confirmAppearances!: boolean;
 }
+
+/** CM06 (GR-36): move a live project's release estimate, with a note the cast reads in P07. */
+export class ReleaseEstimateChangeDto {
+  /** Month and year, `YYYY-MM`; must differ from the current estimate. */
+  @IsString()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'releaseEstimate must be YYYY-MM' })
+  releaseEstimate!: string;
+
+  /** Required: why it moved. Quoted to the cast; must not name a mystery role. */
+  @IsString()
+  @MaxLength(ESTIMATE_REASON_MAX_LENGTH)
+  note!: string;
+}

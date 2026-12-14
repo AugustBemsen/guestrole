@@ -143,6 +143,13 @@ export const SAMPLE_DATA: EmailTemplateData = {
     ],
     earningsUrl: 'https://guestrole.test/studio/earnings',
   },
+  'C-E14': {
+    project: 'The Midnight Heist',
+    oldEstimate: 'March 2027',
+    newEstimate: 'May 2027',
+    note: 'We are reshooting the final scene.',
+    projectUrl: 'https://guestrole.test/studio/projects/p1',
+  },
   'A-DEL': {
     creatorId: '00000000-0000-0000-0000-000000000001',
     displayName: 'Demo Creator',

@@ -5,6 +5,7 @@ import { DataSource, type EntityManager, In } from 'typeorm';
 import { Creator } from '../creators/creator.entity';
 import { rolePagePath } from '../creators/slug';
 import { Project } from '../projects/entities/project.entity';
+import { Spot } from '../roles/entities/spot.entity';
 import { ActionTokensService } from '../auth/action-tokens.service';
 import { Order } from '../orders/entities/order.entity';
 import { Refund } from './entities/refund.entity';
@@ -37,6 +38,11 @@ export interface OrderStatusView {
    * A mystery gift (GR-29): F06 shows the claim link to copy and share once the payment is confirmed. The
    * management link only goes out by email (G01, Q17 default).
    */
+  /**
+   * GR-37: the casting pass for a paid personal order, null otherwise (gifts never have one). `imagePath` is
+   * the API path of the PNG; add the same order token as `?t=` (and `&download=1` to save it).
+   */
+  pass: { imagePath: string; spotNumber: number | null } | null;
   gift: {
     recipientName: string | null;
     claimUrl: string | null;
@@ -104,6 +110,19 @@ export class OrderStatusService {
       releaseEstimate: s.releaseEstimate,
       amountCents: order.grossCents,
       currency: order.currency,
+      pass:
+        !order.isGift && status === 'paid'
+          ? {
+              imagePath: `/orders/${order.id}/pass.png`,
+              spotNumber:
+                (
+                  await this.db.getRepository(Spot).findOne({
+                    where: { id: order.spotId },
+                    select: { id: true, spotNumber: true },
+                  })
+                )?.spotNumber ?? null,
+            }
+          : null,
       gift: order.isGift ? await this.giftView(order.id, status) : null,
     };
   }

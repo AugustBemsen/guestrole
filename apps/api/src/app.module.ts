@@ -26,6 +26,7 @@ import { StripeModule } from './modules/stripe/stripe.module';
 import { UpdatesModule } from './modules/updates/updates.module';
 import { EarningsModule } from './modules/earnings/earnings.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { LegalModule } from './modules/legal/legal.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { AdminModule } from './modules/admin/admin.module';
     RateLimitModule,
     OpsModule,
     HealthModule,
+    LegalModule,
     CreatorsModule,
     ProjectsModule,
     CastingModule,
