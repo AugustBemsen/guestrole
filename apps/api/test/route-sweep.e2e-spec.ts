@@ -37,6 +37,8 @@ const PUBLIC_ROUTES = new Set([
   'GET /api/health',
   'GET /api/health/jobs',
   'GET /api/health/version',
+  // Policy versions and the support address for the footer (GR-33).
+  'GET /api/legal',
   'GET /api/public/creators/:slug',
   // Signing out with no session is a harmless no-op.
   'POST /api/auth/logout',
