@@ -79,6 +79,25 @@ export interface ChargeSummary {
   disputed: boolean;
 }
 
+/** A transfer of creator earnings to their connected account (GR-40, separate charges and transfers). */
+export interface TransferInput {
+  destination: string;
+  amountCents: number;
+  currency: string;
+  /** `payout:{payoutId}`: the payout this transfer pays, also used to find it again after a lost response. */
+  transferGroup: string;
+  idempotencyKey: string;
+  metadata: Record<string, string>;
+}
+
+export interface Transfer {
+  id: string;
+  amountCents: number;
+  currency: string;
+  destination: string;
+  reversed: boolean;
+}
+
 /**
  * Stripe calls behind one seam. The SDK implementation is the only place that
  * talks to Stripe; tests swap in a fake (no network, no keys).
@@ -109,6 +128,10 @@ export abstract class StripeGateway {
     idempotencyKey: string,
     amountCents?: number,
   ): Promise<{ id: string; status: string | null }>;
+  /** Moves money from the platform balance to a connected account. */
+  abstract createTransfer(input: TransferInput): Promise<Transfer>;
+  /** The transfer already made for a payout, if any. Needed because idempotency keys only last 24 hours. */
+  abstract findTransferByGroup(transferGroup: string): Promise<Transfer | null>;
 }
 
 export class StripeSdkGateway extends StripeGateway {
@@ -266,4 +289,33 @@ export class StripeSdkGateway extends StripeGateway {
     );
     return { id: refund.id, status: refund.status };
   }
+
+  async createTransfer(input: TransferInput): Promise<Transfer> {
+    const transfer = await this.stripe.transfers.create(
+      {
+        amount: input.amountCents,
+        currency: input.currency,
+        destination: input.destination,
+        transfer_group: input.transferGroup,
+        metadata: input.metadata,
+      },
+      { idempotencyKey: input.idempotencyKey },
+    );
+    return toTransfer(transfer);
+  }
+
+  async findTransferByGroup(transferGroup: string): Promise<Transfer | null> {
+    const page = await this.stripe.transfers.list({ transfer_group: transferGroup, limit: 1 });
+    return page.data[0] ? toTransfer(page.data[0]) : null;
+  }
+}
+
+function toTransfer(t: Stripe.Transfer): Transfer {
+  return {
+    id: t.id,
+    amountCents: t.amount,
+    currency: t.currency,
+    destination: typeof t.destination === 'string' ? t.destination : (t.destination?.id ?? ''),
+    reversed: t.reversed,
+  };
 }

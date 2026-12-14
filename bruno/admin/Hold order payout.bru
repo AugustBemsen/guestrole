@@ -1,0 +1,33 @@
+meta {
+  name: Hold order payout
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/admin/orders/{{orderId}}/payout-hold
+  body: json
+  auth: bearer
+}
+
+body:json {
+  {
+    "held": true,
+    "reason": "Fan complaint about the appearance (ticket 42)"
+  }
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+docs {
+  GR-40: held true keeps the order out of payouts; held false puts it back (eligible after its review window, else pending). 409 payout_paid, 409 payout_in_progress while a transfer for it is unsettled.
+}
+
+tests {
+  test("admin only", function () {
+    // 404 without an admin session; otherwise 200 or a refusal for the sample IDs.
+    expect([200, 400, 404, 409]).to.include(res.status);
+  });
+}

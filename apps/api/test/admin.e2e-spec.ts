@@ -217,6 +217,10 @@ describe('admin tools (e2e)', () => {
       ['post', `/creators/${creator.id}/unrestrict`],
       ['post', `/creators/${creator.id}/payouts`],
       ['post', `/payouts/${randomUUID()}/paid`],
+      ['post', `/creators/${creator.id}/payouts/pause`],
+      ['post', `/creators/${creator.id}/payouts/resume`],
+      ['post', `/orders/${order.id}/payout-hold`],
+      ['post', `/payouts/${randomUUID()}/retry`],
       ['post', `/participants/${participant.id}/materials/view`],
     ];
     for (const [method, path] of routes) {

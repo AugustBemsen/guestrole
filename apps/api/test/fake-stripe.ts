@@ -5,6 +5,7 @@ import type {
   CheckoutSessionInput,
   ConnectAccount,
   StripeGateway,
+  Transfer,
 } from '../src/modules/stripe/stripe.gateway';
 import { uniq } from './fixtures';
 
@@ -27,6 +28,18 @@ export class FakeStripe {
   feeCents = 88;
   /** Charges by payment intent, for the ledger reconcile. Add one with `charge()`. */
   charges = new Map<string, ChargeSummary>();
+
+  /** Transfers to connected accounts (GR-40), like Stripe: one per idempotency key while the key lives. */
+  transfers: (Transfer & { transferGroup: string; idempotencyKey: string })[] = [];
+  transferKeys = new Map<string, Transfer>();
+  /** The next N createTransfer calls fail before Stripe sees them (network, 5xx). */
+  failTransfers = 0;
+  /** The next N createTransfer calls make the transfer, then the response is lost. */
+  loseTransferResponses = 0;
+  /** Every createTransfer call is refused with this Stripe error while set. */
+  rejectTransfers: { type: string; code?: string; message: string } | null = null;
+  /** Milliseconds each createTransfer takes, so concurrent runners overlap. */
+  transferDelayMs = 0;
 
   /** Stripe took a payment: the charge the webhook's payment intent points to. */
   charge(paymentIntentId: string, amountCents: number, currency = 'usd') {
@@ -77,6 +90,50 @@ export class FakeStripe {
         return { id, status: 'succeeded' };
       },
     );
+    vi.spyOn(gateway, 'createTransfer').mockImplementation(async (input) => {
+      if (this.transferDelayMs) await new Promise((r) => setTimeout(r, this.transferDelayMs));
+      if (this.rejectTransfers) {
+        throw Object.assign(new Error(this.rejectTransfers.message), this.rejectTransfers);
+      }
+      if (this.failTransfers > 0) {
+        this.failTransfers--;
+        throw Object.assign(new Error('An error occurred with our connection to Stripe.'), {
+          type: 'StripeConnectionError',
+        });
+      }
+      const known = this.transferKeys.get(input.idempotencyKey);
+      if (known) return { ...known };
+      const transfer: Transfer = {
+        id: uniq('tr_'),
+        amountCents: input.amountCents,
+        currency: input.currency,
+        destination: input.destination,
+        reversed: false,
+      };
+      this.transfers.push({
+        ...transfer,
+        transferGroup: input.transferGroup,
+        idempotencyKey: input.idempotencyKey,
+      });
+      this.transferKeys.set(input.idempotencyKey, transfer);
+      if (this.loseTransferResponses > 0) {
+        this.loseTransferResponses--;
+        throw Object.assign(new Error('Request timed out'), { type: 'StripeConnectionError' });
+      }
+      return { ...transfer };
+    });
+    vi.spyOn(gateway, 'findTransferByGroup').mockImplementation(async (group) => {
+      const found = this.transfers.find((t) => t.transferGroup === group);
+      return found
+        ? {
+            id: found.id,
+            amountCents: found.amountCents,
+            currency: found.currency,
+            destination: found.destination,
+            reversed: found.reversed,
+          }
+        : null;
+    });
     vi.spyOn(gateway, 'createCheckoutSession').mockImplementation(async (input) => {
       if (this.failNextSession) {
         this.failNextSession = false;

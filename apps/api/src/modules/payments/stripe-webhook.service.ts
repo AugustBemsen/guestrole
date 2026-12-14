@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { PaymentStatus, SpotState } from '@guestrole/shared';
+import { PaymentStatus, PayoutStatus, SpotState } from '@guestrole/shared';
 import Stripe from 'stripe';
 import { DataSource, type EntityManager } from 'typeorm';
 import { releaseOrder } from '../checkout/checkout.service';
@@ -161,6 +161,37 @@ export class StripeWebhookService {
             'dispute_opened',
             `order ${order.id}`,
             `dispute ${dispute.id}, reason ${dispute.reason ?? 'unknown'}`,
+          ),
+        );
+        const [inFlight]: unknown[] = await em.query(
+          `SELECT 1 FROM "payouts" WHERE "order_ids" @> ARRAY[$1::uuid] AND "status" = 'pending'`,
+          [order.id],
+        );
+        if (order.payoutStatus === PayoutStatus.Paid || inFlight) {
+          // The creator has (or is being sent) this money (GR-40): recovering it is an admin decision.
+          after.push(() =>
+            this.emails.alert(
+              'dispute_after_payout',
+              `order ${order.id}`,
+              `dispute ${dispute.id}; the order is in a creator payout`,
+            ),
+          );
+        }
+        return;
+      }
+      case 'transfer.reversed': {
+        // A creator payout (GR-40) was pulled back, by an admin in the dashboard or by Stripe.
+        const transfer = event.data.object;
+        const [payout]: { id: string }[] = await em.query(
+          `SELECT "id" FROM "payouts" WHERE "stripe_transfer_id" = $1`,
+          [transfer.id],
+        );
+        if (!payout) return;
+        after.push(() =>
+          this.emails.alert(
+            'transfer_reversed',
+            `payout ${payout.id}`,
+            `transfer ${transfer.id} reversed ${transfer.amount_reversed} of ${transfer.amount} ${transfer.currency}`,
           ),
         );
         return;

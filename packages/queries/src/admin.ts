@@ -9,6 +9,7 @@ import type {
   AdminOrderAction,
   AdminOrderDetail,
   AdminPayoutRecord,
+  AdminPayoutRetryResult,
   AdminProjectDetail,
   AdminReason,
   AdminRecordPayoutInput,
@@ -133,6 +134,30 @@ export function useAdminMarkPayoutPaid() {
   return useAdminMutation(
     ({ payoutId, ...body }: AdminReason & { payoutId: string; stripeTransferId?: string }) =>
       apiClient.post<AdminPayoutRecord>(`/admin/payouts/${payoutId}/paid`, body),
+  );
+}
+
+/** Pauses or resumes automatic payouts for a creator (GR-40). */
+export function useAdminPausePayouts(creatorId: string) {
+  return useAdminMutation(({ paused, ...body }: AdminReason & { paused: boolean }) =>
+    apiClient.post<{ payoutsPaused: boolean }>(
+      `/admin/creators/${creatorId}/payouts/${paused ? 'pause' : 'resume'}`,
+      body,
+    ),
+  );
+}
+
+/** Holds one order's earnings out of payouts, or releases the hold (GR-40). */
+export function useAdminPayoutHold(orderId: string) {
+  return useAdminMutation((input: AdminReason & { held: boolean }) =>
+    apiClient.post<{ payoutStatus: string }>(`/admin/orders/${orderId}/payout-hold`, input),
+  );
+}
+
+/** Retries a failed automatic payout now (GR-40). */
+export function useAdminRetryPayout() {
+  return useAdminMutation(({ payoutId, ...body }: AdminReason & { payoutId: string }) =>
+    apiClient.post<AdminPayoutRetryResult>(`/admin/payouts/${payoutId}/retry`, body),
   );
 }
 

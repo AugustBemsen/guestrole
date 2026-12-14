@@ -65,4 +65,8 @@ export class Creator extends BaseEntity {
   /** An admin restricted the account (GR-32): no sign-in, no publishing. */
   @Column({ type: 'timestamptz', nullable: true })
   restrictedAt!: Date | null;
+
+  /** An admin paused automatic payouts for this creator (GR-40); earnings keep accruing. */
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  payoutsPausedAt!: Date | null;
 }

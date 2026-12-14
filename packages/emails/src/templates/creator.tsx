@@ -406,7 +406,11 @@ export type AdminAlertKind =
   | 'server_error'
   | 'fee_read_failed'
   | 'malware_found'
-  | 'scan_failed';
+  | 'scan_failed'
+  | 'payout_failed'
+  | 'transfer_reversed'
+  | 'refund_after_payout'
+  | 'dispute_after_payout';
 
 export interface AdminAlertData {
   kind: AdminAlertKind;
@@ -429,6 +433,10 @@ const ALERT_TITLES: Record<AdminAlertKind, string> = {
   fee_read_failed: 'Stripe fees could not be read for an order',
   malware_found: 'The malware scan rejected an upload',
   scan_failed: 'Uploads cannot be scanned for malware',
+  payout_failed: 'A creator payout failed',
+  transfer_reversed: 'A creator transfer was reversed',
+  refund_after_payout: 'An order was refunded after its creator was paid',
+  dispute_after_payout: 'A dispute was opened after the creator was paid',
 };
 
 export const adminAlertTitle = (kind: AdminAlertKind) => ALERT_TITLES[kind];

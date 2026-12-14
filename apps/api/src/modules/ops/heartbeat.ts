@@ -18,6 +18,8 @@ export const MONITORED_JOBS = {
   'payout-eligibility': 3 * 3600_000,
   /** Daily at 09:00 UTC: C-E13 earnings notices (GR-26). */
   'earnings-notices': 26 * 3600_000,
+  /** Daily at 10:00 UTC when PAYOUTS_AUTOMATIC=true: Stripe transfers to creators (GR-40). */
+  'creator-payouts': 26 * 3600_000,
   /** Hourly: C-E08 casting closes soon, C-E09 production reminders (GR-27). */
   'project-reminders': 3 * 3600_000,
   /** Hourly: abandoned uploads (Q13, 7 days) and old rate-limit counters (GR-34). */

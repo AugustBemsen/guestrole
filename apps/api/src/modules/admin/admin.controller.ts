@@ -21,6 +21,7 @@ import {
   AdminLoginDto,
   AdminMarkPaidDto,
   AdminReasonDto,
+  AdminPayoutHoldDto,
   AdminRecordPayoutDto,
   AdminRefundDto,
   AdminReissueDto,
@@ -201,6 +202,46 @@ export class AdminController {
     @Body() dto: AdminRecordPayoutDto,
   ) {
     return this.admin.recordPayout(admin, id, dto);
+  }
+
+  @Post('creators/:id/payouts/pause')
+  @HttpCode(200)
+  pausePayouts(
+    @CurrentAdmin() admin: AdminUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminReasonDto,
+  ) {
+    return this.admin.setPayoutsPaused(admin, id, true, dto.reason);
+  }
+
+  @Post('creators/:id/payouts/resume')
+  @HttpCode(200)
+  resumePayouts(
+    @CurrentAdmin() admin: AdminUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminReasonDto,
+  ) {
+    return this.admin.setPayoutsPaused(admin, id, false, dto.reason);
+  }
+
+  @Post('orders/:id/payout-hold')
+  @HttpCode(200)
+  payoutHold(
+    @CurrentAdmin() admin: AdminUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminPayoutHoldDto,
+  ) {
+    return this.admin.setPayoutHold(admin, id, dto.held, dto.reason);
+  }
+
+  @Post('payouts/:id/retry')
+  @HttpCode(200)
+  retryPayout(
+    @CurrentAdmin() admin: AdminUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminReasonDto,
+  ) {
+    return this.admin.retryPayout(admin, id, dto.reason);
   }
 
   @Post('payouts/:id/paid')
