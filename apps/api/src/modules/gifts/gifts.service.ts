@@ -29,6 +29,7 @@ import {
 } from '../checkout/checkout.service';
 import { commissionCents } from '../checkout/pricing';
 import { Creator } from '../creators/creator.entity';
+import { assertCreatorSelling } from '../creators/creator-availability';
 import { rolePagePath } from '../creators/slug';
 import { EmailService } from '../emails/email.service';
 import { OrderEvent, recordEvent } from '../events/domain-events';
@@ -114,6 +115,7 @@ export class GiftsService {
       await em.query(`SELECT "id" FROM "projects" WHERE "id" = $1 FOR SHARE`, [role.projectId]);
       const project = await em.findOneByOrFail(Project, { id: role.projectId });
       assertCastingOpen(project, now);
+      await assertCreatorSelling(em, project.creatorId);
       const creator = await em.findOneByOrFail(Creator, { id: project.creatorId });
       const { spotId, stripeExpiresAt, reservedUntil } = await lockFreeSpot(em, role.id, now);
 

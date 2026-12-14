@@ -87,7 +87,17 @@ export const MEDIA_RULES = {
     maxBytes: 15 * 1024 * 1024,
   },
   voice: {
-    mimes: ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/vnd.wave'],
+    // mp3, m4a and wav uploads, plus what browsers record with MediaRecorder (webm and ogg Opus, Safari mp4).
+    mimes: [
+      'audio/mpeg',
+      'audio/mp4',
+      'audio/x-m4a',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/vnd.wave',
+      'audio/webm',
+      'audio/ogg',
+    ],
     maxBytes: 25 * 1024 * 1024,
   },
 } as const;
@@ -152,6 +162,8 @@ export const MEDIA_PREVIEW_MAX_PX = 800;
 /** Versions of the Terms (W05) and Creator Guidelines (W08) a creator accepts at sign-up. */
 export const TERMS_VERSION = '2026-12';
 export const GUIDELINES_VERSION = '2026-12';
+/** Version of the Privacy policy (W06). Shown, not accepted. */
+export const PRIVACY_VERSION = '2026-12';
 
 /** Creator auth (GR-6). */
 export const PASSWORD_MIN_LENGTH = 10;
@@ -159,6 +171,8 @@ export const VERIFY_EMAIL_TTL_SECONDS = 24 * 3600;
 export const RESET_PASSWORD_TTL_SECONDS = 3600;
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 3600;
+/** A just-rotated refresh token still works this long (two tabs refreshing at once); then reuse means theft. */
+export const REFRESH_REUSE_GRACE_SECONDS = 30;
 export const VERIFY_RESEND_MAX_PER_HOUR = 3;
 
 /** Fan participant drafts (GR-13): the draft link and cookie last 2 hours. */
@@ -168,13 +182,63 @@ export const PARTICIPANT_DRAFT_TTL_SECONDS = 2 * 3600;
 export const CONSENT_VERSION = '2026-12';
 export const REFUND_POLICY_VERSION = '2026-12';
 
+/**
+ * GR-33: false until specialist legal review signs off the final wording (before live money). While false,
+ * every legal page shows a "Draft, under legal review" banner.
+ */
+export const LEGAL_FINAL = false;
+
+/** The four policy pages (W05 to W08). Text lives in `content/legal/<slug>.mdx`; its front matter must match. */
+export const LEGAL_DOCUMENTS = [
+  {
+    slug: 'terms',
+    screen: 'W05',
+    title: 'Terms of Service',
+    version: TERMS_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+  {
+    slug: 'privacy',
+    screen: 'W06',
+    title: 'Privacy Policy',
+    version: PRIVACY_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+  {
+    slug: 'refunds',
+    screen: 'W07',
+    title: 'Refunds and Cancellation',
+    version: REFUND_POLICY_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+  {
+    slug: 'guidelines',
+    screen: 'W08',
+    title: 'Creator and Content Guidelines',
+    version: GUIDELINES_VERSION,
+    effectiveDate: '2026-12-28',
+  },
+] as const;
+export type LegalDocumentSlug = (typeof LEGAL_DOCUMENTS)[number]['slug'];
+
 /** A material slot a participant fills. */
 export interface MaterialSlot {
   slot: string;
   label: string;
   kind: MediaKind;
   required: boolean;
+  /** Voice slots (GR-38): what to say, shown on F04. Null when the creator gave none. */
+  prompt?: string | null;
+  /** Voice slots (GR-38): longest recording accepted, in seconds. */
+  maxSeconds?: number;
 }
+
+/** Voice recordings (GR-38): the creator picks a limit per slot, 60 seconds unless they say otherwise. */
+export const VOICE_DEFAULT_MAX_SECONDS = 60;
+export const VOICE_MAX_SECONDS_LIMIT = 300;
+/** Shorter than this is treated as an empty or accidental recording. */
+export const VOICE_MIN_SECONDS = 1;
+export const VOICE_PROMPT_MAX_LENGTH = 300;
 
 /**
  * Standard photo slots on F04. Only the selfie is required (team decision, 9 Dec); the

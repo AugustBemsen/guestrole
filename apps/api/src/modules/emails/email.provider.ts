@@ -1,5 +1,7 @@
 export interface OutgoingEmail {
   from: string;
+  /** SUPPORT_EMAIL (GR-33): replies reach the support inbox, not the no-reply sender. */
+  replyTo?: string;
   to: string;
   subject: string;
   html: string;

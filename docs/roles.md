@@ -28,8 +28,27 @@ Rules:
   `CHK_roles_total_spots_max` back the validation. Add spots stops at 500 (409 `spots_limit`).
 - `extras`: creator-defined material slots (label, photo, required or optional), up to 10, stored in `roles.extras`
   and read by `slotsForRole`. The selfie and the optional standard angles always come first. Send existing `slot`
-  keys back so uploads stay attached; new ones get `extra_xxxxxxxx`. Voice slots answer 400 `feature_disabled` while
-  voice requirements are a beta feature.
+  keys back so uploads stay attached; new ones get `extra_xxxxxxxx` (`voice_xxxxxxxx` for voice). A key keeps its
+  kind (400 `slot_kind_changed`). Voice slots answer 400 `feature_disabled` while voice requirements are off.
+
+## Voice recordings (GR-38, beta)
+
+Off for launch: `FEATURES.voiceRequirements` in `packages/shared`, switched per API with
+`FEATURE_VOICE_REQUIREMENTS=true|false`.
+
+- A voice extra takes `prompt` (what to say, up to 300 characters) and `maxSeconds` (5 to 300, default 60). Either
+  on a photo slot is 400 `invalid_extra`. Stored values are re-checked when read: an odd limit falls back to 60.
+- Fans upload mp3, m4a or wav, or record in the browser (webm or ogg Opus, Safari mp4), up to 25 MB. On confirm
+  the file must sniff as audio (a webm or mp4 container only with no video track, 422 `voice_has_video`), be
+  readable (`voice_unreadable`), at least 1 second (`voice_too_short`) and no longer than the slot allows plus
+  half a second (`voice_too_long` with `maxSeconds`). Refused files are deleted. `materials.duration_ms` keeps
+  the length.
+- Voice consent is required when a voice slot is required, or once the fan gives a recording in an optional one
+  (completeness lists `voice`). F03 shows the voice box whenever the role has a voice slot. On the cast link a
+  paid fan without voice consent gets 409 `voice_consent_required` before a recording.
+- The creator sees a recording only with voice consent (`castMaterials`, so C14, single downloads and ZIP exports
+  alike), with `playUrl` (5-minute signed URL served inline as the stored audio type) and `durationMs`.
+- `roles.voice_requirements` is unused: the settings live on the voice slot in `roles.extras`.
 - Artwork: `POST /api/roles/:roleId/artwork/upload-url`, then `POST /api/roles/:roleId/artwork` with the key. Same
   lock rules as any edit.
 - `consentVersion` is set on create and stamped again at publish.

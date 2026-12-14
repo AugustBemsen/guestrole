@@ -288,6 +288,37 @@ export function ProjectReleasedCreator(data: ProjectReleasedCreatorData) {
   );
 }
 
+export interface ReleaseEstimateConfirmedData {
+  project: string;
+  oldEstimate: string | null;
+  newEstimate: string;
+  /** The reason the creator gave; it went to the cast too. */
+  note: string;
+  projectUrl: string;
+}
+/** C-E14: the creator changed a live project's release estimate; the cast got P07 (Nai, 11 Dec). */
+export function ReleaseEstimateConfirmed(data: ReleaseEstimateConfirmedData) {
+  return (
+    <ActionLayout
+      preview={`The release estimate of ${data.project} is now ${data.newEstimate}.`}
+      heading="Release estimate updated"
+      action={{ label: 'View project', url: data.projectUrl }}
+    >
+      <P>
+        {data.oldEstimate
+          ? `You changed the release estimate of ${data.project} from ${data.oldEstimate} to ${data.newEstimate}.`
+          : `You set the release estimate of ${data.project} to ${data.newEstimate}.`}{' '}
+        We are emailing your cast with the reason you gave:
+      </P>
+      <P>{data.note}</P>
+      <P>
+        A new estimate does not change the release month your cast bought with, or any refund rights
+        tied to it.
+      </P>
+    </ActionLayout>
+  );
+}
+
 export interface EarningsUpdateData {
   /** Net amounts that became eligible or were paid since the last notice, per currency. */
   lines: { status: 'eligible' | 'paid'; currency: string; amountCents: number; orders: number }[];
@@ -374,6 +405,8 @@ export type AdminAlertKind =
   | 'mystery_leak'
   | 'server_error'
   | 'fee_read_failed'
+  | 'malware_found'
+  | 'scan_failed'
   | 'payout_failed'
   | 'transfer_reversed'
   | 'refund_after_payout'
@@ -398,6 +431,8 @@ const ALERT_TITLES: Record<AdminAlertKind, string> = {
   mystery_leak: 'A mystery gift email was blocked',
   server_error: 'The API answered a server error',
   fee_read_failed: 'Stripe fees could not be read for an order',
+  malware_found: 'The malware scan rejected an upload',
+  scan_failed: 'Uploads cannot be scanned for malware',
   payout_failed: 'A creator payout failed',
   transfer_reversed: 'A creator transfer was reversed',
   refund_after_payout: 'An order was refunded after its creator was paid',

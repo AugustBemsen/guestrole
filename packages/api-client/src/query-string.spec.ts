@@ -1,5 +1,6 @@
+import { CondOperator } from '@dataui/crud-request';
 import { describe, expect, it } from 'vitest';
-import { crudQueryString } from './query-string';
+import { CrudOperator, crudQueryString } from './query-string';
 
 interface Row {
   id: string;
@@ -31,5 +32,17 @@ describe('crudQueryString', () => {
 
   it('returns an empty string with no options', () => {
     expect(crudQueryString()).toBe('');
+  });
+});
+
+describe('CrudOperator (shared enum)', () => {
+  it('matches the operators @dataui/crud parses, minus the array ones the API refuses', () => {
+    const library = Object.values(CondOperator).sort();
+    const ours = Object.values(CrudOperator).sort();
+    expect(ours.every((op) => (library as string[]).includes(op))).toBe(true);
+    expect(library.filter((op) => !(ours as string[]).includes(op))).toEqual([
+      '$contArr',
+      '$intersectsArr',
+    ]);
   });
 });

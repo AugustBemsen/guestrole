@@ -7,6 +7,7 @@ import {
   CAST_LINK_TTL_SECONDS,
   MATERIALS_NOTICE_WINDOW_SECONDS,
   ORDER_VIEW_TTL_SECONDS,
+  PaymentStatus,
   REVIEW_WINDOW_DAYS,
 } from '@guestrole/shared';
 import { DataSource, type EntityManager, IsNull } from 'typeorm';
@@ -73,6 +74,7 @@ export class EmailOutboxJob {
     [ProjectEvent.EstimateChanged]: (event, em) => this.estimateChanged(event, em),
     [ParticipantEvent.MaterialsUpdated]: (event, em) => this.materialsUpdated(event, em),
     [ParticipantEvent.CastLinkRequested]: (event, em) => this.castLinkRequested(event, em),
+    [ParticipantEvent.MaterialRejected]: (event, em) => this.materialRejected(event, em),
     [ParticipantEvent.ReplacementRequested]: (event, em) => this.replacementRequested(event, em),
     [ParticipantEvent.ReplacementReminder]: (event, em) => this.replacementReminder(event, em),
     [ParticipantEvent.ReplacementFulfilled]: (event, em) => this.replacementFulfilled(event, em),
@@ -563,10 +565,42 @@ export class EmailOutboxJob {
    */
   private async estimateChanged(event: DomainEvent, em: EntityManager) {
     const project = await em.getRepository(Project).findOneBy({ id: event.aggregateId });
-    const p = event.payload as { from: string | null; to: string; reason?: string | null };
+    const p = event.payload as {
+      changeId?: string;
+      from: string | null;
+      to: string;
+      reason?: string | null;
+    };
     if (!project || !p.to) return;
-    // Superseded by a later change: only the latest estimate is worth an email.
+    // C-E14 (Nai, 11 Dec): every change is confirmed to the creator, even one a later change supersedes.
+    const creatorTo = await this.creatorEmail(em, project.id);
+    if (creatorTo && p.reason) {
+      await this.sendOnce(
+        em,
+        p.changeId ? `estimate:${p.changeId}:C-E14` : `project:${project.id}:C-E14:${p.to}`,
+        {
+          template: 'C-E14',
+          to: creatorTo,
+          data: {
+            project: project.title ?? 'Your project',
+            oldEstimate: p.from ? formatMonth(p.from) : null,
+            newEstimate: formatMonth(p.to),
+            note: p.reason,
+            projectUrl: this.emails.webUrl(`/studio/projects/${project.id}`),
+          },
+        },
+      );
+    }
+    // Superseded by a later change: only the latest estimate is worth an email to the cast.
     if (monthOf(project.releaseEstimateCurrent) !== p.to) return;
+    if (p.changeId) {
+      const [latest] = await em.query<{ id: string }[]>(
+        `SELECT id FROM release_estimate_changes WHERE project_id = $1
+          ORDER BY created_at DESC, id DESC LIMIT 1`,
+        [project.id],
+      );
+      if (latest?.id !== p.changeId) return;
+    }
     const creator = await em.getRepository(Creator).findOne({
       where: { id: project.creatorId },
       select: { id: true, displayName: true },
@@ -574,7 +608,11 @@ export class EmailOutboxJob {
     if (!creator) return;
     for (const m of await this.castRecipients(em, project.id)) {
       if (!m.email) continue;
-      await this.sendOnce(em, `project:${project.id}:P07:${p.to}:${m.participantId}`, {
+      // Keyed by the change (GR-36): moving back to an earlier month tells the cast again; a retry never does.
+      const key = p.changeId
+        ? `estimate:${p.changeId}:P07:${m.participantId}`
+        : `project:${project.id}:P07:${p.to}:${m.participantId}`;
+      await this.sendOnce(em, key, {
         template: 'P07',
         to: m.email,
         mysteryCheck: { participantId: m.participantId, creatorText: [p.reason] },
@@ -852,6 +890,7 @@ export class EmailOutboxJob {
     const slots: { slot: string }[] = await em.query(
       `SELECT DISTINCT "slot" FROM "materials"
         WHERE "participant_id" = $1 AND "verified_at" >= $2 AND "deleted_at" IS NULL
+          AND "access_state" <> 'pending_scan'
         ORDER BY "slot"`,
       [event.aggregateId, windowStart],
     );
@@ -965,6 +1004,41 @@ export class EmailOutboxJob {
         role: ctx.role.name,
         slots: ctx.request.slots,
         projectUrl: this.emails.webUrl(`/studio/projects/${ctx.project.id}`),
+      },
+    });
+  }
+
+  /**
+   * F08: the malware scan rejected an upload (GR-39). Only to a cast member (paid order): a fan still on the
+   * casting page before checkout sees the slot marked `rejected` there instead. No role name (mystery gifts); the
+   * slot label, which a creator may have written, is checked against the role at send time.
+   */
+  private async materialRejected(event: DomainEvent, em: EntityManager) {
+    const { materialId, slot } = event.payload as { materialId: string; slot: string };
+    const participant = await em
+      .getRepository(Participant)
+      .createQueryBuilder('p')
+      .addSelect('p.email')
+      .where('p.id = :id', { id: event.aggregateId })
+      .getOne();
+    if (!participant?.email || !participant.orderId) return;
+    const order = await em.getRepository(Order).findOneBy({ id: participant.orderId });
+    if (!order || order.paymentStatus !== PaymentStatus.Paid) return;
+    const role = await em
+      .getRepository(Role)
+      .findOne({ where: { id: participant.roleId }, withDeleted: true });
+    if (!role) return;
+    const item = slotsForRole(role).find((s) => s.slot === slot)?.label ?? 'one of your files';
+    await this.emails.send({
+      template: 'F08',
+      to: participant.email,
+      idempotencyKey: `material:${materialId}:F08`,
+      mysteryCheck: { participantId: participant.id, creatorText: [item] },
+      data: {
+        project: order.roleSnapshot.projectTitle ?? 'the project',
+        item,
+        castUrl: this.emails.webUrl(await this.castLinkForParticipant(em, participant.id)),
+        brand: { creatorName: order.roleSnapshot.creatorDisplayName },
       },
     });
   }

@@ -1,5 +1,6 @@
 import { render } from '@react-email/components';
 import type { ReactElement } from 'react';
+import { type EmailEnvironment, EmailEnvironmentContext } from './layouts/base.js';
 import {
   AccountChanged,
   type AccountChangedData,
@@ -17,6 +18,8 @@ import {
   type MaterialsUpdatedData,
   ProjectCancelledCreator,
   ProjectReleasedCreator,
+  ReleaseEstimateConfirmed,
+  type ReleaseEstimateConfirmedData,
   type ProjectReleasedCreatorData,
   EarningsUpdate,
   type EarningsUpdateData,
@@ -37,6 +40,8 @@ import {
   CastConfirmed,
   type CastConfirmedData,
   DelayOptions,
+  FileRejected,
+  type FileRejectedData,
   GiftExpired,
   GiftReady,
   type GiftReadyData,
@@ -102,6 +107,7 @@ export interface EmailTemplateData {
   'C-E10': ProjectReleasedCreatorData;
   'C-E12': ProjectCancelledCreatorData;
   'C-E13': EarningsUpdateData;
+  'C-E14': ReleaseEstimateConfirmedData;
   'A-DEL': AccountDeletionRequestData;
   'A-ALERT': AdminAlertData;
   F01: CastConfirmedData;
@@ -113,6 +119,7 @@ export interface EmailTemplateData {
   X08: RefundConfirmedData;
   X09: RefundIssueData;
   F04: CastLinkData;
+  F08: FileRejectedData;
   P01: ReplacementRequestedData;
   P02: ReplacementReminderData;
   P03: ReplacementReceivedData;
@@ -190,6 +197,11 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
     component: ProjectReleasedCreator,
   },
   'C-E13': { version: 1, subject: () => 'Your earnings were updated', component: EarningsUpdate },
+  'C-E14': {
+    version: 1,
+    subject: (d) => `Release estimate updated for ${d.project}`,
+    component: ReleaseEstimateConfirmed,
+  },
   'A-ALERT': {
     version: 1,
     subject: (d) => `[GuestRole alert] ${adminAlertTitle(d.kind)}: ${d.ref}`,
@@ -219,6 +231,7 @@ const templates: { [K in EmailTemplateId]: TemplateDef<EmailTemplateData[K]> } =
   X08: { version: 2, subject: () => 'Your refund has been processed', component: RefundConfirmed },
   X09: { version: 1, subject: () => 'An update about your refund', component: RefundIssue },
   F04: { version: 2, subject: () => 'Your secure casting link', component: CastLink },
+  F08: { version: 1, subject: () => 'Please upload that file again', component: FileRejected },
   P01: {
     version: 1,
     subject: () => 'New casting materials requested',
@@ -291,6 +304,7 @@ export const FAN_TEMPLATE_IDS = EMAIL_TEMPLATE_IDS.filter((id) => /^[FGPX]\d/.te
  */
 export const RECIPIENT_TEMPLATE_IDS = [
   'F04',
+  'F08',
   'G06',
   'G07',
   'P01',
@@ -327,9 +341,14 @@ export interface RenderedEmail {
 export async function renderEmail<K extends EmailTemplateId>(
   id: K,
   data: EmailTemplateData[K],
+  environment: EmailEnvironment = {},
 ): Promise<RenderedEmail> {
   const def = templates[id] as TemplateDef<EmailTemplateData[K]>;
-  const element = def.component(data);
+  const element = (
+    <EmailEnvironmentContext.Provider value={environment}>
+      {def.component(data)}
+    </EmailEnvironmentContext.Provider>
+  );
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
   return { subject: def.subject(data), html, text, version: def.version };
 }

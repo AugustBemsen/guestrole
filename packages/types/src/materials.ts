@@ -10,6 +10,10 @@ export interface MaterialFile {
   sizeBytes: number;
   /** 5-minute signed thumbnail for photos with a preview; refetch the list for fresh ones. */
   previewUrl: string | null;
+  /** Voice (GR-38): 5-minute signed URL for an <audio> player; null for photos. */
+  playUrl: string | null;
+  /** Voice (GR-38): length in milliseconds; null for photos. */
+  durationMs: number | null;
   replacementState: string | null;
   /** Added or replaced after the cast member paid and not opened yet: show a New badge. */
   isNew: boolean;

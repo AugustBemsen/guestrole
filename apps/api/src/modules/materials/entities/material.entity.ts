@@ -10,6 +10,9 @@ import { Participant } from '../../orders/entities/participant.entity';
  */
 @Entity('materials')
 @Index('IDX_materials_participant_slot', ['participantId', 'slot'])
+@Index('IDX_materials_scan_queue', ['scanNextAt'], {
+  where: `"access_state" = 'pending_scan' AND "deleted_at" IS NULL`,
+})
 export class Material extends BaseEntity {
   @Column({ type: 'uuid' })
   participantId!: string;
@@ -38,6 +41,10 @@ export class Material extends BaseEntity {
   @Column({ type: 'int' })
   sizeBytes!: number;
 
+  /** Voice recordings (GR-38): length read from the file at confirm. Null for photos. */
+  @Column({ type: 'int', nullable: true })
+  durationMs!: number | null;
+
   @Column({ type: 'int', default: 1 })
   version!: number;
 
@@ -59,4 +66,23 @@ export class Material extends BaseEntity {
    */
   @Column({ default: false })
   newForCreator!: boolean;
+
+  /** Malware scan (GR-39): tries so far, and when the scan job may (re)try. Only used while pending_scan. */
+  @Column({ type: 'int', default: 0, select: false })
+  scanAttempts!: number;
+
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  scanNextAt!: Date | null;
+
+  /** When the scanner gave its verdict; null when the file was never scanned (scanning off, or still queued). */
+  @Column({ type: 'timestamptz', nullable: true })
+  scannedAt!: Date | null;
+
+  /** The scanner's signature name for an infected file (e.g. Eicar-Test-Signature). */
+  @Column({ type: 'varchar', length: 120, nullable: true, select: false })
+  scanSignature!: string | null;
+
+  /** Tell the creator (C-E07) once the scan is clean: decided at confirm, sent only for clean files. */
+  @Column({ default: false, select: false })
+  notifyOnClean!: boolean;
 }

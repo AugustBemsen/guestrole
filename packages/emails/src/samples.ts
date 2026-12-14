@@ -77,6 +77,12 @@ export const SAMPLE_DATA: EmailTemplateData = {
     project: 'The Midnight Heist',
     castUrl: 'https://guestrole.test/cast/sample',
   },
+  F08: {
+    project: 'The Midnight Heist',
+    item: 'Selfie, face straight on',
+    castUrl: 'https://guestrole.test/cast/sample',
+    brand: { creatorName: 'Demo Creator' },
+  },
   P01: {
     creator: 'Demo Creator',
     project: 'The Midnight Heist',
@@ -142,6 +148,13 @@ export const SAMPLE_DATA: EmailTemplateData = {
       { status: 'paid', currency: 'usd', amountCents: 2147, orders: 1 },
     ],
     earningsUrl: 'https://guestrole.test/studio/earnings',
+  },
+  'C-E14': {
+    project: 'The Midnight Heist',
+    oldEstimate: 'March 2027',
+    newEstimate: 'May 2027',
+    note: 'We are reshooting the final scene.',
+    projectUrl: 'https://guestrole.test/studio/projects/p1',
   },
   'A-DEL': {
     creatorId: '00000000-0000-0000-0000-000000000001',
