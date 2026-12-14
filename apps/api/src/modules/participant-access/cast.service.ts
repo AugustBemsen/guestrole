@@ -97,6 +97,9 @@ export interface CastMaterialSlot {
   label: string;
   kind: string;
   required: boolean;
+  /** Voice slots (GR-38): what to say and the longest recording accepted, in seconds. */
+  prompt?: string | null;
+  maxSeconds?: number;
   material: {
     id: string;
     version: number;
@@ -204,6 +207,9 @@ export class CastService {
         kind: slot.kind,
         required: slot.required,
         rejected: slot.rejected,
+        ...(slot.kind === 'voice'
+          ? { prompt: slot.prompt ?? null, maxSeconds: slot.maxSeconds }
+          : {}),
         material: material
           ? {
               ...material,
@@ -233,6 +239,16 @@ export class CastService {
     if (kind && kind !== slot.kind) {
       throw new UnprocessableEntityException({ error: 'wrong_kind_for_slot', expected: slot.kind });
     }
+    // A recording the creator could never hear: their voice consent comes first (GR-38).
+    if (
+      slot.kind === 'voice' &&
+      !(await this.participants.getDraft(participantId)).consent?.voice
+    ) {
+      throw new ConflictException({
+        error: 'voice_consent_required',
+        message: 'Agree to the use of your voice before adding a recording.',
+      });
+    }
     const { requestId: _requestId, ...upload } = dto;
     return this.media.createUploadUrl({ participantId, ...upload });
   }
@@ -244,21 +260,24 @@ export class CastService {
   async confirmUpload(participantId: string, materialId: string): Promise<Material> {
     const ctx = await this.context(participantId);
     assertCanChange(ctx);
-    const before = await this.db.getRepository(Material).findOne({
+    // The slot decides whether this is a replacement; it never changes after the upload URL.
+    const target = await this.db.getRepository(Material).findOne({
       where: { id: materialId, participantId },
-      select: { id: true, verifiedAt: true, slot: true },
+      select: { id: true, slot: true },
     });
     // A replacement upload is reported once, when the fan submits the request (GR-21).
     const replacing =
-      before && (await this.replacements.open(participantId))?.slots.includes(before.slot);
+      target && (await this.replacements.open(participantId))?.slots.includes(target.slot);
     // A gift recipient still onboarding is reported once, on submit (GR-30).
     const onboarding =
       ctx.order.isGift && ctx.participant.materialsStatus === MaterialsStatus.Incomplete;
-    const notify = Boolean(before && !before.verifiedAt && !replacing && !onboarding);
-    const material = await this.media.confirmUpload(materialId, participantId, {
+    const notify = Boolean(target && !replacing && !onboarding);
+    // verifiedNow is true for exactly one of several concurrent confirms (GR-54): one C-E07 event. With malware
+    // scanning on (GR-39) the scan job sends it once the file is clean.
+    const { material, verifiedNow } = await this.media.confirm(materialId, participantId, {
       notifyCreator: notify,
     });
-    if (notify && material.accessState !== MaterialAccessState.PendingScan) {
+    if (verifiedNow && notify && material.accessState !== MaterialAccessState.PendingScan) {
       await this.db.transaction((em) =>
         recordEvent(em, ParticipantEvent.MaterialsUpdated, 'participant', participantId, {
           projectId: ctx.project.id,

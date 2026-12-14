@@ -3,6 +3,9 @@ import {
   type MaterialSlot,
   type MediaKind,
   STANDARD_PHOTO_SLOTS,
+  VOICE_DEFAULT_MAX_SECONDS,
+  VOICE_MAX_SECONDS_LIMIT,
+  VOICE_PROMPT_MAX_LENGTH,
 } from '@guestrole/shared';
 
 /** A role-specific extra slot as stored in `roles.extras` (creator-defined, GR-11). */
@@ -11,6 +14,8 @@ interface StoredExtra {
   label?: unknown;
   kind?: unknown;
   required?: unknown;
+  prompt?: unknown;
+  maxSeconds?: unknown;
 }
 
 const isKind = (k: unknown): k is MediaKind => typeof k === 'string' && k in MEDIA_RULES;
@@ -23,12 +28,26 @@ export function slotsForRole(role: { extras: unknown[] }): MaterialSlot[] {
     if (typeof e?.slot !== 'string' || !/^[a-z0-9_]{1,40}$/.test(e.slot) || !isKind(e.kind))
       continue;
     if (STANDARD_PHOTO_SLOTS.some((s) => s.slot === e.slot)) continue;
-    extras.push({
+    const slot: MaterialSlot = {
       slot: e.slot,
       label: typeof e.label === 'string' ? e.label : e.slot,
       kind: e.kind,
       required: e.required !== false,
-    });
+    };
+    if (e.kind === 'voice') {
+      // Stored settings are re-checked on read: an odd value falls back to the default, never no limit.
+      slot.prompt =
+        typeof e.prompt === 'string' && e.prompt
+          ? e.prompt.slice(0, VOICE_PROMPT_MAX_LENGTH)
+          : null;
+      slot.maxSeconds =
+        Number.isInteger(e.maxSeconds) &&
+        (e.maxSeconds as number) >= 1 &&
+        (e.maxSeconds as number) <= VOICE_MAX_SECONDS_LIMIT
+          ? (e.maxSeconds as number)
+          : VOICE_DEFAULT_MAX_SECONDS;
+    }
+    extras.push(slot);
   }
   return [...STANDARD_PHOTO_SLOTS, ...extras];
 }
@@ -94,7 +113,10 @@ export function checkCompleteness(input: {
   const missingSlots = input.slots
     .filter((s) => s.required && !filled.has(s.slot))
     .map((s) => s.slot);
-  const missing = input.consent ? missingConsents(input.consent, input.requirements) : ['consent'];
+  // An optional voice recording still needs voice consent once the fan adds one (GR-38).
+  const voiceGiven = input.slots.some((s) => s.kind === 'voice' && filled.has(s.slot));
+  const requirements = voiceGiven ? { ...input.requirements, voice: true } : input.requirements;
+  const missing = input.consent ? missingConsents(input.consent, requirements) : ['consent'];
   return {
     complete: missingSlots.length === 0 && missing.length === 0,
     missingSlots,

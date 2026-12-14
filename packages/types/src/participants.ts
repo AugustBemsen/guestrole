@@ -4,6 +4,10 @@ export interface MaterialSlot {
   label: string;
   kind: 'photo' | 'voice';
   required: boolean;
+  /** Voice slots (GR-38): what to say; null when the creator gave none. */
+  prompt?: string | null;
+  /** Voice slots (GR-38): longest recording accepted, in seconds. Record or upload mp3, m4a or wav (25 MB). */
+  maxSeconds?: number;
 }
 
 export interface DraftSlot extends MaterialSlot {
@@ -12,6 +16,7 @@ export interface DraftSlot extends MaterialSlot {
   material: { id: string; mime: string; version: number; scanning: boolean } | null;
   /** The last file uploaded here failed the malware scan and was deleted (GR-39): ask for it again. */
   rejected: boolean;
+  // A voice file (GR-38) also needs voice consent, even in an optional slot: completeness lists `voice`.
 }
 
 export interface ConsentInput {

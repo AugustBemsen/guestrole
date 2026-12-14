@@ -63,6 +63,18 @@ describe('canDownload (GR-12 authz matrix)', () => {
       { verified: false },
       'not_available',
     ],
+    [
+      'another creator, deleted file: ownership is checked first',
+      { kind: 'creator', creatorId: 'c2' },
+      { deleted: true },
+      'not_your_project',
+    ],
+    [
+      'another participant, unverified file: ownership is checked first',
+      { kind: 'participant', participantId: 'p2' },
+      { verified: false },
+      'not_your_material',
+    ],
     ['anyone, deleted file', { kind: 'admin', userId: 'a1' }, { deleted: true }, 'not_available'],
     // GR-39: unscanned and infected files are closed to every actor, the uploader and admin included.
     ...(['creator', 'participant', 'admin'] as const).flatMap(

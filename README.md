@@ -2,19 +2,19 @@
 
 Monorepo for the GuestRole MVP: a NestJS REST API, a React web app, shared types and TanStack Query hooks, and a Bruno collection documenting the API.
 
-| Path                  | What                                                                                         |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `apps/api`            | NestJS 12 REST API, TypeORM + PostgreSQL, `@dataui/crud` for filterable CRUD endpoints       |
-| `apps/web`            | React 19 + Vite, TanStack Router and Query, Zustand for UI state, Tailwind v4                |
-| `packages/types`      | Hand-written request and response types shared by the apps (`Creator`, `Paginated<T>`)       |
-| `packages/api-client` | Axios `apiClient`, `ApiError`, and `crudQueryString()` for `@dataui/crud` query params       |
-| `packages/queries`    | Hand-written TanStack Query hooks and query keys (`useCreators`, `useCreator`, …)            |
-| `packages/emails`     | React Email templates and `renderEmail()` (ids from the Email Reference: `C-E01`, `F01`, …)  |
-| `packages/shared`     | Domain enums and product defaults used by the API and web (`ProjectStatus`, `config`)        |
-| `packages/config`     | Shared tsconfig, ESLint and Prettier presets                                                 |
-| `docs/`               | `schema.md` (tables and the rules the database enforces), `storage.md` (buckets, media flow) |
-|                       | `deploy.md` (production), `beta-checklist.md` (running the beta), `go-live.md` (live money)  |
-| `bruno/`              | [Bruno](https://www.usebruno.com) collection: the API's docs and runnable requests           |
+| Path                  | What                                                                                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`            | NestJS 12 REST API, TypeORM + PostgreSQL, `@dataui/crud` for filterable CRUD endpoints                                                                                                              |
+| `apps/web`            | React 19 + Vite, TanStack Router and Query, Zustand for UI state, Tailwind v4                                                                                                                       |
+| `packages/types`      | Hand-written request and response types shared by the apps (`Creator`, `Paginated<T>`)                                                                                                              |
+| `packages/api-client` | Axios `apiClient`, `ApiError`, and `crudQueryString()` for `@dataui/crud` query params                                                                                                              |
+| `packages/queries`    | Hand-written TanStack Query hooks and query keys (`useCreators`, `useCreator`, …)                                                                                                                   |
+| `packages/emails`     | React Email templates and `renderEmail()` (ids from the Email Reference: `C-E01`, `F01`, …)                                                                                                         |
+| `packages/shared`     | Domain enums and product defaults used by the API and web (`ProjectStatus`, `config`)                                                                                                               |
+| `packages/config`     | Shared tsconfig, ESLint and Prettier presets                                                                                                                                                        |
+| `docs/`               | Start with `architecture.md` (stack, request paths) and `decisions.md` (decision log, open questions); `schema.md` (tables and the rules the database enforces), `storage.md` (buckets, media flow) |
+|                       | `deploy.md` (production), `beta-checklist.md` (running the beta), `go-live.md` (live money)                                                                                                         |
+| `bruno/`              | [Bruno](https://www.usebruno.com) collection: the API's docs and runnable requests                                                                                                                  |
 
 Tooling: pnpm workspaces + Turborepo, Node 24 (`.nvmrc`, works on 22.12+), Postgres 16 in Docker.
 
@@ -102,7 +102,7 @@ Custom (non-CRUD) routes go on the same controller as normal Nest handlers; keep
 - No Swagger. The Bruno collection is the API's documentation: update it in the same PR as the endpoint.
 - Columns are `snake_case` in Postgres and `camelCase` in TypeScript (`SnakeNamingStrategy`).
 - Money is integer minor units (cents) with a currency column, never floats. Product defaults (minimum price, commission) live in `packages/shared/src/config.ts`.
-- Read routes only expose the columns in `query.allow`, and private columns go in `query.exclude` (and `select: false` on the entity). A shared interceptor rejects `filter`, `or`, `s` and `sort` on any column the controller does not allow.
+- Read routes only expose the columns in `query.allow`, and private columns go in `query.exclude` (and `select: false` on the entity). A shared interceptor rejects `filter`, `or`, `s` and `sort` on any column the controller does not allow, type-checks every filter value (a bad value is a 400, never a 500) and refuses `include_deleted`. Full rules and the endpoint checklist: [docs/api-patterns.md](docs/api-patterns.md).
 - Emails: send with `EmailService.send({ template, to, data, idempotencyKey })` only. The key (for example `order:{id}:F01`) makes retries safe; the table stores a hash of the address, never the address. Side effects of a state change go through `domain_events` and are sent after commit (`EmailOutboxJob`). Preview templates with `pnpm --filter @guestrole/emails dev`.
 - Stripe webhooks: the app is created with `rawBody: true`, so a webhook controller can read `req.rawBody` to verify the signature.
 - Env vars: add new ones to `.env.example`, and to `turbo.json` (`passThroughEnv` for `dev`, `env` for build-time `VITE_*`).

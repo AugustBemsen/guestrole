@@ -1,13 +1,20 @@
 import 'reflect-metadata';
 import '../src/common/crud.setup';
 import type { INestApplication } from '@nestjs/common';
-import { ProjectStatus, SpotState, STANDARD_PHOTO_SLOTS } from '@guestrole/shared';
+import {
+  MaterialAccessState,
+  ProjectStatus,
+  SpotState,
+  STANDARD_PHOTO_SLOTS,
+} from '@guestrole/shared';
 import sharp from 'sharp';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import { Material } from '../src/modules/materials/entities/material.entity';
 import { Consent } from '../src/modules/orders/entities/consent.entity';
+import { Participant } from '../src/modules/orders/entities/participant.entity';
 import { Spot } from '../src/modules/roles/entities/spot.entity';
 import { StorageService } from '../src/modules/storage/storage.service';
 import {
@@ -200,5 +207,40 @@ describe('participant drafts (e2e)', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].ipHash).toMatch(/^[0-9a-f]{64}$/);
     expect(rows.every((r) => r.acceptedRefundPolicyVersion === '2026-12')).toBe(true);
+  });
+
+  it('will not swap a file through the draft link once the order is live (GR-54)', async () => {
+    const { role } = await openRole();
+    const { token, draft: created } = (await draft(role.id)).body;
+    const paidSelfie = await uploadMaterial(app, token, 'photo_selfie', jpeg);
+
+    // A second upload URL taken before checkout, put but not confirmed yet.
+    const pending = await request(server())
+      .post('/api/materials/uploads')
+      .set('X-Participant-Token', token)
+      .send({ slot: 'photo_selfie', mime: 'image/jpeg', sizeBytes: jpeg.length })
+      .expect(201);
+    await fetch(pending.body.upload.url, {
+      method: 'PUT',
+      headers: pending.body.upload.headers,
+      body: new Uint8Array(jpeg),
+    });
+
+    // The order goes live (checkout started, then paid).
+    const spot = await db.getRepository(Spot).findOneByOrFail({ roleId: role.id, spotNumber: 1 });
+    const order = await occupySpot(db, role, spot, SpotState.Sold);
+    await db.getRepository(Participant).update(created.id, { orderId: order.id });
+
+    const res = await request(server())
+      .post(`/api/materials/${pending.body.materialId}/confirm`)
+      .set('X-Participant-Token', token)
+      .expect(409);
+    expect(res.body.error).toBe('draft_locked');
+    const kept = await db.getRepository(Material).findOneByOrFail({ id: paidSelfie });
+    expect(kept.accessState).toBe(MaterialAccessState.PendingPayment);
+    const swapped = await db
+      .getRepository(Material)
+      .findOneByOrFail({ id: pending.body.materialId });
+    expect(swapped.verifiedAt).toBeNull();
   });
 });

@@ -288,6 +288,37 @@ export function ProjectReleasedCreator(data: ProjectReleasedCreatorData) {
   );
 }
 
+export interface ReleaseEstimateConfirmedData {
+  project: string;
+  oldEstimate: string | null;
+  newEstimate: string;
+  /** The reason the creator gave; it went to the cast too. */
+  note: string;
+  projectUrl: string;
+}
+/** C-E14: the creator changed a live project's release estimate; the cast got P07 (Nai, 11 Dec). */
+export function ReleaseEstimateConfirmed(data: ReleaseEstimateConfirmedData) {
+  return (
+    <ActionLayout
+      preview={`The release estimate of ${data.project} is now ${data.newEstimate}.`}
+      heading="Release estimate updated"
+      action={{ label: 'View project', url: data.projectUrl }}
+    >
+      <P>
+        {data.oldEstimate
+          ? `You changed the release estimate of ${data.project} from ${data.oldEstimate} to ${data.newEstimate}.`
+          : `You set the release estimate of ${data.project} to ${data.newEstimate}.`}{' '}
+        We are emailing your cast with the reason you gave:
+      </P>
+      <P>{data.note}</P>
+      <P>
+        A new estimate does not change the release month your cast bought with, or any refund rights
+        tied to it.
+      </P>
+    </ActionLayout>
+  );
+}
+
 export interface EarningsUpdateData {
   /** Net amounts that became eligible or were paid since the last notice, per currency. */
   lines: { status: 'eligible' | 'paid'; currency: string; amountCents: number; orders: number }[];

@@ -66,7 +66,10 @@ export interface ProjectFieldsInput {
   closesAt?: string | null;
   /** `YYYY-MM`. Moving it on a live project emails the cast (P07). */
   releaseEstimate?: string | null;
-  /** Optional, up to 500 characters: quoted in P07 when a live project's estimate moves. Not stored. */
+  /**
+   * Required (1 to 500 characters) when a live project's estimate moves: quoted to the cast in P07 and kept in
+   * the estimate history (GR-36). 422 `invalid_field` (field `estimateChangeReason`) without it.
+   */
   estimateChangeReason?: string | null;
   disclosures?: { modelTraining: boolean };
 }
@@ -207,4 +210,23 @@ export interface ProjectListItem {
     spotsSold: number;
     earnings: LedgerTotals[];
   };
+}
+
+/** CM06 (GR-36): `POST /projects/:id/release-estimate`. */
+export interface ReleaseEstimateChangeInput {
+  /** `YYYY-MM`, different from the current estimate (422 `estimate_unchanged`), not in the past. */
+  releaseEstimate: string;
+  /** 1 to 500 characters, quoted to the cast in P07. Must not name a mystery role (422 `names_mystery_role`). */
+  note: string;
+}
+
+/** One move of the release estimate, newest first in `GET /projects/:id/release-estimate/changes`. */
+export interface ReleaseEstimateChange {
+  id: string;
+  /** `YYYY-MM`, null if the project had none. */
+  from: string | null;
+  /** `YYYY-MM`. */
+  to: string;
+  note: string;
+  createdAt: string;
 }
