@@ -37,6 +37,14 @@ export class HttpClient {
     });
   }
 
+  /** An absolute or root-relative URL for `path` on the API, for <img src> and download links. */
+  url(path: string, query: Record<string, string | undefined> = {}): string {
+    const params = new URLSearchParams(
+      Object.entries(query).filter((e): e is [string, string] => e[1] !== undefined),
+    ).toString();
+    return `${this.config.baseUrl.replace(/\/$/, '')}${path}${params ? `?${params}` : ''}`;
+  }
+
   configure(config: Partial<ApiClientConfig>): void {
     this.config = { ...this.config, ...config };
     if (config.baseUrl !== undefined) this.axios.defaults.baseURL = config.baseUrl;
