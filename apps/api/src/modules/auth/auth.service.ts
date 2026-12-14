@@ -16,6 +16,7 @@ import {
   ActionTokenPurpose,
   CHANGE_EMAIL_TTL_SECONDS,
   GUIDELINES_VERSION,
+  REFRESH_REUSE_GRACE_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS,
   RESET_PASSWORD_TTL_SECONDS,
   TERMS_VERSION,
@@ -114,11 +115,22 @@ export class AuthService {
     return this.startSession(user.id);
   }
 
-  /** Rotates the refresh token. Reusing an already rotated token revokes every session (theft). */
-  async refresh(rawRefresh: string | undefined): Promise<Session> {
+  /**
+   * Rotates the refresh token. Reusing an already rotated token revokes every session (theft), except within
+   * REFRESH_REUSE_GRACE_SECONDS of its rotation: two tabs refreshing at the same moment send the same cookie, and
+   * the loser used to sign the creator out everywhere (GR-54). Inside the window the loser gets its own session.
+   * Logout, password changes and theft revocation set `revoked_at`, which closes the window.
+   */
+  async refresh(rawRefresh: string | undefined, now = new Date()): Promise<Session> {
     const used = await this.tokens.consume(ActionTokenPurpose.RefreshSession, rawRefresh);
     if (!used) {
       const known = await this.tokens.lookup(ActionTokenPurpose.RefreshSession, rawRefresh);
+      if (known?.usedAt && !known.revokedAt && known.expiresAt > now) {
+        if (now.getTime() - known.usedAt.getTime() <= REFRESH_REUSE_GRACE_SECONDS * 1000) {
+          await this.assertNotRestricted(known.subjectId);
+          return this.startSession(known.subjectId);
+        }
+      }
       if (known?.usedAt) await this.revokeAllSessions(known.subjectId);
       throw new UnauthorizedException('Session expired');
     }
@@ -126,8 +138,11 @@ export class AuthService {
     return this.startSession(used.subjectId);
   }
 
+  /** Revokes this refresh token and the ones rotated before it, so none of them reopens a session. */
   async logout(rawRefresh: string | undefined): Promise<void> {
-    await this.tokens.consume(ActionTokenPurpose.RefreshSession, rawRefresh);
+    const known = await this.tokens.lookup(ActionTokenPurpose.RefreshSession, rawRefresh);
+    await this.tokens.revoke(ActionTokenPurpose.RefreshSession, rawRefresh);
+    if (known) await this.tokens.revokeUsed(ActionTokenPurpose.RefreshSession, known.subjectId);
   }
 
   /** Single-use, 24 h. Reusing a link of an already verified account is a friendly no-op. */
