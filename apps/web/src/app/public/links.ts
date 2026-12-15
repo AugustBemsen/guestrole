@@ -15,7 +15,7 @@ export const HOME_LINKS = {
 } as const;
 
 // The footer copy in Figma differs slightly from the documents' own titles.
-const LEGAL_LABELS: Record<(typeof LEGAL_DOCUMENTS)[number]['slug'], string> = {
+export const LEGAL_LABELS: Record<(typeof LEGAL_DOCUMENTS)[number]['slug'], string> = {
   terms: 'Terms of Service',
   privacy: 'Privacy Policy',
   refunds: 'Refund & Cancellation Policy',

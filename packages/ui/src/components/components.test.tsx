@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { Button, ButtonLink, Icon, Section, SectionIntro, TextField } from '../index';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Button, ButtonLink, CopyButton, Icon, Section, SectionIntro, TextField } from '../index';
 
 afterEach(cleanup);
 
@@ -46,5 +46,18 @@ describe('Section', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Page' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Part' })).toBeTruthy();
+  });
+});
+
+describe('CopyButton', () => {
+  it('copies the value and confirms', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<CopyButton value="help@example.com" aria-label="Copy support email" />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy support email' }));
+    });
+    expect(writeText).toHaveBeenCalledWith('help@example.com');
+    expect(screen.getByText('Copied')).toBeTruthy();
   });
 });

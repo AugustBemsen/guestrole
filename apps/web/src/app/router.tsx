@@ -1,7 +1,16 @@
-import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
+import { LEGAL_DOCUMENTS, type LegalDocumentSlug } from '@guestrole/shared';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  notFound,
+  Outlet,
+} from '@tanstack/react-router';
 import { CreatorsPage } from '../features/creators/creators-page';
 import { ComingSoonPage } from '../features/coming-soon/coming-soon-page';
 import { HomePage } from '../features/home/home-page';
+import { LegalPage } from '../features/legal/legal-page';
 import { ApiStatus } from './api-status';
 import { RequireCreator } from './auth/require-creator';
 import { PublicPage } from './public/public-page';
@@ -29,6 +38,21 @@ const creatorsRoute = createRoute({
       <CreatorsPage />
     </div>
   ),
+});
+
+const LEGAL_SLUGS: readonly string[] = LEGAL_DOCUMENTS.map((d) => d.slug);
+
+/** W05 to W08. Unknown slugs are a 404. */
+const legalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/legal/$slug',
+  beforeLoad: ({ params }) => {
+    if (!LEGAL_SLUGS.includes(params.slug)) throw notFound();
+  },
+  component: function LegalRoute() {
+    const { slug } = legalRoute.useParams();
+    return <LegalPage key={slug} slug={slug as LegalDocumentSlug} />;
+  },
 });
 
 // Placeholder until the auth module: RequireCreator already sends signed-out
@@ -69,6 +93,7 @@ const dashboardRestRoute = createRoute({
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     indexRoute,
+    legalRoute,
     loginRoute,
     dashboardRoute.addChildren([dashboardHomeRoute, dashboardRestRoute]),
     creatorsRoute,
