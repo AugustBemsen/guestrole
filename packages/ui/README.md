@@ -84,6 +84,7 @@ For non-CSS uses (image rendering, emails, charts) import values from `@guestrol
 | `StatusBadge`           | Green status ("Ready", "Submitted").                                                                                                    |
 | `Tag`                   | Small grey attribute tag ("Front-Facing").                                                                                              |
 | `CheckList`             | List with a 14px mark: `check_circle`, `check` (on dark), `close` (red, downsides).                                                     |
+| `CopyButton`            | Small outlined pill that copies `value` to the clipboard and shows "Copied".                                                            |
 | `TextField`             | Labelled input on a muted fill, with `hint` and `error`.                                                                                |
 | `Logo`                  | Mark + wordmark, or `markOnly`.                                                                                                         |
 | `cn()`                  | Join class names.                                                                                                                       |

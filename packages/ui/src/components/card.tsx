@@ -17,7 +17,7 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
   /** card: 12px radius (default). panel: 16px for large panels. control: 10px for rows inside cards. */
   radius?: 'card' | 'panel' | 'control';
   /** Render as another block element, e.g. "article" or "li". */
-  as?: 'div' | 'article' | 'li' | 'section' | 'figure';
+  as?: 'div' | 'article' | 'li' | 'section' | 'figure' | 'nav';
 }
 
 const RADIUS = { card: 'rounded-card', panel: 'rounded-panel', control: 'rounded-control' };
