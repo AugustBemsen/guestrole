@@ -14,7 +14,9 @@
   "dependencies": {
     "@guestrole/api-client": "workspace:*",
     "@guestrole/queries": "workspace:*",
+    "@guestrole/shared": "workspace:*",
     "@guestrole/types": "workspace:*",
+    "@guestrole/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
     "react": "^19.3.1",
