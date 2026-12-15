@@ -1,6 +1,6 @@
 import { ButtonLink, Card, CheckList, Section } from '@guestrole/ui';
 import { COMMISSION_PERCENT, estimateEarnings, formatUsd } from '../earnings';
-import { HOME_LINKS } from '../links';
+import { HOME_LINKS } from '../../../app/public/links';
 
 // "Role sale: $100" worked example, computed so it follows the commission config.
 const EXAMPLE = estimateEarnings({ roles: 1, spotsPerRole: 1, avgPriceCents: 10_000 });

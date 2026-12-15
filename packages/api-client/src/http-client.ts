@@ -3,6 +3,14 @@ import axios, { type AxiosInstance, type AxiosRequestConfig, isAxiosError } from
 export interface ApiClientConfig {
   baseUrl: string;
   getToken?: () => string | null | undefined;
+  /**
+   * POSTed once when a request answers 401, then the request is retried. The
+   * creator session lives in httpOnly cookies (GR-6): the access cookie is short,
+   * the refresh cookie renews it. The refresh path itself never triggers it.
+   */
+  refreshPath?: string;
+  /** Paths whose 401 means bad credentials or a bad token, not an expired session. */
+  noRefreshPaths?: readonly string[];
 }
 
 export class ApiError extends Error {
@@ -50,7 +58,37 @@ export class HttpClient {
     if (config.baseUrl !== undefined) this.axios.defaults.baseURL = config.baseUrl;
   }
 
+  private refreshing: Promise<boolean> | null = null;
+
   async request<T>(path: string, init: AxiosRequestConfig = {}): Promise<T> {
+    try {
+      return await this.send<T>(path, init);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401 || !this.canRefresh(path))
+        throw error;
+      if (!(await this.refreshSession())) throw error;
+      return this.send<T>(path, init);
+    }
+  }
+
+  private canRefresh(path: string): boolean {
+    const { refreshPath, noRefreshPaths = [] } = this.config;
+    const bare = path.split('?')[0];
+    return Boolean(refreshPath) && bare !== refreshPath && !noRefreshPaths.includes(bare);
+  }
+
+  /** One refresh at a time: requests that fail together share it. */
+  private refreshSession(): Promise<boolean> {
+    this.refreshing ??= this.send(this.config.refreshPath!, { method: 'POST' })
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => {
+        this.refreshing = null;
+      });
+    return this.refreshing;
+  }
+
+  private async send<T>(path: string, init: AxiosRequestConfig): Promise<T> {
     try {
       const res = await this.axios.request<T>({ url: path, ...init });
       return res.data;

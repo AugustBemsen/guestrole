@@ -1,7 +1,7 @@
 import { ButtonLink, Card, Section, TextField } from '@guestrole/ui';
 import { useState } from 'react';
 import { COMMISSION_PERCENT, dollarsToCents, estimateEarnings, formatUsd } from '../earnings';
-import { HOME_LINKS } from '../links';
+import { HOME_LINKS } from '../../../app/public/links';
 
 const toInt = (text: string) => (/^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : 0);
 

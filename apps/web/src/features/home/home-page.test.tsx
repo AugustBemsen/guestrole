@@ -33,7 +33,7 @@ describe('HomePage', () => {
     expect(container.querySelector('#how-it-works')).not.toBeNull();
     expect(container.querySelector('#pricing')).not.toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
-    expect(nav.querySelector('a[href="#pricing"]')).not.toBeNull();
+    expect(nav.querySelector('a[href="/#pricing"]')).not.toBeNull();
   });
 
   it('recomputes the earnings estimate as the creator types', () => {

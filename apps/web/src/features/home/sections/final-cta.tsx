@@ -1,6 +1,6 @@
 import { ButtonLink } from '@guestrole/ui';
 import { COMMISSION_PERCENT } from '../earnings';
-import { HOME_LINKS } from '../links';
+import { HOME_LINKS } from '../../../app/public/links';
 
 // TODO(design asset): the Figma band has a 50% "studio" photo behind the text. It
 // could not be exported (Figma limits); the band is plain black until it is added.

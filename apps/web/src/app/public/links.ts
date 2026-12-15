@@ -8,8 +8,8 @@ import { LEGAL_DOCUMENTS } from '@guestrole/shared';
 export const HOME_LINKS = {
   signUp: '/signup',
   logIn: '/login',
-  howItWorks: '#how-it-works',
-  pricing: '#pricing',
+  howItWorks: '/#how-it-works',
+  pricing: '/#pricing',
   support: '/support',
   findCasting: '/find-casting',
 } as const;

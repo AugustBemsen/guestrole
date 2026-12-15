@@ -1,5 +1,5 @@
 {
   "extends": "@guestrole/config/tsconfig/library.json",
-  "compilerOptions": { "noEmit": true },
+  "compilerOptions": { "noEmit": true, "types": ["node"] },
   "include": ["src"]
 }

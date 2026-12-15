@@ -5,7 +5,7 @@ import dinnerGuest from '../assets/role-dinner-guest.jpg';
 import featuredDancer from '../assets/role-featured-dancer.jpg';
 import kingMalcolm from '../assets/role-king-malcolm.jpg';
 import { COMMISSION_PERCENT } from '../earnings';
-import { HOME_LINKS } from '../links';
+import { HOME_LINKS } from '../../../app/public/links';
 import { RoleImage } from './role-image';
 
 export function Hero() {

@@ -3,7 +3,7 @@ import alienTourist from '../assets/role-alien-tourist.jpg';
 import candidate from '../assets/role-candidate.jpg';
 import dinnerGuest from '../assets/role-dinner-guest.jpg';
 import featuredDancer from '../assets/role-featured-dancer.jpg';
-import { HOME_LINKS } from '../links';
+import { HOME_LINKS } from '../../../app/public/links';
 
 const ROLES = [
   { src: alienTourist, name: 'Alien Tourist', price: '$25', meta: 'Background · No Speaking' },

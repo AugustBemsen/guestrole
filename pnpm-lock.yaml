@@ -284,6 +284,9 @@ importers:
       '@guestrole/config':
         specifier: workspace:*
         version: link:../config
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)

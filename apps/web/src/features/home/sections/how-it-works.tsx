@@ -1,6 +1,6 @@
 import { ButtonLink, Card, Icon, Pill, Section, SectionIntro, StatusBadge } from '@guestrole/ui';
 import type { ReactNode } from 'react';
-import { HOME_LINKS } from '../links';
+import { HOME_LINKS } from '../../../app/public/links';
 
 const STEPS: Array<{
   icon: string;
