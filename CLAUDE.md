@@ -14,6 +14,10 @@ MVP monorepo. Read README.md first: layout, commands, and the CRUD convention li
 - Schema changes only through migrations in `apps/api/migrations`. Never enable `synchronize`. Until the first
   production deploy there is one `Baseline` migration: regenerate it, don't add migration files (README).
 - Controllers stay thin; logic goes in services.
+- Design: every UI change follows the rules in `packages/ui/README.md` (design system). Tokens only (no raw hex,
+  arbitrary sizes or Tailwind palette colours), shared components from `@guestrole/ui` before new markup, icons only
+  via `<Icon>` (Material Symbols), patterns used twice move into `packages/ui`. Figma is the visual source; change
+  tokens there first when the design changes.
 - Web: fetch through the hooks in `@guestrole/queries` (built on `apiClient`), never raw `fetch` or axios in a
   component. Zustand is for UI state only.
 - Money is integer minor units plus a currency. No floats.

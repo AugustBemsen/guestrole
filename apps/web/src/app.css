@@ -1,1 +1,8 @@
 @import 'tailwindcss';
+@import '@guestrole/ui/theme.css';
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+}

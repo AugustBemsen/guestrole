@@ -1,0 +1,92 @@
+/*
+ * GuestRole design tokens. THE source of truth for colour, type, radius and
+ * layout width in every app. Change a value here and every app follows.
+ * Source: Figma "GuestRole.com" (W01 homepage, Dec 2026). Rules: packages/ui/README.md.
+ *
+ * Apps import this once, after Tailwind:
+ *   @import 'tailwindcss';
+ *   @import '@guestrole/ui/theme.css';
+ */
+@import '@fontsource-variable/dm-sans/opsz.css';
+@import '@fontsource-variable/material-symbols-outlined/wght.css';
+
+/* Let Tailwind see the classes used inside the shared components. */
+@source './';
+
+@theme {
+  /* Fonts */
+  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-icon: 'Material Symbols Outlined Variable';
+
+  /* Colour: text and fills */
+  --color-ink: #171717; /* primary text, primary buttons, dark bands */
+  --color-ink-muted: #717171; /* secondary text, icons on light */
+  --color-line: #e5e5e5; /* borders, dividers */
+  --color-surface: #ffffff; /* page and cards */
+  --color-surface-muted: #f7f7f7; /* alternate bands, inputs, nested cards */
+  --color-surface-inverse: #171717; /* dark bands and cards */
+  --color-surface-black: #000000; /* cards inside a dark band */
+  --color-success: #006d30; /* positive icons */
+  --color-success-container: #c5ffca; /* positive badges */
+  --color-on-success-container: #00210a;
+  --color-danger: #b91c1c; /* negative icons and errors */
+
+  /* Type scale: size, line height, tracking and weight travel together */
+  --text-title: 22px;
+  --text-title--line-height: 28px;
+  --text-title--letter-spacing: -0.3px;
+  --text-title--font-weight: 600;
+  --text-heading: 18px;
+  --text-heading--line-height: 24px;
+  --text-heading--letter-spacing: -0.2px;
+  --text-heading--font-weight: 600;
+  --text-subheading: 16px;
+  --text-subheading--line-height: 22px;
+  --text-subheading--letter-spacing: -0.1px;
+  --text-subheading--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 21px;
+  --text-small: 13px;
+  --text-small--line-height: 19px;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.1px;
+  --text-label--font-weight: 500;
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-micro--letter-spacing: 0.2px;
+  --text-micro--font-weight: 500;
+
+  /* Radius */
+  --radius-tile: 8px; /* images inside cards, small badges */
+  --radius-control: 10px; /* inputs, rows, tags */
+  --radius-card: 12px; /* cards, media */
+  --radius-panel: 16px; /* large panels (calculator, comparison) */
+
+  /* Layout */
+  --container-page: 1024px; /* content column of every page */
+  --container-intro: 672px; /* section heading + lead */
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-variation-settings: 'opsz' 14;
+    color: var(--color-ink);
+    background: var(--color-surface);
+  }
+}
+
+/* Material Symbols glyph box. Use the <Icon> component, not this class directly. */
+@utility icon-glyph {
+  font-family: var(--font-icon);
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  overflow: hidden;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
